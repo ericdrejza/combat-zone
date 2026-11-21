@@ -1,7 +1,8 @@
 import { PlayerAspectRatioControl } from '@ui/player_view/PlayerAspectRatioControl';
+import { DEFAULT_PLAYER_ASPECT_RATIO } from '@ui/player_view/playerAspectRatio';
 import { RulerSettings } from './RulerSettings';
 import { FocusSettings } from './FocusSettings';
-import { BorderThicknessSettings } from "./BorderThicknessSettings";
+import { LineThicknessSettings } from "./LineThicknessSettings";
 import { ResetSettingsButton } from "./ResetSettingsButton";
 import { useResetSettingsCategory } from "./useResetSettingsCategory";
 import { SelectionOutlineSettings } from "./SelectionOutlineSettings";
@@ -14,6 +15,7 @@ import type { MovementRules } from '@core/movement/types';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { DefaultColorSettings } from './DefaultColorSettings';
 import { BackgroundResizeSettings } from './BackgroundResizeSettings';
+import { BackgroundClippingSetting } from './BackgroundClippingSetting';
 import { useInterfacePreferences } from '@ui/interface_preferences/InterfacePreferenceProvider';
 import { SettingsCategory, SettingsSection, SettingsSubsection, SettingsField, SettingsRow, SETTINGS_CONTROL } from './SettingsLayout';
 
@@ -63,14 +65,25 @@ export function CanvasSettings() {
     <RulerSettings />
     <FocusSettings />
     <SelectionOutlineSettings />
-    <BorderThicknessSettings />
-    <SettingsSection title="Player projection" description="Default player aspect ratio. The view scales to fit any display; preview changes apply only to the current session.">
-      <PlayerAspectRatioControl label="Default player aspect ratio" value={preferences.playerAspectRatio} onChange={playerAspectRatio => save({ ...preferences, playerAspectRatio })} />
+    <LineThicknessSettings />
+    <SettingsSection title="Player projection">
+      <SettingsField label="Default player aspect ratio" description="The view scales to fit any display. Preview changes apply only to the current session.">
+        <PlayerAspectRatioControl
+          label="Default player aspect ratio"
+          selectClassName={SETTINGS_CONTROL}
+          value={preferences.playerAspectRatio === 'full' ? DEFAULT_PLAYER_ASPECT_RATIO : preferences.playerAspectRatio}
+          fullFrame={{ selected: preferences.playerAspectRatio === 'full', select: () => save({ ...preferences, playerAspectRatio: 'full' }) }}
+          onChange={playerAspectRatio => save({ ...preferences, playerAspectRatio })}
+        />
+      </SettingsField>
     </SettingsSection>
     <SettingsSection title="Navigation">
       <PreferenceSwitch checked={panWithRightClickDrag} label="Pan with right-click drag" onChange={setPanWithRightClickDrag} />
     </SettingsSection>
-    <SettingsSection title="Background"><BackgroundResizeSettings /></SettingsSection>
+    <SettingsSection title="Background">
+      <BackgroundResizeSettings />
+      <BackgroundClippingSetting />
+    </SettingsSection>
     <SettingsSection title="Zone membership" description="Changes apply to future membership decisions.">
       <SettingsField label="Membership test">
         <select aria-label="Zone membership test" className={SETTINGS_CONTROL} value={preferences.membership} onChange={event => save({ ...preferences, membership: event.currentTarget.value as typeof preferences.membership })}>

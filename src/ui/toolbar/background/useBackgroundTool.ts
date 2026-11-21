@@ -1,3 +1,4 @@
+import type { CanvasSize } from '@core/layout/polygonCanvasBounds';
 import { runEncounterOperation } from "@core/history/encounterOperations";
 import { getGridCoverage } from '@core/movement/gridCoverage';
 import { useState } from "react";
@@ -11,10 +12,12 @@ import { commitEncounterChange } from "@store/encounterSlice";
 import { useCanvasViewport } from "@ui/canvas/CanvasViewportContext";
 import {
   getActiveBackgroundFitMode,
+  getCanvasAspectResizeSize,
   canvasMatchesBackgroundFitMode,
   getBackgroundFitCanvasSize,
   getLogicalViewportSize,
   scaleCanvasSize,
+  type BackgroundAspectResize,
   type BackgroundFitMode
 } from "./backgroundSizing";
 import {
@@ -68,13 +71,13 @@ export function useBackgroundTool(encounter: EncounterState) {
     setPreferredFitMode("fit");
   }
 
+  function getAvailableSize(size: CanvasSize, fallback = encounter.canvasSize) {
+    return size.width > 0 && size.height > 0 ? getLogicalViewportSize(size, zoom) : fallback;
+  }
+
   function resizeBackground(mode: BackgroundFitMode) {
     setPreferredFitMode(mode);
-    const currentViewportSize = getViewportSize();
-    const availableSize =
-      currentViewportSize.width > 0 && currentViewportSize.height > 0
-        ? getLogicalViewportSize(currentViewportSize, zoom)
-        : encounter.canvasSize;
+    const availableSize = getAvailableSize(getViewportSize());
     const requestedCanvasSize = getBackgroundFitCanvasSize(
       encounter.backgroundImage ?? coverage,
       availableSize,
@@ -101,10 +104,23 @@ export function useBackgroundTool(encounter: EncounterState) {
     });
   }
 
-  const availableSize =
-    viewportSize.width > 0 && viewportSize.height > 0
-      ? getLogicalViewportSize(viewportSize, zoom)
-      : encounter.canvasSize;
+  function applyAspectRatio(ratio: BackgroundAspectResize, isCurrent: () => boolean) {
+    const available = getAvailableSize(getViewportSize(), coverage);
+    const requestedCanvasSize = getCanvasAspectResizeSize(ratio, available, encounter.backgroundImage);
+    if (!requestedCanvasSize) return false;
+    const mode = typeof ratio === 'string' ? ratio : 'aspect-ratio';
+    return commitCanvasResize({
+      actionType: "canvas.resize",
+      dispatch,
+      encounter,
+      payload: { mode },
+      requestedCanvasSize,
+      matchBackgroundSize: ratio === 'match-background',
+      isCurrent
+    });
+  }
+
+  const availableSize = getAvailableSize(viewportSize);
   const aspectRatioSource = encounter.backgroundImage ?? coverage;
   const derivedFitMode = getActiveBackgroundFitMode(
     coverage,
@@ -124,6 +140,8 @@ export function useBackgroundTool(encounter: EncounterState) {
 
   return {
     activeFitMode,
+    applyAspectRatio,
+    availableSize: getAvailableSize(viewportSize, coverage),
     addBackgroundFromUrl,
     deleteBackground,
     resizeBackground,

@@ -76,8 +76,12 @@ export function ZoneResizeApprovalProvider({
   );
 }
 
+export function useOptionalZoneResizeApproval() {
+  return useContext(ZoneResizeApprovalContext);
+}
+
 export function useZoneResizeApproval() {
-  const context = useContext(ZoneResizeApprovalContext);
+  const context = useOptionalZoneResizeApproval();
 
   if (!context) {
     throw new Error(

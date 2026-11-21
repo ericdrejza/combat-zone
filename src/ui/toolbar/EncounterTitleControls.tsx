@@ -111,3 +111,27 @@ export function EncounterTitleControls({
     </div>
   );
 }
+
+export function CompactEncounterOptions({
+  encounterName, onRename, ...controls
+}: Omit<EncounterTitleControlsProps, 'showTitle'> & {
+  encounterName: string;
+  onRename: () => void;
+}) {
+  return (
+    <div aria-label="Encounter controls" data-toolbar-subtools="" className="flex min-w-full items-center gap-2">
+      <button
+        aria-label={`Rename encounter ${encounterName}`}
+        className="min-w-0 truncate px-1 text-left font-display text-base font-semibold tracking-tight hover:underline focus-visible:outline focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:no-underline"
+        disabled={controls.readOnly}
+        onClick={onRename}
+        type="button"
+      >
+        {encounterName}
+      </button>
+      <div className="ml-auto shrink-0">
+        <EncounterTitleControls {...controls} showTitle={false} />
+      </div>
+    </div>
+  );
+}

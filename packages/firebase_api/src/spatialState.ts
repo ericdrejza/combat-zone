@@ -6,6 +6,7 @@ export function validateSpatialState(state: Record<string, unknown>): void {
   const grid = state.grid as Record<string, unknown> | null;
   const origin = grid?.origin as Record<string, unknown> | null;
   const version = typeof state.schemaVersion === 'number' ? state.schemaVersion : 0;
+  if (state.clipBackgroundToFilledGridCells !== undefined && (version < 38 || state.clipBackgroundToFilledGridCells !== true)) fail();
   const rules = state.movementRules as Record<string, unknown> | null;
   const validRules = !!rules && ['zoneLocked', 'snapToGrid', 'snapZoneVertices', 'allowOverlap', 'trimTokens'].every(key => typeof rules[key] === 'boolean') && !(rules.zoneLocked && rules.allowOverlap) && !(rules.trimTokens && !rules.snapToGrid);
   if (((version >= 22) ? !validRules : !['zone', 'grid', 'free'].includes(String(state.movementStrategy))) ||

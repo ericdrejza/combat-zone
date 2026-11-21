@@ -1,4 +1,6 @@
 import { PlayerSceneSource, EditorSceneOnly } from '@ui/player_view/PlayerSceneSource';
+import { getEncounterCanvasClip } from '@core/encounter/canvasCrop';
+import { CanvasCropLayer } from '@ui/canvas/CanvasCropLayer';
 import { previewedName } from '@interaction/namePreviewState';
 import { setRulerPropertiesTarget, setRulerAppearancePreview } from '@interaction/interactionState';
 import { coneAngleHandle } from '@core/measurement/coneAngleHandle';
@@ -56,7 +58,7 @@ export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag,
   const appearance = (color: string | null, opacity: number | null) => ({ color: color ?? canvas.rulerColor ?? undefined, opacity: opacity ?? canvas.rulerOpacity });
   if (!active && !lockedRulers.length) return null;
   return <>
-    <PlayerSceneSource layer="rulers" scene={<g aria-label="Ruler measurement" className="text-canvas-ink">
+    <PlayerSceneSource layer="rulers" scene={<CanvasCropLayer clip={getEncounterCanvasClip(encounter)?.grid} canvasSize={encounter.canvasSize}><g aria-label="Ruler measurement" className="text-canvas-ink">
       {active ? <EditorSceneOnly><rect aria-label="Ruler drawing surface" width={encounter.canvasSize.width} height={encounter.canvasSize.height} fill="transparent" style={{ touchAction: 'none' }} className="cursor-crosshair"
         {...interaction.canvas} onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} /></EditorSceneOnly> : null}
       {lockedRulers.filter(ruler => ruler.id !== editingRulerId).map(ruler => <g key={ruler.id} data-ruler-id={ruler.id} style={appearancePreview?.encounterId === encounter.id && appearancePreview.id === ruler.id
@@ -86,7 +88,7 @@ export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag,
           </EditorSceneOnly>
         </RulerGraphic>
       </g> : null}
-    </g>} />
+    </g></CanvasCropLayer>} />
     {active && menu && menuRuler ? <RulerContextWheel key={menu.id} ruler={menuRuler} x={menu.x} y={menu.y} onClose={close} onAppearancePreview={value => dispatch(setRulerAppearancePreview({ ...value, id: menu.id, encounterId: encounter.id }))} /> : null}
   </>;
 }

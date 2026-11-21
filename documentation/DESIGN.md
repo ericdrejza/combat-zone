@@ -105,10 +105,12 @@ value inversely by the actual accepted resize factor. Grid edits use the same
 layout clamps, overflow preference, and history boundary as background sizing.
 Enlarging the background therefore makes tokens smaller relative to the image,
 and shrinking it makes them larger. Background images always preserve their
-intrinsic aspect ratio and fill the resulting canvas without cropping, except
-when grid edge completion adds unscaled canvas margins. An optional
-`backgroundImage.frame` (`x`, `y`, `width`, `height`) then records its logical
-placement separately from intrinsic asset dimensions.
+intrinsic aspect ratio. They fill an image-matched canvas without cropping.
+When the canvas ratio differs, the entire image fits at the top-left of its
+coverage and uncovered canvas space remains visible. The optional
+`backgroundImage.frame` (`x`, `y`, `width`, `height`) records the unpadded
+coverage used for resizing and grid edge completion. The visible image
+rectangle is derived from that frame and the intrinsic dimensions.
 
 Adding or replacing a background sizes the canvas so the full image is as
 large as possible within the visible workspace. Deleting a background keeps
@@ -129,7 +131,36 @@ cell margins. Preserve its top-left anchor when sizing or replacing an image;
 a first image uses the current coverage origin. Fit commands target the logical
 area visible at the
 current viewport zoom. Every background or canvas-size mutation is one
-reversible history action.
+reversible history action. Background Settings opens from the Background tool
+on desktop and compact screens, with or without an image. The ratio choices
+are Full, 16:9, 16:10, 4:3, 21:9, and Custom. Presets and custom width and height
+proportions fit within the visible GM canvas area at the current zoom. Full
+requests both visible dimensions at Apply time. With a background installed,
+Match background image size uses the original pixel width and height in
+canvas units, with the usual overhang for completed grid cells. For this
+option, spatial actors that would overflow move to a fitting position near
+their proportional location, using open anchors when snapping requires them.
+Actors that cannot fit go to the Zoneless panel. The System log warns when
+a background or canvas resize sends an actor there because they could not fit.
+The image remains at its original size. The dialog shows the requested logical
+dimensions before grid edge completion and any layout clamps for other resize
+options. Apply uses
+the existing validation, history, and writer boundaries.
+Cancel, Close, and Escape discard the draft.
+
+Canvas Settings offers “Clip background image to filled grid cells,” off by
+default and saved per encounter. It restricts rendering and editing to the
+canvas inside the filled grid boundary along the right and bottom of the
+fitted media. The top and left stay anchored. The boundary follows the grid
+cell outlines, including rotated and warped grids. Clipping applies to images,
+videos, a hidden grid overlay, and both player outputs. Panning and Fit use
+the cropped bounds. The original media placement is preserved.
+
+Enabling clipping moves affected spatial actors and Zones into the remaining
+area. An actor that cannot fit goes to the Zoneless panel with a System log
+warning. A Zone may resize when its automatic resizing setting is enabled.
+If a Zone still cannot fit, clipping is blocked and the Zone is named.
+Undo and redo restore the clip and entity positions or sizes together.
 
 The active Encounter name is visible before the toolbar tools on the desktop
 layout. Clicking the name replaces it with an inline input in the same toolbar
@@ -734,12 +765,20 @@ Interface settings offer a Tool Menu preference: Dropdown,
 Dropdown (small screen only) (default), or Expanded. The small-screen option uses dropdown selection
 below 1024px and the expanded toolbar otherwise. Dropdown selection shows the
 current tool and retains its toolbar element with subtools in their normal
-position relative to that element. Tool switching and keyboard shortcuts share
+position relative to that element. Keep toolbar tool definitions as a compact
+list without embedded separators; `ToolMenu` supplies a divider between
+adjacent tools only in Expanded mode. Clicking a tool in Expanded mode scrolls
+the row to reveal
+the clicked tool and its subtools first, then the next tool and then the
+previous tool as space allows. Compact subtools start
+at the beginning of their own row. Dropdown mode omits tool dividers. Tool switching and keyboard shortcuts share
 the same active tool state across presentations.
 
 Every primary tool has an established icon. At viewport widths below 1024px,
-the primary toolbar is an icon-only, horizontally scrollable row with touch
-targets of at least 44 CSS pixels. Holding a tooltip-bearing element with a
+the primary toolbar is an icon-only, horizontally scrollable row with a trailing inset and touch
+targets of at least 44 CSS pixels. The scroll area includes a small trailing
+inset so the final tool can be brought fully into view. Holding a tooltip-bearing
+element with a
 touch pointer for 500ms shows its tooltip without activating the control;
 mouse input continues to use hover and keyboard focus exposes the same help.
 The selected tool's
@@ -756,7 +795,10 @@ history-tracked workflow as the keyboard Delete command.
 
 Zoom is a utility rather than an entity-editing mode. On compact screens it is
 a primary toolbar icon whose controls occupy the subtool bar without changing
-the active editing tool. On larger screens the zoom controls remain at the
+the active editing tool. In compact Dropdown mode the Zoom button sits immediately
+before Settings. Below 768px, opening Zoom replaces the active tool's subtools.
+From 768px through 1023px, both sets can share the subtool bar with Zoom aligned
+to the end. On larger screens the zoom controls remain at the
 right edge and can collapse to or expand from a single icon. Interface > Toolbar
 provides an “Expand zoom controls on start” switch, off by default, that sets
 the initial expanded state on desktop and compact screens. Changing the
@@ -974,15 +1016,17 @@ over conflicting newly introduced defaults.
 ### 5.8 Player View and Projected Viewport
 
 V toggles a GM player preview that replaces the workspace, including its panels
-and editing toolbar. The preview has a responsive GM-only navigation strip with
+and editing toolbar. The Player Preview header has a responsive GM-only navigation strip with
 exit, zoom/fit/reset, player aspect ratio, and dropdown controls. Player
 controls start with Follow GM View, Player Preview, and Player Window in the
 extended zoom dropdown in the GM toolbar, compact zoom controls, and preview
 navigation strip. Follow GM View always uses the unbroken link icon; its active
 state indicates whether following is enabled. All three controls keep the
 dropdown open. Switching preview transfers that open menu to the active header.
-The preview header keeps exit and aspect-ratio controls on the left and
-zoom navigation on the right, wrapping as needed on compact screens.
+The preview header is labeled “Player Preview” and keeps exit and aspect-ratio
+controls on the left and always-expanded zoom navigation on the right, wrapping
+as needed on compact screens. It shows Toggle Player Window while no player
+window exists; once one exists, it shows that window's fullscreen control.
 Right-click drag panning follows the existing Canvas Settings preference.
 Ctrl+Shift+V opens or closes a browser-owned, canvas-only player window. Both
 shortcuts are customizable and respect editing/modal/repeat guards. Select now
@@ -996,20 +1040,23 @@ cues, editing handles, tool cursors, panels, and editor dialogs. Skill Check edg
 badges are GM-only; their edges, other badges, and movement rules are unchanged.
 There is no separate trap property or trap behavior.
 
-Follow GM is enabled initially. It fits the exact GM-visible canvas region into
-the projected frame with letterboxing when aspect ratios differ. Navigation in
-following preview adjusts the underlying GM camera. Turning follow off preserves
-the visible region and zoom, then permits independent player navigation with the
-same zoom bounds and pan/zoom inputs. Turning follow on resumes GM framing.
-Changing the popout's actual size scales/letterboxes the configured frame without
-changing the visible region. The player window cannot edit or navigate the scene;
-the GM controls it from the workspace/preview.
+Follow GM is enabled initially. Both outputs expand the GM-visible region
+around its center to the selected aspect ratio without stretching the scene
+or changing zoom. A fixed-ratio frame may letterbox inside the browser window.
+Navigation in the following preview adjusts the GM camera. Turning follow off
+preserves the displayed center and zoom and enables independent navigation.
+Turning follow on resumes GM framing. The player popout accepts navigation
+only while independent. Right-button drag pans independently of the GM's
+preference. The popout shows zoom controls only while independent; those
+controls can collapse. Its More Zoom Options menu state is local to that window,
+and the player-facing menu omits Player Window, Player Preview, and Follow GM
+View toggles. The GM toolbar and preview retain those shared toggles.
 
-The player window has an upper-right fullscreen toggle, also available immediately
-to the right of the aspect-ratio selector in the GM preview header. Both controls
-target the player window and track the same browser fullscreen state. The GM
-control is disabled until the player window is open or when fullscreen is
-unavailable. A browser-granted automatic-fullscreen permission, or a valid recent
+The popout always has its upper-right fullscreen control. The GM preview
+header shows a player window opener next to the aspect-ratio selector until
+the popout exists, then shows that window's fullscreen control. Both fullscreen
+controls target the popout and track the same browser state. The GM control is
+disabled when fullscreen is unavailable. A browser-granted automatic-fullscreen permission, or a valid recent
 interaction in the player window, permits immediate entry from the GM header.
 Otherwise the GM control automatically focuses the player window and arms Enter or Spacebar
 to request fullscreen. Both outputs display the keyboard instruction; no click
@@ -1023,12 +1070,17 @@ Both controls share pending/fullscreen state and track browser-initiated exits.
 Browser rejection preserves the view and permits retry through the controls.
 Fullscreen changes only presentation, preserving camera and history.
 
-Aspect-ratio choices are 16:9 (default), 16:10, 4:3, 21:9, and Custom. Custom
+Canvas Settings and Player Preview both offer Full, 16:9 (default), 16:10,
+4:3, 21:9, and Custom. Full uses the available popout area
+while it is open and the preview's drawable area otherwise, tracking those
+dimensions as the player window resizes. Both outputs share the selected frame.
+Custom
 ratios accept positive whole-number width and height proportions, including
 portrait ratios. Invalid drafts leave the valid frame intact. Ratios define
 framing and letterboxing; SVG output automatically scales to each window/display
-without selecting a pixel resolution. Independent fit commands use a stable
-logical frame with the selected ratio. Legacy saved pixel dimensions migrate to
+without selecting a pixel resolution. Fit, Fit Width, and Fit Height use the selected player frame in both follow
+modes. Independent fit uses a stable logical frame and following fit adjusts
+the GM camera for the expanded region. Legacy saved pixel dimensions migrate to
 their equivalent ratio, preserving framing.
 Canvas Settings persists the default ratio, and Canvas reset restores 16:9.
 Preview ratio changes override the default for the session, surviving
@@ -1866,7 +1918,7 @@ fields display the effective default hex value as their placeholder. Cloned
 Zones retain the source Zone's opacity instead of applying the new-Zone
 default. A Show border setting, enabled by default, controls border visibility
 for newly created Zones; clones retain their source Zone's setting.
-Canvas settings > Edges > Edge thickness uses whole canvas units from 1 to 8,
+Canvas Settings > Line thickness > Edge thickness uses whole canvas units from 1 to 8,
 defaulting to 1. Selected Edge paths are one unit thicker. Arrowheads scale with
 the configured base thickness and do not grow on selection. Free-drag preview
 paths also use the extra unit, preserving their existing appearance at the default.
@@ -1896,8 +1948,9 @@ minimum for older saved values below it. Zone outlines retain their dashed
 stroke.
 Rendered Zone selection outlines are never thinner than the normal Zone border
 (default 2 canvas units), even when the saved selection thickness is lower.
-Canvas settings provide separate normal border thickness controls for Zones and
-Actors alongside Edge thickness, each using whole units from 1 through 8. Defaults
+Canvas Settings groups Zone and Actor borders, Edges, and the Grid under
+Line thickness. Each uses whole canvas units from 1 through 8. The Grid
+control defaults to 1 and applies to regular and warped grid lines. Other defaults
 remain Zone 2, Actor 2, and Edge 1. These browser-local preferences reset with the
 Canvas category and do not enter encounter history. Hidden Zone borders remain
 hidden. Selected Actors retain their existing two-unit increase to the normal

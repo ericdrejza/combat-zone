@@ -7,6 +7,7 @@ afterEach(() => localStorage.removeItem(CANVAS_PREFERENCES_KEY));
 it('applies presets and rejects invalid custom drafts without changing the active frame', () => {
   const change = vi.fn();
   render(<PlayerAspectRatioControl value={{ width: 16, height: 9 }} onChange={change} />);
+  expect(screen.queryByRole('option', { name: 'Full' })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole('combobox'), { target: { value: '4:3' } });
   expect(change).toHaveBeenLastCalledWith({ width: 4, height: 3 });
   change.mockClear();

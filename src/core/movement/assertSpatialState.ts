@@ -1,6 +1,7 @@
 import type { EncounterState } from '@core/encounter/types';
 import { PersistenceValidationError } from '@core/persistence/types';
 import { SpatialValidator } from './spatialValidator';
+import { CanvasBoundsValidator } from '@core/validation/canvasBoundsValidator';
 import { validGrid, validMovementRules } from './types';
 
 /** Import validation checks geometry before an encounter can reach Redux. */
@@ -21,4 +22,8 @@ export function assertSpatialState(value: Record<string, unknown>, name: string)
   }
   const result = SpatialValidator.validate({ type: 'encounter.load', payload: {} }, { state, mode: 'OFF' });
   if (!result.valid) throw new PersistenceValidationError(result.messages[0].message);
+  if (state.clipBackgroundToFilledGridCells) {
+    const crop = CanvasBoundsValidator.validate({ type: 'encounter.load', payload: {} }, { state, nextState: state, mode: 'OFF' });
+    if (!crop.valid) throw new PersistenceValidationError(crop.messages[0].message);
+  }
 }

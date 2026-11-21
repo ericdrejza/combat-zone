@@ -100,12 +100,24 @@ export function drawCanvasBackgroundImage(
   image: CanvasImageSource,
   canvasSize: CanvasSize = DEFAULT_CANVAS_SIZE,
   frame: BackgroundFrame = { ...canvasSize, x: 0, y: 0 },
-  theme: CanvasColorTheme = 'light'
+  theme: CanvasColorTheme = 'light',
+  clipPath?: string
 ) {
   // Transparent pixels reveal the themed canvas, including in full-size images.
   context.fillStyle = CANVAS_BACKGROUND_COLORS[theme];
   context.fillRect(0, 0, canvasSize.width, canvasSize.height);
-  context.drawImage(image, frame.x, frame.y, frame.width, frame.height);
+  if (clipPath === '') return;
+  if (clipPath === undefined) {
+    context.drawImage(image, frame.x, frame.y, frame.width, frame.height);
+    return;
+  }
+  context.save();
+  try {
+    context.clip(new Path2D(clipPath), 'evenodd');
+    context.drawImage(image, frame.x, frame.y, frame.width, frame.height);
+  } finally {
+    context.restore();
+  }
 }
 
 export function getAverageCanvasLuminance(

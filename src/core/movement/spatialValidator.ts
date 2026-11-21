@@ -10,6 +10,7 @@ import { resolveGridGeometry } from './gridScale';
 import { validGrid, validMovementRules } from './types';
 import { warpFitsCanvas } from './gridWarp';
 import { validBackgroundFrame } from '@core/encounter/backgroundFrame';
+import { actorFitsCanvasCrop, getCanvasCrop } from '@core/encounter/canvasCrop';
 import { isSimplePolygon } from '@core/layout/polygonValidity';
 import { isZonePolygonSizeValid } from '@core/layout/zoneSize';
 
@@ -29,10 +30,13 @@ export const SpatialValidator: Validator<EncounterState> = {
       messages.push({ code: 'grid.invalidConfiguration', message: 'Grid configuration is invalid.', severity: 'error' });
     } else if (isSpatial(nextState)) {
       const occupied = new Set<string>();
+      const crop = getCanvasCrop(nextState);
       for (const actor of Object.values(nextState.actors.byId)) {
         const point = actor.spatialPosition;
         if (!point) continue;
-        if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !footprintFits(point, (legacy ? legacyActorRadius(actor, geometry, point) : spatialActorRadius(actor)), nextState.canvasSize)) {
+        const radius = legacy ? legacyActorRadius(actor, geometry, point) : spatialActorRadius(actor);
+        const fits = crop ? actorFitsCanvasCrop(point, radius, crop) : footprintFits(point, radius, nextState.canvasSize);
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !fits) {
           messages.push({ code: 'movement.outsideCanvas', message: `${actor.name} must fit completely inside the canvas.`, severity: 'error' });
         } else if (nextState.movementRules.snapToGrid) {
           const key = anchorKey(point);

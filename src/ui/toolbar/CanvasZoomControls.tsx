@@ -19,15 +19,17 @@ import {
 } from "./ToolbarOption";
 import { TouchTooltip } from "./TouchTooltip";
 
+export type ZoomSurface = "toolbar" | "preview" | "popout";
+
 type CanvasZoomControlsProps = {
-  inline?: boolean;
+  surface?: ZoomSurface;
   compactOpen?: boolean;
   compactSubtoolHost?: HTMLDivElement | null;
   onCompactToggle?: () => void;
 };
 
 export function CanvasZoomControls({
-  inline = false,
+  surface = "toolbar",
   compactOpen = false,
   compactSubtoolHost = null,
   onCompactToggle
@@ -36,7 +38,10 @@ export function CanvasZoomControls({
   const player = useOptionalPlayerView();
   const { expandZoomControlsOnStart } = useInterfacePreferences();
   const [desktopExpanded, setDesktopExpanded] = useState(expandZoomControlsOnStart);
-  useLayoutEffect(() => { if (player?.zoomOptionsOpen) setDesktopExpanded(true); }, [player?.zoomOptionsOpen]);
+  const restoreToolbarMenu = surface === "toolbar" && !player?.preview && player?.zoomOptionsOpen;
+  useLayoutEffect(() => {
+    if (restoreToolbarMenu) setDesktopExpanded(true);
+  }, [restoreToolbarMenu]);
 
   function renderControls() {
     return (
@@ -57,7 +62,7 @@ export function CanvasZoomControls({
           <ZoomIn aria-hidden="true" className="h-4 w-4" />
         </ToolbarOptionButton>
         <ZoomOptionsControl
-          previewNavigation={inline}
+          surface={surface}
           onFitHeight={viewport.zoomToFitHeight}
           onFitWidth={viewport.zoomToFitWidth}
           onReset={viewport.resetZoom}
@@ -83,9 +88,10 @@ export function CanvasZoomControls({
               aria-expanded={compactOpen}
               aria-label="Zoom controls"
               aria-pressed={compactOpen}
-              className={`flex h-11 min-w-11 items-center justify-center rounded-full border shadow-sm transition ${
+              data-compact-zoom-toggle=""
+              className={`flex h-11 min-w-11 items-center justify-center rounded-full border shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-canvas-ink ${
                 compactOpen
-                  ? "border-canvas-ink bg-canvas-ink text-canvas-on-ink"
+                  ? "border-canvas-ink bg-canvas-ink text-canvas-on-ink hover:ring-2 hover:ring-canvas-ink/40"
                   : "border-canvas-line bg-canvas-surface text-canvas-ink hover:bg-canvas"
               }`}
               onClick={onCompactToggle}
@@ -98,8 +104,8 @@ export function CanvasZoomControls({
         </div>
       ) : null}
       {!onCompactToggle ? (
-      <ToolbarOptionGroup aria-label="Canvas navigation" className={inline ? "flex flex-wrap" : "hidden lg:flex"}>
-        <ToolbarOptionButton
+      <ToolbarOptionGroup aria-label="Canvas navigation" className={surface !== "toolbar" ? "flex flex-wrap" : "hidden lg:flex"}>
+        {surface !== "preview" ? <ToolbarOptionButton
           aria-expanded={desktopExpanded}
           aria-label={desktopExpanded ? "Collapse canvas navigation" : "Expand canvas navigation"}
           onClick={() => setDesktopExpanded((expanded) => !expanded)}
@@ -111,8 +117,8 @@ export function CanvasZoomControls({
           ) : (
             <Search aria-hidden="true" className="h-4 w-4" />
           )}
-        </ToolbarOptionButton>
-        {desktopExpanded ? renderControls() : null}
+        </ToolbarOptionButton> : null}
+        {surface === "preview" || desktopExpanded ? renderControls() : null}
       </ToolbarOptionGroup>
       ) : null}
       {compactSubtoolHost && compactOptions

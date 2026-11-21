@@ -11,20 +11,8 @@ import { setPersistenceWritable } from '@store/persistenceWriteGuardMiddleware';
 import { CANVAS_PREFERENCES_KEY, DEFAULT_CANVAS_PREFERENCES, saveCanvasPreferences } from '@ui/canvas_preferences/canvasPreferenceStorage';
 import { KEYBIND_STORAGE_KEY } from '@ui/keybinds';
 
-function playerToggle(name: 'Toggle player window' | 'Toggle player preview' | 'Follow GM view') {
-  const expand = screen.queryByRole('button', { name: 'Expand canvas navigation' });
-  if (expand) fireEvent.click(expand);
-  if (!screen.queryByRole('button', { name })) fireEvent.click(screen.getByRole('button', { name: 'More zoom options' }));
-  return screen.getByRole('button', { name });
-}
+import { mockPopup, playerToggle } from './playerViewTestHelpers';
 
-function mockPopup() {
-  const frame = document.createElement('iframe'); document.body.append(frame);
-  const popup = frame.contentWindow!;
-  const close = vi.spyOn(popup, 'close').mockImplementation(() => {});
-  const open = vi.spyOn(window, 'open').mockReturnValue(popup);
-  return { popup, close, open };
-}
 function seed() {
   const zone = buildZone({ id: 'z', name: 'Arena', shape: 'rectangle', polygon: [{ x: 50, y: 50 }, { x: 400, y: 50 }, { x: 400, y: 400 }, { x: 50, y: 400 }] });
   const target = buildZone({ ...zone, id: 'target', name: 'Exit', polygon: zone.polygon.map(point => ({ x: point.x + 500, y: point.y })) });
@@ -99,7 +87,7 @@ it('uses session aspect-ratio overrides, keeps them across encounters, and reset
   expect(JSON.parse(localStorage.getItem(CANVAS_PREFERENCES_KEY)!).playerAspectRatio).toEqual({ width: 4, height: 3 });
 });
 
-it('updates both projection frames when changing aspect ratio without changing the followed region', () => {
+it('expands the followed region to the chosen ratio without changing its center or zoom', () => {
   const { popup } = mockPopup();
   renderApp();
   fireEvent.click(playerToggle('Toggle player window'));
@@ -107,12 +95,21 @@ it('updates both projection frames when changing aspect ratio without changing t
   const preview = screen.getByRole('region', { name: 'Player preview' });
   const projection = within(preview).getByRole('img', { name: 'Player encounter view' });
   const output = within(popup.document.body).getByRole('img', { name: 'Player encounter view' });
-  const region = projection.querySelector('svg')!.getAttribute('viewBox');
+  function dimensions(svg: Element) {
+    const [x, y, width, height] = svg.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number);
+    return { center: [x + width / 2, y + height / 2], width, height };
+  }
+  const before = dimensions(projection);
+  const zoom = within(preview).getByLabelText('Current zoom').textContent;
   fireEvent.change(screen.getByRole('combobox', { name: 'Player aspect ratio' }), { target: { value: '4:3' } });
   expect(projection).toHaveAttribute('viewBox', '0 0 1440 1080');
   expect(output).toHaveAttribute('viewBox', '0 0 1440 1080');
-  expect(projection.querySelector('svg')).toHaveAttribute('viewBox', region);
-  expect(output.querySelector('svg')).toHaveAttribute('viewBox', region);
+  const after = dimensions(projection);
+  expect(after.width / after.height).toBeCloseTo(4 / 3);
+  expect(after.center[0]).toBeCloseTo(before.center[0]);
+  expect(after.center[1]).toBeCloseTo(before.center[1]);
+  expect(dimensions(output)).toEqual(after);
+  expect(within(preview).getByLabelText('Current zoom')).toHaveTextContent(zoom!);
 });
 
 it('controls player-window fullscreen from the GM preview header and tracks window exits', async () => {
@@ -135,8 +132,7 @@ it('controls player-window fullscreen from the GM preview header and tracks wind
   renderApp();
   fireEvent.click(playerToggle('Toggle player preview'));
   const header = within(screen.getByRole('banner', { name: 'Player preview controls' }));
-  expect(header.getByRole('button', { name: 'Open the player window to use fullscreen' })).toBeDisabled();
-  fireEvent.click(playerToggle('Toggle player window'));
+  fireEvent.click(header.getByRole('button', { name: 'Toggle player window' }));
   const history = store.getState().encounter;
   fireEvent.click(await header.findByRole('button', { name: 'Enter player window fullscreen' }));
   expect(enter).toHaveBeenCalledOnce();
@@ -148,7 +144,7 @@ it('controls player-window fullscreen from the GM preview header and tracks wind
   act(() => change(null));
   expect(header.getByRole('button', { name: 'Enter player window fullscreen' })).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(playerToggle('Toggle player window'));
-  expect(header.getByRole('button', { name: 'Open the player window to use fullscreen' })).toBeDisabled();
+  expect(header.getByRole('button', { name: 'Toggle player window' })).toBeEnabled();
   expect(store.getState().encounter).toBe(history);
 });
 

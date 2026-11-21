@@ -10,12 +10,12 @@ import { commitEncounterChange } from "@store/encounterSlice";
 import { appendEncounterLogEntry, logEncounterValidationBlock } from "@store/encounterLogSlice";
 import { isPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import type { RootState } from "@store/store";
-import { useZoneResizeApproval } from "@ui/zoneResizeApproval";
+import { useOptionalZoneResizeApproval } from "@ui/zoneResizeApproval";
 
 /** Keyboard drafts may never replace a newer snapshot or bypass the writer boundary. */
 export function useKeyboardEncounterCommit() {
   const store = useStore<RootState>();
-  const { requestApproval } = useZoneResizeApproval();
+  const approval = useOptionalZoneResizeApproval();
   return async (type: string, payload: JsonObject, mutate: (state: EncounterState) => EncounterState,
     isCurrent: () => boolean = () => true, onCommit?: () => void): Promise<boolean> => runEncounterOperation(async () => {
     if (!isPersistenceWritable() || !isCurrent()) return false;
@@ -40,7 +40,7 @@ export function useKeyboardEncounterCommit() {
       onCommit?.();
     };
     if (prepared.requiresConfirmation && !prepared.validationResult.blocked) {
-      requestApproval({ onApprove: apply });
+      approval?.requestApproval({ onApprove: apply });
       return false;
     }
     if (logEncounterValidationBlock(store.dispatch, prepared)) return false;

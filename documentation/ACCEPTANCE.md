@@ -210,6 +210,25 @@ truth.
       commands target the currently zoomed visible viewport.
 - [x] Canvas-size and background mutations are single undoable/redoable Redux
       history entries; deleting a background retains the current canvas size.
+- [x] Background Settings is available with or without an image. Apply fits the
+      requested ratio, or both visible dimensions for Full, at the current zoom.
+      Cancel and Escape discard the draft. Image media retains its intrinsic ratio
+      inside the resized canvas, and the resize uses the existing validation,
+      history, and writer boundaries.
+- [x] Background Settings matches the installed media's original dimensions
+      in canvas units and preserves grid overhang. Overflowing spatial actors
+      reposition proportionally to a fitting location or go to the Zoneless
+      panel. The System log names actors sent there because they could not fit.
+      The resize and actor changes undo and redo together.
+- [x] Canvas Settings crops the visible and interactive canvas at the
+      unfinished right and bottom grid cells, including irregular grids, with
+      the top and left anchored. Clipping still applies with the grid hidden
+      and in player views. Panning and Fit use the cropped bounds. The
+      per-encounter setting defaults off. Undo and
+      redo include actor relocation and Zone movement or permitted resizing.
+      A Zone that cannot fit blocks the crop and is named.
+- [x] Canvas Settings → Line thickness includes a Grid slider from 1 through 8.
+      It defaults to 1 and applies to regular and warped grid lines.
 - [x] Zoom to fit, Zoom out, and Zoom in affect perception only, preserve the
       viewed center, stay within 20–400%, and do not create history entries.
 - [x] The toolbar displays the current zoom percentage and Reset zoom restores
@@ -453,6 +472,11 @@ truth.
 - [x] Below 1024px, every primary toolbar tool is an icon-only 44px-minimum
       target in a horizontally scrollable row and active subtools render in a
       separate horizontal bar.
+- [x] Expanded tool menus divide adjacent tools and scroll on tool clicks to
+      reveal the clicked tool and its subtools first, then the next and previous
+      tools in that order as space allows. In compact Dropdown mode, Zoom
+      sits before Settings and replaces active subtools below 768px. From 768px
+      through 1023px, both can appear with zoom options at the end of the row.
 - [x] Compact Zoom opens in the subtool bar without changing the active editing
       tool; desktop Zoom can collapse to one icon. Interface > Toolbar’s
       Expand zoom controls on start switch defaults off, persists across loads,
@@ -930,8 +954,8 @@ these back into `AGENT.md` or `DESIGN.md`.
 
 - [x] The player window and GM preview header provide fullscreen toggles for the
       player window that track browser exits, disable unavailable fullscreen,
-      handle rejection, and preserve framing.
-      GM entry uses automatic permission or existing player activation when
+      handle rejection, and preserve framing. The preview header offers a window
+      opener until the popout exists. GM entry uses automatic permission or existing player activation when
       available; otherwise it focuses the player window for an Enter/Spacebar confirmation,
       without requiring a player-button click. Escape/blur/closure cancel the
       shared pending handoff; exit remains immediately available.
@@ -942,13 +966,17 @@ these back into `AGENT.md` or `DESIGN.md`.
 - [x] Preview and popout mirror live movement, names, appearance, conditions,
       resource bars, and ruler measurements. Player output omits Skill Check edge
       badges, selection/target cues, handles, tool cursors, and editor dialogs.
-- [x] Follow starts enabled and letterboxes the exact GM-visible canvas region.
-      Preview navigation while following adjusts the GM camera. Unfollowing
-      preserves framing/zoom and allows independent navigation; following again
-      resumes GM framing. Popout resize scales without changing the region.
-- [x] 16:9, 16:10, 4:3, 21:9, and valid custom ratios update both outputs.
-      Invalid drafts preserve the valid frame. Canvas Settings persists/resets the 16:9
-      default; preview overrides remain session-only and survive encounter changes.
+- [x] Follow starts enabled and expands the GM region to the player frame at the
+      same center and zoom. Preview navigation while following adjusts the GM
+      camera. Unfollowing preserves framing and enables independent navigation in
+      the preview and popout. Popout zoom controls appear only when unfollowed and
+      have their own zoom options menu. All three fit commands use the player frame.
+- [x] Full uses the popout's available dimensions when open and the preview's
+      drawable area otherwise. Both outputs use the same frame. Fixed presets
+      and valid custom ratios can letterbox when the display differs.
+      Invalid drafts preserve the valid frame. Canvas Settings offers the same
+      aspect ratios as Player Preview, saves the chosen default, and resets to
+      16:9. Preview overrides remain session-only and survive encounter changes.
       Loading an encounter resets follow. Popup close/reopen retains session state.
       Legacy pixel dimensions migrate to their equivalent aspect ratio.
 - [x] Preview, popout, camera, and sizing controls preserve encounter history and

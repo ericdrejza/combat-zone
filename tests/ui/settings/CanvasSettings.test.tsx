@@ -94,16 +94,48 @@ describe("CanvasSettings", () => {
     expect(JSON.parse(localStorage.getItem(INTERFACE_PREFERENCES_STORAGE_KEY)!))
       .toMatchObject({ zoneColorDefaults: { border: null } });
   });
+  it('persists and resets the Grid line thickness without changing the encounter', () => {
+    const before = store.getState().encounter;
+    const view = renderSettings();
+    const thickness = () => within(screen.getByRole('group', { name: 'Line thickness' })).getByRole('slider', { name: 'Grid' });
+    expect(thickness()).toHaveValue('1');
+    fireEvent.change(thickness(), { target: { value: '6' } });
+
+    view.unmount();
+    renderSettings();
+    expect(thickness()).toHaveValue('6');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Canvas to defaults' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset to defaults' }));
+    expect(thickness()).toHaveValue('1');
+    expect(store.getState().encounter).toBe(before);
+  });
+
   it('persists and resets the default player aspect ratio without changing encounter history', () => {
     const before = store.getState().encounter;
     const view = renderSettings();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Default player aspect ratio' }), { target: { value: '4:3' } });
-    expect(JSON.parse(localStorage.getItem(CANVAS_PREFERENCES_KEY)!)).toMatchObject({ playerAspectRatio: { width: 4, height: 3 } });
+    const ratio = () => within(screen.getByRole('group', { name: 'Player projection' }))
+      .getByRole<HTMLSelectElement>('combobox', { name: 'Default player aspect ratio' });
+    expect(ratio().labels?.[0]).toBeVisible();
+    expect([...ratio().options].map(option => [option.value, option.label])).toEqual([
+      ['full', 'Full'], ['16:9', '16:9'], ['16:10', '16:10'], ['4:3', '4:3'], ['21:9', '21:9'], ['custom', 'Custom']
+    ]);
+    fireEvent.change(ratio(), { target: { value: 'full' } });
+    expect(JSON.parse(localStorage.getItem(CANVAS_PREFERENCES_KEY)!)).toMatchObject({ playerAspectRatio: 'full' });
     view.unmount(); renderSettings();
-    expect(screen.getByRole('combobox', { name: 'Default player aspect ratio' })).toHaveValue('4:3');
+    expect(ratio()).toHaveValue('full');
+
+    fireEvent.change(ratio(), { target: { value: 'custom' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Default player aspect ratio width' }), { target: { value: '0' } });
+    expect(screen.getByRole('button', { name: 'Apply ratio' })).toBeDisabled();
+    expect(JSON.parse(localStorage.getItem(CANVAS_PREFERENCES_KEY)!)).toMatchObject({ playerAspectRatio: 'full' });
+
+    fireEvent.change(ratio(), { target: { value: '4:3' } });
+    expect(JSON.parse(localStorage.getItem(CANVAS_PREFERENCES_KEY)!)).toMatchObject({ playerAspectRatio: { width: 4, height: 3 } });
+    expect(ratio()).toHaveValue('4:3');
+    fireEvent.change(ratio(), { target: { value: 'full' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset Canvas to defaults' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset to defaults' }));
-    expect(screen.getByRole('combobox', { name: 'Default player aspect ratio' })).toHaveValue('16:9');
+    expect(ratio()).toHaveValue('16:9');
     expect(store.getState().encounter).toBe(before);
   });
 });

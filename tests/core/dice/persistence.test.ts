@@ -1,4 +1,5 @@
 import { snapshotReferences } from "@core/dice/referenceSnapshots";
+import { ENCOUNTER_SCHEMA_VERSION } from "@core/encounter/types";
 import { describe, it, expect } from "vitest";
 import { diceEncounter } from "./fixtures";
 import { evaluateDice } from "@core/dice/evaluate";
@@ -85,7 +86,7 @@ it("migrates check-only actors and historical invocations without changing their
   const legacyState = { ...legacy, schemaVersion: 34 };
   expect(validateEncounter({ schemaVersion: CLOUD_RECORD_SCHEMA_VERSION, encounterId: legacy.id, folderId: null, assetIds: [], state: JSON.parse(JSON.stringify(legacyState)) }).state).toEqual(legacyState);
   const migrated = migrateEncounterState({ ...legacy, schemaVersion: 34 }); assertEncounterState(migrated);
-  expect(migrated.schemaVersion).toBe(37);
+  expect(migrated.schemaVersion).toBe(ENCOUNTER_SCHEMA_VERSION);
   expect(migrated.actors.byId.a.rollables!.byId.slash).toMatchObject({ checkFormula: "", checkRollMode: "shared", effectFormula: "d20+5", effectKind: "none" });
   expect(migrated.chatMessages.byId.m.invocation!.rollable).toEqual(migrated.actors.byId.a.rollables!.byId.slash);
   expect(migrated.chatMessages.byId.m.rolls).toEqual(message.rolls);
@@ -97,7 +98,7 @@ it("migrates schema 35 without inventing historical reference colors", () => {
   const state = savedDice(); delete state.chatMessages.byId.m.references;
   const migrated = migrateEncounterState({ ...state, schemaVersion: 35 });
   assertEncounterState(migrated);
-  expect(migrated.schemaVersion).toBe(37);
+  expect(migrated.schemaVersion).toBe(ENCOUNTER_SCHEMA_VERSION);
   expect(migrated.chatMessages).toEqual(state.chatMessages);
-  expect(() => assertEncounterState(migrateEncounterState({ ...state, schemaVersion: 38 }))).toThrow();
+  expect(() => assertEncounterState(migrateEncounterState({ ...state, schemaVersion: ENCOUNTER_SCHEMA_VERSION + 1 }))).toThrow();
 });

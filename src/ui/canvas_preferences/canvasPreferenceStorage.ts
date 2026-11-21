@@ -1,5 +1,4 @@
-import { DEFAULT_PLAYER_ASPECT_RATIO, normalizePlayerAspectRatio, validPlayerAspectRatio } from '@ui/player_view/playerAspectRatio';
-import type { CanvasSize } from '@core/layout/polygonCanvasBounds';
+import { DEFAULT_PLAYER_ASPECT_RATIO, normalizePlayerAspectRatio, validPlayerAspectRatio, type PlayerAspectRatio } from '@ui/player_view/playerAspectRatio';
 import { RULER_CELL_COVERAGE_CHOICES, type RulerCellCoverage } from '@core/measurement/cellCoverage';
 import { DEFAULT_MOVEMENT_RULES, validMovementRules, type MovementRules } from '@core/movement/types';
 import { LOCAL_PREFERENCES_RESET_EVENT } from '@ui/motion_preferences/MotionPreferenceProvider';
@@ -10,7 +9,7 @@ export type MembershipMethod = 'center' | 'cells' | 'overlap';
 export type MembershipDecider = 'cells' | 'nearest' | 'current' | 'ask';
 export type CanvasPreferences = {
   focus: FocusPreferences;
-  playerAspectRatio: CanvasSize;
+  playerAspectRatio: PlayerAspectRatio;
   rulerCellCoverage: RulerCellCoverage;
   rulerFeel: 'rigid' | 'flexible';
   showRulerArea: boolean;
@@ -52,7 +51,7 @@ export function readCanvasPreferences(): CanvasPreferences {
       : validPlayerAspectRatio(value?.projectedResolution) ? value.projectedResolution : DEFAULT_PLAYER_ASPECT_RATIO;
     return {
       focus: readFocusPreferences(value?.focus),
-      playerAspectRatio: normalizePlayerAspectRatio(ratio),
+      playerAspectRatio: value?.playerAspectRatio === 'full' ? 'full' : normalizePlayerAspectRatio(ratio),
       rulerCellCoverage: RULER_CELL_COVERAGE_CHOICES.includes(value?.rulerCellCoverage as RulerCellCoverage) ? value!.rulerCellCoverage! : 'corners-or-center',
       rulerFeel: value?.rulerFeel === 'flexible' ? 'flexible' : 'rigid',
       showRulerArea: value?.showRulerArea === true,

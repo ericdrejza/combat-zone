@@ -1,4 +1,5 @@
-import { getBackgroundFrame } from '@core/encounter/backgroundFrame';
+import { useId } from 'react';
+import { getBackgroundMediaFrame } from '@core/encounter/backgroundFrame';
 import type { RootState } from "@store/store";
 import type { CanvasSize } from "@core/layout/polygonCanvasBounds";
 import { useResolvedImageSource } from "@core/assets/ImageAssetResolver";
@@ -10,13 +11,17 @@ import { useStillImageSource } from "@core/assets/useStillImageSource";
 type CanvasBackgroundLayerProps = {
   backgroundImage: RootState["encounter"]["present"]["backgroundImage"];
   canvasSize: CanvasSize;
+  backgroundClipPath?: string;
 };
 
 export function CanvasBackgroundLayer({
   backgroundImage,
-  canvasSize
+  canvasSize,
+  backgroundClipPath
 }: CanvasBackgroundLayerProps) {
-  const frame = getBackgroundFrame(backgroundImage, canvasSize);
+  const clipId = `background-grid-${useId().replace(/:/g, "")}`;
+  const clip = backgroundClipPath === undefined ? undefined : `url(#${clipId})`;
+  const frame = getBackgroundMediaFrame(backgroundImage, canvasSize);
   const backgroundUrl = useResolvedImageSource(backgroundImage?.source);
   const isVideo = isVideoMediaType(backgroundImage?.mediaType);
   const { enableAssetAnimation } = useInterfacePreferences();
@@ -29,6 +34,11 @@ export function CanvasBackgroundLayer({
 
   return (
     <>
+      {clip ? <defs>
+        <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
+          <path d={backgroundClipPath} clipRule="evenodd" />
+        </clipPath>
+      </defs> : null}
       <rect
         className="fill-canvas-panel"
         height={canvasSize.height}
@@ -37,6 +47,7 @@ export function CanvasBackgroundLayer({
       {backgroundImage && backgroundUrl && isVideo && enableAssetAnimation ? (
         <foreignObject
           aria-label="Canvas background video"
+          clipPath={clip}
           height={frame.height}
           pointerEvents="none"
           width={frame.width}
@@ -52,6 +63,7 @@ export function CanvasBackgroundLayer({
       ) : backgroundImage && (stillBackgroundUrl || (!isVideo && backgroundUrl)) ? (
         <image
           aria-label="Canvas background image"
+          clipPath={clip}
           height={frame.height}
           href={stillBackgroundUrl ?? backgroundUrl ?? undefined}
           preserveAspectRatio="none"

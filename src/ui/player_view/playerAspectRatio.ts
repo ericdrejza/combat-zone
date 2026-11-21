@@ -1,10 +1,8 @@
+import { ASPECT_RATIO_PRESETS } from '@ui/controls/AspectRatioOptions';
 import type { CanvasSize } from '@core/layout/polygonCanvasBounds';
 
-export const PLAYER_ASPECT_RATIOS: CanvasSize[] = [
-  { width: 16, height: 9 }, { width: 16, height: 10 },
-  { width: 4, height: 3 }, { width: 21, height: 9 }
-];
-export const DEFAULT_PLAYER_ASPECT_RATIO = PLAYER_ASPECT_RATIOS[0];
+export const DEFAULT_PLAYER_ASPECT_RATIO = ASPECT_RATIO_PRESETS[0];
+export type PlayerAspectRatio = CanvasSize | 'full';
 
 export function validPlayerAspectRatio(value: unknown): value is CanvasSize {
   if (!value || typeof value !== 'object') return false;

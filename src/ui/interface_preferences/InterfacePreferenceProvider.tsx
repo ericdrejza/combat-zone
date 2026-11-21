@@ -2,7 +2,7 @@ import { readResourceBarGradient } from "./resourceBarColors";
 import { readRecentCustomColors } from "./recentCustomColors";
 import { PREFERENCE_CATEGORY_KEYS } from "./preferenceCategories";
 import {
-  DEFAULT_ACTOR_SELECTION_OUTLINE_WIDTH, DEFAULT_ZONE_SELECTION_OUTLINE_WIDTH, DEFAULT_EDGE_THICKNESS,
+  DEFAULT_ACTOR_SELECTION_OUTLINE_WIDTH, DEFAULT_ZONE_SELECTION_OUTLINE_WIDTH, DEFAULT_EDGE_THICKNESS, DEFAULT_GRID_LINE_THICKNESS,
   DEFAULT_ZONE_BORDER_THICKNESS, DEFAULT_ACTOR_BORDER_THICKNESS,
   readSelectionOutlineMode, readSelectionOutlineWidth
 } from "./selectionOutlinePreferences";
@@ -111,6 +111,7 @@ export function InterfacePreferenceProvider({ children }: { children: ReactNode 
         setZoneBorderThickness: width => updatePreferences({ zoneBorderThickness: readSelectionOutlineWidth(width, DEFAULT_ZONE_BORDER_THICKNESS) }),
         setActorBorderThickness: width => updatePreferences({ actorBorderThickness: readSelectionOutlineWidth(width, DEFAULT_ACTOR_BORDER_THICKNESS) }),
         setEdgeThickness: width => updatePreferences({ edgeThickness: readSelectionOutlineWidth(width, DEFAULT_EDGE_THICKNESS) }),
+        setGridLineThickness: width => updatePreferences({ gridLineThickness: readSelectionOutlineWidth(width, DEFAULT_GRID_LINE_THICKNESS) }),
         setZoneSelectionOutlineWidth: width => updatePreferences({ zoneSelectionOutlineWidth: readSelectionOutlineWidth(width, DEFAULT_ZONE_SELECTION_OUTLINE_WIDTH) }),
         setActorSelectionOutline: mode => updatePreferences({ actorSelectionOutline: readSelectionOutlineMode(mode) }),
         setZoneSelectionOutline: mode => updatePreferences({ zoneSelectionOutline: readSelectionOutlineMode(mode) }),

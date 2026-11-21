@@ -1,4 +1,4 @@
-import { getBackgroundFrame } from '@core/encounter/backgroundFrame';
+import { getBackgroundMediaFrame } from '@core/encounter/backgroundFrame';
 import { useEffect, useState } from "react";
 
 import type { LayoutPoint } from "@core/layout/types";
@@ -40,7 +40,8 @@ export type CanvasBackgroundLuminance = {
 export function useCanvasBackgroundLuminance(
   backgroundImage: BackgroundImage,
   zones: ZoneCollection,
-  canvasSize: CanvasSize
+  canvasSize: CanvasSize,
+  backgroundClipPath?: string
 ): CanvasBackgroundLuminance {
   const { theme } = useTheme();
   const fallbackLuminance = getImageLuminanceFallback(
@@ -116,7 +117,7 @@ export function useCanvasBackgroundLuminance(
       }
 
       try {
-        drawCanvasBackgroundImage(context, image, canvasSize, getBackgroundFrame(backgroundImage, canvasSize), theme);
+        drawCanvasBackgroundImage(context, image, canvasSize, getBackgroundMediaFrame(backgroundImage, canvasSize), theme, backgroundClipPath);
         const luminanceByZoneId = Object.fromEntries(
           backgroundTextZones.map((zone) => [
             zone.id,
@@ -157,6 +158,7 @@ export function useCanvasBackgroundLuminance(
     };
   }, [
     backgroundImage,
+    backgroundClipPath,
     canvasSize,
     fallbackLuminance,
     sourceUrl,
@@ -170,7 +172,8 @@ export function useCanvasBackgroundLuminance(
 export function usePolygonDraftBackgroundLuminance(
   backgroundImage: BackgroundImage,
   zoneDraftPoints: LayoutPoint[],
-  canvasSize: CanvasSize
+  canvasSize: CanvasSize,
+  backgroundClipPath?: string
 ): number {
   const { theme } = useTheme();
   const sourceUrl = useResolvedImageSource(backgroundImage?.source);
@@ -224,7 +227,7 @@ export function usePolygonDraftBackgroundLuminance(
       }
 
       try {
-        drawCanvasBackgroundImage(context, image, canvasSize, getBackgroundFrame(backgroundImage, canvasSize), theme);
+        drawCanvasBackgroundImage(context, image, canvasSize, getBackgroundMediaFrame(backgroundImage, canvasSize), theme, backgroundClipPath);
         const samplePoints =
           zoneDraftPoints.length >= 3
             ? createDeterministicSamplePoints(
@@ -251,7 +254,7 @@ export function usePolygonDraftBackgroundLuminance(
       cancelled = true;
       releaseCanvasMedia(image);
     };
-  }, [backgroundImage, canvasSize, sourceUrl, theme, zoneDraftPoints]);
+  }, [backgroundImage, backgroundClipPath, canvasSize, sourceUrl, theme, zoneDraftPoints]);
 
   return polygonDraftBackgroundLuminance;
 }

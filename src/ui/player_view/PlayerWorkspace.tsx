@@ -9,10 +9,11 @@ import { usePlayerView } from './PlayerViewProvider';
 import { PlayerProjection } from './PlayerProjection';
 import { PlayerAspectRatioControl } from './PlayerAspectRatioControl';
 import { PlayerFullscreenButton } from './PlayerFullscreenButton';
+import { PlayerWindowToggle } from './PlayerViewToggles';
 
 
 function PlayerNavigation() {
-  const { camera, togglePreview, aspectRatio, setAspectRatio, fullscreen } = usePlayerView();
+  const { camera, togglePreview, aspectRatio, setAspectRatio, fullView, setFullView, fullscreen } = usePlayerView();
   const { bindings } = useKeybinds();
   const viewport = camera.viewport;
   useEffect(() => {
@@ -33,10 +34,11 @@ function PlayerNavigation() {
   }, [viewport, bindings]);
   return <header aria-label="Player preview controls" className="flex flex-wrap items-center gap-2 border-b border-canvas-line bg-canvas-panel p-2 text-canvas-ink">
     <ToolbarOptionButton aria-label="Exit player preview" onClick={togglePreview}><X size={18} aria-hidden="true" /></ToolbarOptionButton>
-    <PlayerAspectRatioControl value={aspectRatio} onChange={setAspectRatio} />
-    <PlayerFullscreenButton control={fullscreen} inline />
+    <PlayerAspectRatioControl value={aspectRatio} fullFrame={{ selected: fullView, select: setFullView }} onChange={setAspectRatio} />
+    {fullscreen.ownerDocument ? <PlayerFullscreenButton control={fullscreen} surface="preview" /> : <PlayerWindowToggle />}
+    <h1 className="min-w-0 flex-1 text-center font-semibold">Player Preview</h1>
     <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
-      <CanvasViewportContext.Provider value={viewport}><CanvasZoomControls inline /></CanvasViewportContext.Provider>
+      <CanvasViewportContext.Provider value={viewport}><CanvasZoomControls surface="preview" /></CanvasViewportContext.Provider>
     </div>
   </header>;
 }
@@ -50,7 +52,7 @@ export function PlayerWorkspace({ children }: PropsWithChildren) {
     <div ref={editor} aria-hidden={player.preview || undefined} className="flex min-h-0 flex-1 flex-col" style={{ visibility: player.preview ? 'hidden' : undefined }}>{children}</div>
     {player.preview ? <section aria-label="Player preview" data-player-preview className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-black">
       <PlayerNavigation />
-      <PlayerProjection camera={player.camera} resolution={player.resolution} interactive />
+      <PlayerProjection camera={player.camera} resolution={player.resolution} surface="preview" onSurface={player.setPreviewSurface} />
     </section> : null}
   </div>;
 }

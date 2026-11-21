@@ -26,6 +26,7 @@ import { CanvasDragOverlay } from "./CanvasDragOverlay";
 import { CanvasToolStatusBadge } from "./CanvasToolStatusBadge";
 import { CompactEngagementActionButtons } from "./CompactEngagementActionButtons";
 import { CompactSelectionDeleteButton } from "./CompactSelectionDeleteButton";
+import { getCanvasNavigationSize, getEncounterCanvasClip } from "@core/encounter/canvasCrop";
 import { CanvasWorkspace } from "./CanvasWorkspace";
 import { CanvasTransferPreview } from "./CanvasTransferPreview";
 import { CanvasViewport } from "./CanvasViewport";
@@ -160,16 +161,19 @@ export function CanvasShell({
   } = useEngagementDrag(dispatch, encounter, actorRenderPlacements);
   useDragActionPreview(dispatch, encounter, actorDrag, engagementDrag);
   const zoneActorTranslation = useZoneActorTranslation(encounter, zoneDrag, vertexDrag);
+  const backgroundGridClip = getEncounterCanvasClip(renderEncounter);
   const backgroundLuminance = useCanvasBackgroundLuminance(
     backgroundImage,
-    encounter.zones,
-    encounter.canvasSize
+    renderEncounter.zones,
+    renderEncounter.canvasSize,
+    backgroundGridClip?.mediaPath
   );
   const keyboardMovement = useActorKeyboardMovement(backgroundLuminance.byZoneId);
   const polygonDraftBackgroundLuminance = usePolygonDraftBackgroundLuminance(
     backgroundImage,
     zoneDraftPoints,
-    encounter.canvasSize
+    renderEncounter.canvasSize,
+    backgroundGridClip?.mediaPath
   );
 
   useEffect(() => {
@@ -320,7 +324,7 @@ export function CanvasShell({
     >
       <RollResolutionHost />
       <DiceTray />
-      <CanvasViewport canvasSize={renderEncounter.canvasSize}>
+      <CanvasViewport canvasSize={getCanvasNavigationSize(renderEncounter)}>
         <CanvasWorkspace
           rotationPreview={vertexDrag && (vertexDrag.rotation ?? vertexDrag.editingRotation) !== undefined
             ? { zoneId: vertexDrag.zoneId, rotation: (vertexDrag.rotation ?? vertexDrag.editingRotation)!, active: vertexDrag.rotation !== undefined && vertexDrag.phase !== "validating" }
@@ -335,6 +339,7 @@ export function CanvasShell({
         actorTargetZoneId={actorTool.targetZoneId}
         engagementDrag={engagementDrag}
         backgroundImage={backgroundImage}
+        backgroundGridClip={backgroundGridClip}
         backgroundLuminanceByZoneId={backgroundLuminance.byZoneId}
         boxSelection={boxSelection}
         canvasBackgroundLuminance={backgroundLuminance.canvas}

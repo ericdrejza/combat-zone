@@ -5,28 +5,31 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PlayerViewToggles } from '@ui/player_view/PlayerViewToggles';
 import { ToolbarOptionButton } from './ToolbarOption';
+import type { ZoomSurface } from './CanvasZoomControls';
 
 export function ZoomOptionsControl({
   onFitHeight,
   onFitWidth,
   onReset,
-  previewNavigation = false
+  surface
 }: {
   onFitHeight: () => void;
   onFitWidth: () => void;
   onReset: () => void;
-  previewNavigation?: boolean;
+  surface: ZoomSurface;
 }) {
-  const player = useOptionalPlayerView();
+  const playerView = useOptionalPlayerView();
+  const player = surface === "popout" ? null : playerView;
   const [localOpen, setLocalOpen] = useState(false);
   const [localPinned, setLocalPinned] = useState(false);
-  const trayOpen = player?.zoomOptionsOpen ?? localOpen;
-  const trayPinned = player?.zoomOptionsPinned ?? localPinned;
-  const setTrayOpen = player?.setZoomOptionsOpen ?? setLocalOpen;
-  const setTrayPinned = player?.setZoomOptionsPinned ?? setLocalPinned;
-  const isActive = !player || player.preview === previewNavigation;
+  const trayOpen = player ? player.zoomOptionsOpen : localOpen;
+  const trayPinned = player ? player.zoomOptionsPinned : localPinned;
+  const setTrayOpen = player ? player.setZoomOptionsOpen : setLocalOpen;
+  const setTrayPinned = player ? player.setZoomOptionsPinned : setLocalPinned;
+  const isActive = !player || player.preview === (surface === "preview");
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const triggerRef = useRef<HTMLDivElement | null>(null);
+  const [trigger, setTrigger] = useState<HTMLDivElement | null>(null);
+  const ownerDocument = trigger?.ownerDocument;
   const trayRef = useRef<HTMLDivElement | null>(null);
   const [trayPosition, setTrayPosition] = useState({ right: 0, top: 0 });
 
@@ -43,25 +46,26 @@ export function ZoomOptionsControl({
   // Transfer the open menu to the active header instead of leaving an editor portal behind.
   useLayoutEffect(() => { if (!isActive) clearClose(); }, [isActive]);
 
-  // Both the GM toolbar and compact preview can place the trigger near a screen edge.
+  // Use the trigger's window so a control rendered in the player popout stays there.
   useLayoutEffect(() => {
-    if (!trayOpen || !isActive) return;
+    const ownerWindow = ownerDocument?.defaultView;
+    if (!trayOpen || !isActive || !trigger || !ownerDocument || !ownerWindow) return;
     const position = () => {
-      const trigger = triggerRef.current?.getBoundingClientRect();
+      const anchor = trigger.getBoundingClientRect();
       const tray = trayRef.current?.getBoundingClientRect();
-      if (!trigger || !tray) return;
-      const width = document.documentElement.clientWidth || window.innerWidth;
+      if (!tray) return;
+      const width = ownerDocument.documentElement.clientWidth || ownerWindow.innerWidth;
       const next = {
-        right: Math.max(8, Math.min(width - trigger.right, width - tray.width - 8)),
-        top: Math.max(8, Math.min(trigger.bottom + 4, window.innerHeight - tray.height - 8))
+        right: Math.max(8, Math.min(width - anchor.right, width - tray.width - 8)),
+        top: Math.max(8, Math.min(anchor.bottom + 4, ownerWindow.innerHeight - tray.height - 8))
       };
       setTrayPosition(current => current.right === next.right && current.top === next.top ? current : next);
     };
     position();
-    window.addEventListener('resize', position);
-    document.addEventListener('scroll', position, true);
-    return () => { window.removeEventListener('resize', position); document.removeEventListener('scroll', position, true); };
-  }, [trayOpen, isActive]);
+    ownerWindow.addEventListener('resize', position);
+    ownerDocument.addEventListener('scroll', position, true);
+    return () => { ownerWindow.removeEventListener('resize', position); ownerDocument.removeEventListener('scroll', position, true); };
+  }, [trayOpen, isActive, trigger, ownerDocument]);
 
   function scheduleClose() {
     if (!isActive || trayPinned) return;
@@ -80,13 +84,13 @@ export function ZoomOptionsControl({
   );
 
   useEffect(() => {
-    if (!isActive || !trayPinned) return;
+    if (!isActive || !trayPinned || !ownerDocument) return;
 
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target;
       if (
-        target instanceof Node &&
-        (triggerRef.current?.contains(target) || trayRef.current?.contains(target))
+        target && "nodeType" in target &&
+        (trigger?.contains(target as Node) || trayRef.current?.contains(target as Node))
       ) {
         return;
       }
@@ -94,9 +98,9 @@ export function ZoomOptionsControl({
       setTrayPinned(false);
       setTrayOpen(false);
     };
-    document.addEventListener("pointerdown", closeOnOutsidePointer);
-    return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
-  }, [trayPinned, isActive]);
+    ownerDocument.addEventListener("pointerdown", closeOnOutsidePointer);
+    return () => ownerDocument.removeEventListener("pointerdown", closeOnOutsidePointer);
+  }, [trayPinned, isActive, ownerDocument, trigger, setTrayOpen, setTrayPinned]);
 
   const tray = (
     <AnimatePresence>
@@ -117,7 +121,7 @@ export function ZoomOptionsControl({
           style={trayPosition}
           transition={{ duration: 0.12, ease: "easeOut" }}
         >
-          <PlayerViewToggles />
+          {surface !== "popout" ? <PlayerViewToggles /> : null}
           <ToolbarOptionButton aria-label="Zoom to fit width" onClick={onFitWidth} title="Zoom to fit width" type="button">
             <MoveHorizontal aria-hidden="true" className="h-4 w-4" />
           </ToolbarOptionButton>
@@ -144,7 +148,7 @@ export function ZoomOptionsControl({
       onPointerLeave={(event) => {
         if (event.pointerType !== "touch") scheduleClose();
       }}
-      ref={triggerRef}
+      ref={setTrigger}
     >
       <ToolbarOptionButton
         active={isActive && trayPinned}
@@ -165,7 +169,7 @@ export function ZoomOptionsControl({
       >
         <ChevronDown aria-hidden="true" className="h-4 w-4" />
       </ToolbarOptionButton>
-      {isActive ? createPortal(tray, document.body) : null}
+      {isActive && ownerDocument ? createPortal(tray, ownerDocument.body) : null}
     </div>
   );
 }

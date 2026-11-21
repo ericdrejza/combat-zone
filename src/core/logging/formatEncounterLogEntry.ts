@@ -1,7 +1,8 @@
 import { getEncounterLogCategory } from './encounterLogCategory';
 export { getEncounterLogCategory } from './encounterLogCategory';
+import { formatEncounterWarnings } from './formatEncounterWarnings';
 import { formatSpatialAction } from './formatSpatialAction';
-import { stringValue, stringValues, numberValue, objectStringValue } from "./logValueReaders";
+import { stringValue, stringValues, numberValue, objectStringValue, listNames } from "./logValueReaders";
 import { formatActorMovementDestinations } from "./formatActorMovementDestinations";
 import { formatStatusAction } from "./formatStatusAction";
 import { ZONELESS_ACTOR_ZONE_ID } from "@core/encounter/types";
@@ -15,12 +16,6 @@ type EncounterSnapshots = {
   before: EncounterState;
   after: EncounterState;
 };
-
-function listNames(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? "Unknown";
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
-}
 
 function namesForActorIds(
   actorIds: readonly string[],
@@ -256,6 +251,8 @@ export function formatCommittedEncounterAction(
     }
     case "canvas.resize":
       return "Canvas resized.";
+    case "canvas.clipBackground":
+      return snapshots.after.clipBackgroundToFilledGridCells ? "Canvas clipped to filled background grid cells." : "Canvas clipping turned off.";
     default:
       return `${action.type} committed.`;
   }
@@ -265,13 +262,14 @@ export function createCommittedEncounterLogEntry(
   action: EncounterActionRecord,
   snapshots: EncounterSnapshots
 ): EncounterLogEntry {
+  const warnings = formatEncounterWarnings(action, snapshots);
   return {
     actionId: action.id,
     actionType: action.type,
     category: getEncounterLogCategory(action.type),
     id: `${action.id}:commit`,
     kind: "commit",
-    message: `${formatCommittedEncounterAction(action, snapshots)}${action.validationResult?.messages.length ? ` Warning: ${action.validationResult.messages.map(({ message }) => message).join(" ")}` : ""}`,
+    message: `${formatCommittedEncounterAction(action, snapshots)}${warnings.length ? ` Warning: ${warnings.join(" ")}` : ""}`,
     timestamp: action.timestamp
   };
 }

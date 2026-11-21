@@ -268,6 +268,12 @@ the design as future or nice-to-have work.
 
 ## Independent background sizing
 
+- [x] Add an undoable per-encounter crop at unfinished background grid cells,
+      including the edit boundary and relocation of affected actors and Zones.
+      Match the original background image size in Background Settings.
+- [x] Add Grid to the Canvas Settings Line thickness controls.
+
+- [x] Add Background Settings for fixed-ratio and Full canvas resizing, with intrinsic image fit and shared validation and history.
 - [x] Decouple all background sizing from grid/token scale and spatial placements; use unpadded coverage and an Interface overflow preference, with history and writer safeguards.
 
 ## Shared map sizing and stable actor footprints
@@ -447,6 +453,10 @@ Implementation plan: [Player view and projected viewport](plans/player_view.md).
       keeps its unbroken link icon and indicates following through active state.
 - [x] Publish matched zoom/scroll camera snapshots before paint and accumulate
       rapid preview navigation without intermediate jumps or lost zoom steps.
+- [x] Add live Full framing, frame-based fit, and independent navigation with local zoom options in the player popout. Refine compact dropdown zoom placement and subtool sharing. Reveal the active tool and subtools, then neighboring tools in priority order, when clicking an expanded toolbar button.
+- [x] Offer the same aspect ratios in Canvas Settings and Player Preview,
+      including Full as a saved default.
+
 
 ## Focus light
 

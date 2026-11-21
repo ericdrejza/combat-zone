@@ -67,8 +67,9 @@ function cellExtrema(grid: GridGeometry, polygon: LayoutPoint[]) {
   });
 }
 
-/** Perimeter cells plus the original rectangle form the completed grid footprint. */
-export function completedBoundaryCells(grid: GridGeometry, frame: BackgroundFrame): LayoutPoint[][] {
+function perimeterGridCells(
+  grid: GridGeometry, frame: BackgroundFrame, include: (polygon: LayoutPoint[]) => boolean
+): LayoutPoint[][] {
   const seen = new Set<string>(), cells: LayoutPoint[][] = [];
   const inspect = (point: LayoutPoint) => {
     for (const center of nearbyAnchors(grid, point, 'medium', 1)) {
@@ -76,8 +77,7 @@ export function completedBoundaryCells(grid: GridGeometry, frame: BackgroundFram
       if (seen.has(key)) continue;
       seen.add(key);
       const polygon = cellPolygon(grid, center);
-      const relative = polygon.map(p => ({ x: p.x - frame.x, y: p.y - frame.y }));
-      if (area(clip(relative, frame)) > 1e-8) cells.push(polygon);
+      if (include(polygon)) cells.push(polygon);
     }
   };
   const visit = (a: LayoutPoint, b: LayoutPoint, depth = 0) => {
@@ -92,6 +92,23 @@ export function completedBoundaryCells(grid: GridGeometry, frame: BackgroundFram
     { x: frame.x + frame.width, y: frame.y + frame.height }, { x: frame.x, y: frame.y + frame.height }];
   corners.forEach((a, i) => visit(a, corners[(i + 1) % 4]));
   return cells;
+}
+
+/** Perimeter cells plus the original rectangle form the completed grid footprint. */
+export function completedBoundaryCells(grid: GridGeometry, frame: BackgroundFrame): LayoutPoint[][] {
+  return perimeterGridCells(grid, frame, polygon => area(clip(
+    polygon.map(p => ({ x: p.x - frame.x, y: p.y - frame.y })), frame
+  )) > 1e-8);
+}
+
+/** Use exact extrema to protect the anchored top and left edges, even on warped grids. */
+export function cellsCrossingUnanchoredEdges(grid: GridGeometry, frame: BackgroundFrame): LayoutPoint[][] {
+  const epsilon = 1e-7;
+  return perimeterGridCells(grid, frame, polygon => {
+    const points = cellExtrema(grid, polygon);
+    return points.every(point => point.x >= frame.x - epsilon && point.y >= frame.y - epsilon) &&
+      points.some(point => point.x > frame.x + frame.width + epsilon || point.y > frame.y + frame.height + epsilon);
+  });
 }
 
 /** Finish the original coverage area once, avoiding newly exposed cells and cumulative expansion. */

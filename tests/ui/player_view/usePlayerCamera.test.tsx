@@ -25,16 +25,18 @@ function setup() {
   return { ...view, gm, element };
 }
 
-it('starts with the exact GM region and zoom, and follows scroll without history', async () => {
+it('expands the GM region at the same center and zoom, and follows scroll without history', async () => {
   const { result, element, gm } = setup();
   const before = store.getState().encounter;
-  expect(result.current.region).toEqual({ x: 100, y: 100, width: 800, height: 600 });
+  expect(result.current.region.x).toBeCloseTo(500 - 1600 / 3);
+  expect(result.current.region.width).toBeCloseTo(3200 / 3);
+  expect(result.current.region.height).toBe(600);
   act(() => result.current.viewport.zoomIn());
   expect(gm.zoomIn).toHaveBeenCalledOnce();
   act(() => result.current.zoomAt(1.1));
   expect(gm.setZoomAtPoint).toHaveBeenCalledWith(1.1, { x: 400, y: 300 }, { x: 500, y: 400 });
   act(() => { element.scrollLeft = 250; fireEvent.scroll(element); });
-  await waitFor(() => expect(result.current.region.x).toBe(250));
+  await waitFor(() => expect(result.current.region.x).toBeCloseTo(650 - 1600 / 3));
   expect(store.getState().encounter).toBe(before);
 });
 
@@ -45,15 +47,20 @@ it('preserves framing and zoom on unfollow, navigates independently, and resumes
   expect(result.current.region).toEqual(initial);
   expect(result.current.viewport.zoom).toBe(1);
   act(() => result.current.panBy(200, 100));
-  expect(result.current.region).toEqual({ ...initial, x: 300, y: 200 });
+  expect(result.current.region.x).toBeCloseTo(initial.x + 200);
+  expect(result.current.region.y).toBe(200);
   expect(element.scrollLeft).toBe(100);
   act(() => result.current.zoomAt(2));
-  expect(result.current.region).toEqual({ x: 500, y: 350, width: 400, height: 300 });
+  expect(result.current.region.width).toBeCloseTo(1600 / 3);
+  expect(result.current.region.height).toBe(300);
   rerender({ width: 1080, height: 1920 });
-  expect(result.current.region).toEqual({ x: 500, y: 350, width: 400, height: 300 });
+  expect(result.current.region.width).toBe(400);
+  expect(result.current.region.height).toBeCloseTo(6400 / 9);
+  expect(result.current.region.y + result.current.region.height / 2).toBeCloseTo(500);
   expect(result.current.viewport.zoom).toBe(2);
   act(() => result.current.toggleFollow());
-  expect(result.current.region).toEqual(initial);
+  expect(result.current.region.width).toBe(800);
+  expect(result.current.region.height).toBeCloseTo(12800 / 9);
   act(() => result.current.panBy(50, 25));
   expect(element.scrollLeft).toBe(150); expect(element.scrollTop).toBe(125);
 });
@@ -67,6 +74,29 @@ it('clamps independent zoom and resets follow when loading another encounter', (
   expect(result.current.viewport.zoom).toBe(0.2);
   act(() => store.dispatch(loadEncounterState({ ...store.getState().encounter.present, id: 'other' })));
   expect(result.current.following).toBe(true);
+});
+
+it('limits independent panning and Fit to the cropped canvas', () => {
+  const { result } = setup();
+  const encounter = store.getState().encounter.present;
+  act(() => store.dispatch(loadEncounterState({
+    ...encounter,
+    clipBackgroundToFilledGridCells: true,
+    backgroundImage: {
+      width: 1100, height: 750, name: 'Map', mediaType: 'image/png',
+      source: { kind: 'embedded', dataUrl: 'data:image/png;base64,map' },
+      frame: { x: 0, y: 0, width: 1100, height: 750 }
+    }
+  })));
+  act(() => result.current.toggleFollow());
+  act(() => result.current.zoomAt(2));
+  act(() => result.current.panBy(10000, 10000));
+  const { x, y, width, height } = result.current.region;
+  expect(x + width).toBeCloseTo(1088);
+  expect(y + height).toBeCloseTo(704);
+  act(() => result.current.viewport.zoomToFit());
+  expect(result.current.region.x + result.current.region.width / 2).toBeCloseTo(1088 / 2);
+  expect(result.current.region.y + result.current.region.height / 2).toBeCloseTo(704 / 2);
 });
 
 function realCamera() {
@@ -107,6 +137,8 @@ it('publishes compensated GM zoom and scroll before painting any player-camera u
 
 it('accumulates following wheel input before render while preserving the pointer anchor', () => {
   const { result, element } = realCamera();
+  const before = result.current.camera.region;
+  const anchorFraction = (300 - before.x) / before.width;
   act(() => {
     for (let i = 0; i < 3; i++) result.current.camera.zoomBy(0.1, { x: 300, y: 200 });
   });
@@ -114,7 +146,7 @@ it('accumulates following wheel input before render while preserving the pointer
   expect(element.scrollLeft).toBeCloseTo(290);
   expect(element.scrollTop).toBeCloseTo(160);
   const { region } = result.current.camera;
-  expect(region.x + region.width * 0.2).toBeCloseTo(300);
+  expect(region.x + region.width * anchorFraction).toBeCloseTo(300);
   expect(region.y + region.height * 0.2).toBeCloseTo(200);
 });
 
@@ -127,13 +159,35 @@ it('accumulates independent button/wheel input without moving the GM camera', ()
   expect(result.current.viewport.zoom).toBe(1.3);
   expect(result.current.region.x + result.current.region.width / 2).toBeCloseTo(500);
   act(() => result.current.viewport.resetZoom());
+  const before = result.current.region;
+  const anchorFraction = (300 - before.x) / before.width;
   act(() => {
     for (let i = 0; i < 3; i++) result.current.zoomBy(0.1, { x: 300, y: 200 });
   });
   const { region } = result.current;
   expect(result.current.viewport.zoom).toBe(1.3);
-  expect(region.x + region.width / 4).toBeCloseTo(300);
+  expect(region.x + region.width * anchorFraction).toBeCloseTo(300);
   expect(region.y + region.height / 6).toBeCloseTo(200);
   expect(element.scrollLeft).toBe(100);
   expect(element.scrollTop).toBe(100);
+});
+
+it.each([
+  ['zoomToFit', 8 / 15, 0.9],
+  ['zoomToFitWidth', 8 / 15, 0.96],
+  ['zoomToFitHeight', 0.5, 0.9]
+] as const)('fits %s against the player frame in both follow modes', (command, gmZoom, freeZoom) => {
+  const { result, gm } = setup();
+  // A 16:9 frame expands the GM viewport to 1066⅔ × 600 logical pixels at 100%.
+  act(() => result.current.viewport[command]());
+  const expectedGMZoom = command === 'zoomToFit' ? 0.5 : gmZoom;
+  expect(gm.setZoomAtPoint).toHaveBeenCalledWith(expect.closeTo(expectedGMZoom, 3), { x: 400, y: 300 }, { x: 1000, y: 600 });
+  act(() => result.current.toggleFollow());
+  act(() => result.current.viewport[command]());
+  expect(result.current.viewport.zoom).toBe(freeZoom);
+  const { region } = result.current;
+  expect(region.x + region.width / 2).toBeCloseTo(1000);
+  expect(region.y + region.height / 2).toBeCloseTo(600);
+  if (command === 'zoomToFitWidth') expect(region.width).toBeCloseTo(2000);
+  else expect(region.height).toBeCloseTo(1200);
 });

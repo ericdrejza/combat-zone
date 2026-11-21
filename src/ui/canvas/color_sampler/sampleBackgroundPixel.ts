@@ -1,17 +1,21 @@
 import type { LayoutPoint } from '@core/layout/types';
-import { getBackgroundFrame } from '@core/encounter/backgroundFrame';
+import { getBackgroundMediaFrame } from '@core/encounter/backgroundFrame';
 import type { EncounterState } from '@core/encounter/types';
 
 /** Read one source pixel, composited over the actual themed background fill. */
-export async function sampleBackgroundPixel(svg: SVGSVGElement, encounter: EncounterState, point: LayoutPoint): Promise<string> {
+export async function sampleBackgroundPixel(svg: SVGSVGElement, encounter: EncounterState, point: LayoutPoint, clipPath?: string): Promise<string> {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Pixel sampling unavailable');
   const fill = svg.querySelector('[data-layer="background"] rect');
   context.fillStyle = fill ? getComputedStyle(fill).fill : '#ffffff';
   context.fillRect(0, 0, 1, 1);
-  const frame = getBackgroundFrame(encounter.backgroundImage, encounter.canvasSize);
-  if (encounter.backgroundImage && point.x >= frame.x && point.y >= frame.y && point.x < frame.x + frame.width && point.y < frame.y + frame.height) {
+  const frame = getBackgroundMediaFrame(encounter.backgroundImage, encounter.canvasSize);
+  const insideFrame = point.x >= frame.x && point.y >= frame.y &&
+    point.x < frame.x + frame.width && point.y < frame.y + frame.height;
+  const visible = insideFrame && (clipPath === undefined ||
+    (clipPath !== '' && context.isPointInPath(new Path2D(clipPath), point.x, point.y, 'evenodd')));
+  if (encounter.backgroundImage && visible) {
     const video = svg.querySelector<HTMLVideoElement>('[data-layer="background"] video');
     let source: HTMLImageElement | HTMLVideoElement;
     if (video && video.readyState >= 2) source = video;

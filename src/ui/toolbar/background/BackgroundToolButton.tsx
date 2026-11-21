@@ -8,9 +8,10 @@ import {
   MoveVertical,
   RefreshCw,
   Shrink,
+  Settings2,
   Trash2
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import { createPortal } from "react-dom";
 
@@ -29,6 +30,7 @@ import {
 } from "../ToolbarOption";
 import { TOOL_ICONS } from "../toolbarItems";
 import { TouchTooltip } from "../TouchTooltip";
+import { BackgroundSettingsDialog } from './BackgroundSettingsDialog';
 import { useBackgroundTool } from "./useBackgroundTool";
 
 type BackgroundToolButtonProps = {
@@ -50,19 +52,36 @@ export function BackgroundToolButton({
 }: BackgroundToolButtonProps) {
   const dispatch = useDispatch();
   const [webImageDialogOpen, setWebImageDialogOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const backgroundImage = encounter.backgroundImage;
   const {
     activeFitMode,
+    applyAspectRatio,
+    availableSize,
     addBackgroundFromUrl,
     deleteBackground,
     resizeBackground,
     scaleBackground
   } = useBackgroundTool(encounter);
   const selected = activeToolId === "background";
+  useEffect(() => {
+    if (!selected) setSettingsOpen(false);
+  }, [selected]);
   const optionBar = selected ? (
     <ToolbarSubtoolBar aria-label="Background options">
       {renderOptions()}
       {renderSizingOptions()}
+      <ToolbarOptionGroup>
+        <ToolbarOptionButton
+          aria-label="Background settings"
+          aria-haspopup="dialog"
+          aria-expanded={settingsOpen}
+          onClick={() => setSettingsOpen(true)}
+          type="button"
+        >
+          <Settings2 size={16} aria-hidden="true" />
+        </ToolbarOptionButton>
+      </ToolbarOptionGroup>
 
     </ToolbarSubtoolBar>
   ) : null;
@@ -222,6 +241,14 @@ export function BackgroundToolButton({
       {compactLayout && compactSubtoolHost && optionBar
         ? createPortal(optionBar, compactSubtoolHost)
         : null}
+      {selected && settingsOpen ? (
+        <BackgroundSettingsDialog
+          encounter={encounter}
+          availableSize={availableSize}
+          onApply={applyAspectRatio}
+          onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
       {webImageDialogOpen ? (
         <WebImageUrlDialog
           description="The encounter will keep a reference to this URL; the image file will not be copied into the encounter."

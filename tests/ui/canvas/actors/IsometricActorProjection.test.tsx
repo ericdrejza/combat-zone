@@ -2,6 +2,8 @@ import { fireEvent, render, screen, act } from '@testing-library/react';
 import { createEncounterState } from '@core/encounter/createEncounterState';
 import { ActorLayer } from '@ui/canvas/actors/ActorLayer';
 import { CanvasSettings } from '@ui/settings/CanvasSettings';
+import { Provider } from 'react-redux';
+import { store } from '@store/store';
 import { CANVAS_PREFERENCES_KEY } from '@ui/canvas_preferences/canvasPreferenceStorage';
 import { LOCAL_PREFERENCES_RESET_EVENT } from '@ui/motion_preferences/MotionPreferenceProvider';
 import { createActor, createZone, collection } from './actorLayerTestFixtures';
@@ -17,7 +19,7 @@ it.each(['circle', 'rectangle'] as const)('projects %s artwork and outlines whil
   encounter.grid.type = 'isometric'; encounter.grid.rotation = 31;
   const before = structuredClone(encounter);
   function view() {
-    return <><CanvasSettings /><svg><ActorLayer encounter={encounter} placements={[{ actor, point: { x: 192, y: 192 }, radius: 30 }]}
+    return <><Provider store={store}><CanvasSettings /></Provider><svg><ActorLayer encounter={encounter} placements={[{ actor, point: { x: 192, y: 192 }, radius: 30 }]}
       actorDrag={null} backgroundLuminanceByZoneId={{ [zone.id]: 0 }} canvasBackgroundLuminance={1}
       onActorMouseEnter={() => undefined} onActorMouseLeave={() => undefined}
       selection={{ selectedEntityType: 'actor', selectedIds: [actor.id], overlayTargets: [] }} showFactionOutlines /></svg></>;

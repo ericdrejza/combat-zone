@@ -1,6 +1,7 @@
 import type { CanvasSize } from "@core/layout/polygonCanvasBounds";
 
 export type BackgroundFitMode = "fit" | "fit-height" | "fit-width";
+export type BackgroundAspectResize = CanvasSize | "full" | "match-background";
 type AspectRatioSource = Pick<CanvasSize, "height" | "width">;
 
 function roundSize(size: CanvasSize): CanvasSize {
@@ -102,4 +103,18 @@ export function getLogicalViewportSize(
     height: viewportSize.height / zoom,
     width: viewportSize.width / zoom
   };
+}
+
+export function getCanvasAspectResizeSize(
+  ratio: BackgroundAspectResize,
+  available: CanvasSize,
+  background: CanvasSize | null
+): CanvasSize | null {
+  if (ratio === 'match-background') return background ? { width: background.width, height: background.height } : null;
+  if (ratio === 'full') return roundSize(available);
+  const aspect = ratio.width / ratio.height;
+  return roundSize({
+    width: Math.min(available.width, available.height * aspect),
+    height: Math.min(available.height, available.width / aspect)
+  });
 }

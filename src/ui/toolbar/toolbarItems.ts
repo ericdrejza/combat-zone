@@ -42,33 +42,16 @@ export type ZoneShapeOption = {
   shape: ZoneShape;
 };
 
-export type ToolbarItem =
-  | {
-      type: 'tool';
-      tool: ToolDefinition;
-    }
-  | {
-      id: string;
-      type: 'separator';
-    };
-
-export const TOOLBAR_ITEMS: ToolbarItem[] = [
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.background },
-  { id: 'background-grid', type: 'separator' },
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.grid },
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.zone },
-  { id: 'zone-edge', type: 'separator' },
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.edge },
-  { id: 'edge-annotation', type: 'separator' },
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.annotation },
-  { id: 'annotation-actor', type: 'separator' },
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.actor },
-  { id: 'actor-audio', type: 'separator' },
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.audio },
-  { id: 'audio-select', type: 'separator' },
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.ruler },
-  { id: 'ruler-select', type: 'separator' },
-  { type: 'tool', tool: TOOL_DEFINITIONS_BY_ID.select }
+export const TOOLBAR_ITEMS: ToolDefinition[] = [
+  TOOL_DEFINITIONS_BY_ID.background,
+  TOOL_DEFINITIONS_BY_ID.grid,
+  TOOL_DEFINITIONS_BY_ID.zone,
+  TOOL_DEFINITIONS_BY_ID.edge,
+  TOOL_DEFINITIONS_BY_ID.annotation,
+  TOOL_DEFINITIONS_BY_ID.actor,
+  TOOL_DEFINITIONS_BY_ID.audio,
+  TOOL_DEFINITIONS_BY_ID.ruler,
+  TOOL_DEFINITIONS_BY_ID.select
 ];
 
 export const ZONE_SHAPE_OPTIONS: ZoneShapeOption[] = [

@@ -6,7 +6,7 @@ import { sampleBackgroundPixel } from './sampleBackgroundPixel';
 import './colorSampler.css';
 
 /** Capture sampling before drawing/selection; preserve right-drag navigation. */
-export function useCanvasColorSampler(encounter: EncounterState) {
+export function useCanvasColorSampler(encounter: EncounterState, backgroundClipPath?: string) {
   const sampler = useColorSampler();
   const right = useRef<{ x: number; y: number; moved: boolean }>();
   const suppressContextMenu = useRef(false);
@@ -38,7 +38,7 @@ export function useCanvasColorSampler(encounter: EncounterState) {
         if (id) sampler.choose(session, id);
       } else {
         const svg = event.currentTarget, point = toSvgPoint(event, svg);
-        void sampleBackgroundPixel(svg, encounter, point).then(color => sampler.choose(session, color), () => sampler.fail(session));
+        void sampleBackgroundPixel(svg, encounter, point, backgroundClipPath).then(color => sampler.choose(session, color), () => sampler.fail(session));
       }
     }
   };

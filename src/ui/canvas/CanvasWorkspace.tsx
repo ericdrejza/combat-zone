@@ -1,6 +1,8 @@
 import type { CanvasWorkspaceProps } from './canvasWorkspaceTypes';
 import { FocusLightLayer } from './focus/FocusLightLayer';
 import { useFocusSurface } from './focus/useFocusSurface';
+import { getCanvasCrop, pointFitsCanvasCrop } from '@core/encounter/canvasCrop';
+import { CanvasCropLayer } from './CanvasCropLayer';
 import { canvasFocusPoint } from './focus/focusCoordinates';
 import { ActorSurfaceProvider, useActorBackgroundPixel } from './actors/ActorSurfaceProvider';
 import { PlayerSceneSource, EditorSceneOnly } from '@ui/player_view/PlayerSceneSource';
@@ -43,6 +45,7 @@ export function CanvasWorkspace({
   actorTargetZoneId,
   engagementDrag,
   backgroundImage,
+  backgroundGridClip,
   backgroundLuminanceByZoneId,
   boxSelection,
   canvasBackgroundLuminance,
@@ -89,7 +92,7 @@ export function CanvasWorkspace({
   const readBackground = useActorBackgroundPixel();
   const appearanceEncounter = useZoneColorPreview(encounter);
   const paintCursorClass = useCanvasPaintCursor();
-  const colorSampler = useCanvasColorSampler(encounter);
+  const colorSampler = useCanvasColorSampler(encounter, backgroundGridClip?.mediaPath);
   const dispatch = useDispatch();
   const namePreview = useSelector((state: RootState) => state.interaction.namePreview);
   const tracing = useSelector((state: RootState) => state.interaction.cellTracerActive);
@@ -103,32 +106,55 @@ export function CanvasWorkspace({
   // Changing this callback invalidates Motion context for every canvas element.
   // The transform reads the current SVG geometry through the ref when invoked.
   const transformPagePoint = useMemo(() => createCanvasMotionPointTransform(canvasRef), [canvasRef]);
-  useFocusSurface(canvasRef, canvasFocusPoint);
+  const crop = getCanvasCrop(encounter);
+  const navigationSize = crop?.size ?? encounter.canvasSize;
+  function allowsPoint(point: LayoutPoint) {
+    return crop === undefined || (crop !== null && pointFitsCanvasCrop(point, crop));
+  }
+  function rejectClippedEvent(event: {
+    clientX: number; clientY: number; currentTarget: SVGSVGElement; preventDefault: () => void; stopPropagation: () => void;
+  }) {
+    if (crop === undefined || allowsPoint(toSvgPoint(event, event.currentTarget))) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  }
+  useFocusSurface(canvasRef, (point, element) => {
+    const mapped = canvasFocusPoint(point, element);
+    return mapped && allowsPoint(mapped) ? mapped : null;
+  });
   return (
     <MotionConfig transformPagePoint={transformPagePoint}>
       <motion.svg
         aria-label="SVG encounter workspace"
         data-focus-surface
-        className={`h-full min-h-0 w-full bg-canvas-panel${paintCursorClass}`}
+        className={`h-full min-h-0 w-full ${backgroundGridClip ? 'bg-canvas' : 'bg-canvas-panel'}${paintCursorClass}`}
         ref={(svg) => {
           canvasRef.current = svg;
         }}
         onClickCapture={event => {
+          if (rejectClippedEvent(event)) return;
           if (colorSampler.active) { colorSampler.captureClick(event); return; }
           if (calibrating) { event.stopPropagation(); dispatch(addGridCalibrationPoint(toSvgPoint(event, event.currentTarget))); }
         }}
         onClick={handleCanvasClick}
+        onContextMenuCapture={rejectClippedEvent}
         onContextMenu={event => { if (colorSampler.captureContextMenu(event)) return; if (calibrating) { event.preventDefault(); dispatch(removeGridCalibrationPoint()); } else handleCanvasContextMenu(event); }}
-        onMouseDownCapture={colorSampler.captureDown}
-        onPointerDownCapture={colorSampler.captureDown}
+        onMouseDownCapture={event => { if (!rejectClippedEvent(event)) colorSampler.captureDown(event); }}
+        onPointerDownCapture={event => { if (!rejectClippedEvent(event)) colorSampler.captureDown(event); }}
         // SVG zones and Motion-managed children can intercept native drag
         // events. Capture keeps the canvas the authoritative drop surface.
-        onDragEnterCapture={handleCanvasDragOver}
-        onDragOverCapture={handleCanvasDragOver}
-        onDropCapture={handleCanvasDrop}
+        onDragEnterCapture={event => { if (!rejectClippedEvent(event)) handleCanvasDragOver(event); else event.dataTransfer.dropEffect = 'none'; }}
+        onDragOverCapture={event => { if (!rejectClippedEvent(event)) handleCanvasDragOver(event); else event.dataTransfer.dropEffect = 'none'; }}
+        onDropCapture={event => { if (!rejectClippedEvent(event)) handleCanvasDrop(event); }}
+        onDoubleClickCapture={rejectClippedEvent}
         onDoubleClick={handleCanvasDoubleClick}
         onMouseDown={calibrating ? undefined : handleCanvasMouseDown}
-        onMouseMove={event => { if (tracing) setTracerPointer(toSvgPoint(event, event.currentTarget)); handleCanvasMouseMove(event); }}
+        onMouseMove={event => {
+          if (rejectClippedEvent(event)) { if (tracing) setTracerPointer(null); return; }
+          if (tracing) setTracerPointer(toSvgPoint(event, event.currentTarget));
+          handleCanvasMouseMove(event);
+        }}
         onMouseUp={handleCanvasMouseUp}
         onPointerDown={(event) => {
           if (!calibrating && event.pointerType !== "mouse") {
@@ -136,7 +162,7 @@ export function CanvasWorkspace({
           }
         }}
         onPointerMove={(event) => {
-          if (!calibrating && event.pointerType !== "mouse") {
+          if (!calibrating && event.pointerType !== "mouse" && !rejectClippedEvent(event)) {
             handleCanvasMouseMove(event);
           }
         }}
@@ -146,9 +172,9 @@ export function CanvasWorkspace({
           }
         }}
         role="img"
-        viewBox={`0 0 ${encounter.canvasSize.width} ${encounter.canvasSize.height}`}
+        viewBox={`0 0 ${navigationSize.width} ${navigationSize.height}`}
       >
-        <PlayerSceneSource layer="canvas" scene={<ActorSurfaceProvider readBackground={readBackground ?? undefined}>{RENDER_LAYERS.map((layer) => (
+        <PlayerSceneSource layer="canvas" scene={<CanvasCropLayer clip={backgroundGridClip?.grid} canvasSize={encounter.canvasSize} preserveGridStroke><ActorSurfaceProvider readBackground={readBackground ?? undefined}>{RENDER_LAYERS.map((layer) => (
           <g
             key={layer.id}
             aria-label={`${layer.label} layer`}
@@ -157,6 +183,7 @@ export function CanvasWorkspace({
             {layer.id === "background" ? (
               <CanvasBackgroundLayer
                 backgroundImage={backgroundImage}
+                backgroundClipPath={backgroundGridClip?.mediaPath}
                 canvasSize={encounter.canvasSize}
               />
             ) : null}
@@ -233,12 +260,14 @@ export function CanvasWorkspace({
               /></EditorSceneOnly>
             ) : null}
           </g>
-        ))}<ActorMovementOverlay encounter={encounter} drag={actorDrag} /></ActorSurfaceProvider>} />
-        {calibrating ? <GridCalibrationMarkers /> : null}
-        {tracerPreview ? <polyline data-cell-tracer-preview points={tracerPreview.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke={polygonDraftColor} strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" /> : null}
-        {keyboardOverlay}
+        ))}<ActorMovementOverlay encounter={encounter} drag={actorDrag} /></ActorSurfaceProvider></CanvasCropLayer>} />
+        <CanvasCropLayer clip={backgroundGridClip?.grid} canvasSize={encounter.canvasSize}>
+          {calibrating ? <GridCalibrationMarkers /> : null}
+          {tracerPreview ? <polyline data-cell-tracer-preview points={tracerPreview.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke={polygonDraftColor} strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" /> : null}
+          {keyboardOverlay}
+        </CanvasCropLayer>
         <RulerOverlay encounter={encounter} hitTarget={rulerHitTarget} placements={actorRenderPlacements} actorDrag={actorDrag} zoneActorTranslation={zoneActorTranslation} />
-        <FocusLightLayer />
+        <CanvasCropLayer clip={backgroundGridClip?.grid} canvasSize={encounter.canvasSize}><FocusLightLayer /></CanvasCropLayer>
       </motion.svg>
     </MotionConfig>
   );

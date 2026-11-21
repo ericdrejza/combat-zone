@@ -1,5 +1,6 @@
 import type { ReactNode, DragEventHandler, MouseEvent, MouseEventHandler, PointerEvent as ReactPointerEvent } from 'react';
 import type { LayoutPoint } from '@core/layout/types';
+import type { BackgroundGridClip } from '@core/rendering/backgroundGridClip';
 import type { RootState } from '@store/store';
 import type { Zone } from '@entities/zone/types';
 import type { EdgePreset } from '@entities/edge/edgeMutations';
@@ -16,6 +17,7 @@ export type CanvasWorkspaceProps = {
   actorDrag: ActorDragState | null;
   actorTargetZoneId: string | null;
   engagementDrag: EngagementDragState | null;
+  backgroundGridClip?: BackgroundGridClip;
   backgroundImage: RootState["encounter"]["present"]["backgroundImage"];
   backgroundLuminanceByZoneId: Record<string, number>;
   boxSelection: LocalBoxSelectionState | null;

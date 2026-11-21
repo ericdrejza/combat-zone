@@ -9,7 +9,7 @@ import {
 } from "@ui/motion_preferences/MotionPreferenceProvider";
 import { useSelectionOutlineMode } from "@ui/canvas/useSelectionOutlineMode";
 import { SelectionOutlineSettings } from "@ui/settings/SelectionOutlineSettings";
-import { BorderThicknessSettings } from "@ui/settings/BorderThicknessSettings";
+import { LineThicknessSettings } from "@ui/settings/LineThicknessSettings";
 
 function EffectiveModes() {
   const actor = useSelectionOutlineMode("actor");
@@ -24,7 +24,7 @@ function EffectiveModes() {
 
 function setup() {
   return render(<MotionPreferenceProvider><InterfacePreferenceProvider>
-    <SelectionOutlineSettings /><BorderThicknessSettings /><EffectiveModes />
+    <SelectionOutlineSettings /><LineThicknessSettings /><EffectiveModes />
   </InterfacePreferenceProvider></MotionPreferenceProvider>);
 }
 const mode = (entity: string) => screen.getByRole("combobox", { name: `Selected ${entity} outline` });

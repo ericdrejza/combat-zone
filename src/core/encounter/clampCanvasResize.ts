@@ -4,6 +4,7 @@ import type { CanvasSize } from '@core/layout/polygonCanvasBounds';
 import { resizeEncounterCanvas } from './canvasSizeMutations';
 import { overflowingSpatialActorIds, unplaceOverflowingSpatialActors, type BackgroundResizeOverflowBehavior } from './backgroundResizeOverflow';
 import { runValidationPipelineSync } from '@core/validation/pipeline';
+import { clipCanvasToBackground } from './clipCanvasToBackground';
 
 type ResizeCandidate = { canvasSize: CanvasSize; encounter: EncounterState; zoneScale: number };
 
@@ -15,7 +16,13 @@ function createCandidate(
   finalize: (state: EncounterState) => EncounterState
 ): ResizeCandidate {
   const candidate = reconcileZoneVertices(finalize(resizeEncounterCanvas(encounter, { canvasSize, zoneScale, overflowBehavior: 'clamp' })));
-  const resized = overflowBehavior === 'zoneless' ? unplaceOverflowingSpatialActors(candidate) : candidate;
+  let resized = overflowBehavior === 'zoneless' ? unplaceOverflowingSpatialActors(candidate) : candidate;
+  if (resized.clipBackgroundToFilledGridCells && resized.backgroundImage) {
+    const clipped = clipCanvasToBackground(resized).state;
+    const lostPlacement = overflowBehavior === 'clamp' && resized.actors.allIds.some(id =>
+      resized.actors.byId[id].spatialPosition && !clipped.actors.byId[id].spatialPosition);
+    if (!lostPlacement) resized = clipped;
+  }
   return {
     canvasSize: resized.canvasSize,
     encounter: resized,

@@ -97,6 +97,7 @@ export function getPolygonFlexAffectedZoneIds(
     action.type === "grid.update" ||
     action.type === "grid.calibrate" ||
     action.type === "canvas.resize" ||
+    action.type === "canvas.clipBackground" ||
     action.type === "background.add" ||
     action.type === "background.replace"
   ) {
@@ -275,7 +276,7 @@ export function adjustPolygonFlexZonesToFit(
       continue;
     }
 
-    if (action.type === "movement.updateRules" && !zone.autoResize) continue;
+    if (["movement.updateRules", "canvas.clipBackground"].includes(action.type) && !zone.autoResize) continue;
     const actors = getNestingActorsInZone(
       adjustedEncounter,
       zoneId,

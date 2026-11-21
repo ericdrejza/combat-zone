@@ -4,7 +4,7 @@ import { usePlayerFullscreen } from '@ui/player_view/usePlayerFullscreen';
 
 function Control({ ownerDocument, inline }: { ownerDocument: Document; inline: boolean }) {
   const control = usePlayerFullscreen(ownerDocument);
-  return <PlayerFullscreenButton control={control} inline={inline} />;
+  return <PlayerFullscreenButton control={control} surface={inline ? 'preview' : 'popout'} />;
 }
 
 function setup(supported = true, inline = false, permission: PermissionState | 'unsupported' | 'rejected' = 'denied') {

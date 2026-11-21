@@ -259,6 +259,7 @@ export const PolygonPlacementValidator: Validator<EncounterState> = {
         action.type !== "grid.update" &&
         action.type !== "grid.calibrate" &&
         action.type !== "canvas.resize" &&
+        action.type !== "canvas.clipBackground" &&
         action.type !== "background.add" &&
         action.type !== "background.replace" &&
         messages.some((message) => message.severity === "error")

@@ -99,7 +99,7 @@ describe('independent background resizing', () => {
   });
   it('round trips resized coverage and unplacements without changing the encounter schema', async () => {
     const before = fixture();
-    const resized = resizeEncounterCanvas(before, { canvasSize: { width: 310, height: 310 } });
+    const resized = resizeEncounterCanvas(before, { canvasSize: { width: 400, height: 310 } });
     expect(resized.schemaVersion).toBe(before.schemaVersion); assertEncounterState(resized);
     const envelope = { kind: 'encounter-export', schemaVersion: EXPORT_SCHEMA_VERSION, exportedAt: 1, encounter: resized, library: createEmptyLibraryState() };
     expect(parseExportEnvelope(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);

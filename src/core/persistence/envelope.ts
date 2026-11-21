@@ -144,6 +144,10 @@ export function assertEncounterState(value: unknown, name = "encounter", expecte
   if (value.backgroundImage !== null && !isRecord(value.backgroundImage)) {
     throw new PersistenceValidationError(`${name}.backgroundImage is invalid.`);
   }
+  if (value.clipBackgroundToFilledGridCells !== undefined &&
+      (expectedVersion < 38 || value.clipBackgroundToFilledGridCells !== true)) {
+    throw new PersistenceValidationError(`${name}.clipBackgroundToFilledGridCells is invalid.`);
+  }
   if (
     isRecord(value.backgroundImage) &&
     !isImageAssetSource(value.backgroundImage.source)
@@ -643,7 +647,11 @@ export function migrateEncounterState(value: unknown): unknown {
   if (migrated.schemaVersion === 36) {
     assertEncounterState(migrated, "encounter", 36);
     migrateCheckRollModes(migrated);
-    migrated.schemaVersion = 37;
+    (migrated as UnknownRecord).schemaVersion = 37;
+  }
+  if (migrated.schemaVersion === 37) {
+    assertEncounterState(migrated, "encounter", 37);
+    migrated.schemaVersion = 38;
   }
   return migrated;
 }

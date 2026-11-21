@@ -84,8 +84,14 @@ describe("Toolbar motion and navigation", () => {
     expect(within(sidebar).getByRole("button", { name: "Engage selected actors" })).toBeDisabled();
     expect(within(sidebar).getByRole("button", { name: "Disengage selected actors" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
-    expect(within(tools).getAllByRole("separator")).toHaveLength(8);
-    expect(within(tools).queryByRole('separator', { name: 'Grid and Zone tools' })).not.toBeInTheDocument();
+    const toolsAndDividers = [...tools.querySelectorAll('button, [role="separator"]')]
+      .filter(element => !element.closest("[data-toolbar-subtools]"));
+    const toolButtons = toolsAndDividers.filter(element => element.tagName === "BUTTON").slice(1);
+    toolButtons.slice(1).forEach((button, index) => {
+      const previous = toolButtons[index];
+      expect(toolsAndDividers[toolsAndDividers.indexOf(previous) + 1],
+        `Missing divider between ${previous.textContent} and ${button.textContent}`).toHaveAttribute("role", "separator");
+    });
   });
 
   it("shows drag action previews on the sidebar actions", () => {

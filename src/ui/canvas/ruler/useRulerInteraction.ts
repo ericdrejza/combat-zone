@@ -14,6 +14,7 @@ import { resolveGridGeometry } from '@core/movement/gridScale';
 import { lockRulerDraft, setRulerDraft, startRulerDraft, updateRulerPoint, setRulerOptions } from '@interaction/interactionState';
 import { ignoreShortcut } from '@ui/keybinds/keyboardGuards';
 import { toSvgPoint } from '@ui/canvas/zones/zoneGeometry';
+import { getCanvasCrop, pointFitsCanvasCrop } from '@core/encounter/canvasCrop';
 import { TOUCH_NAVIGATION_START_EVENT } from '@ui/canvas/useCanvasTouchGestures';
 import { LOCK_RULER_EVENT, REMOVE_RULER_POINT_EVENT, CLEAR_RULER_POINTS_EVENT } from './rulerEvents';
 
@@ -33,6 +34,10 @@ export function useRulerInteraction(input: Input) {
   const [hover, setHover] = useState<LayoutPoint | null>(null), hoverRef = useRef<LayoutPoint | null>(null);
   const edit = useRef<PointEdit | null>(null);
   function pointer(event: React.MouseEvent<SVGElement>) { return toSvgPoint(event, event.currentTarget.ownerSVGElement!); }
+  function canPlace(point: LayoutPoint) {
+    const crop = getCanvasCrop(current.current.encounter);
+    return crop === undefined || (crop !== null && pointFitsCanvasCrop(point, crop));
+  }
   function normalize(p: LayoutPoint, index: number) {
     if (index === 0) return snapRulerOrigin(input.encounter, p, input.options);
     return rulerSnapEnabled(input.encounter, input.options) && input.options.shape === 'path' ? snapToGrid(resolveGridGeometry(input.encounter.grid), p, 'medium') : p;
@@ -54,7 +59,7 @@ export function useRulerInteraction(input: Input) {
   function lock() {
     flush();
     const { active } = current.current, draft = selectRulerDraft(store.getState());
-    if (!active || !draft || draft.points.length < 2) return;
+    if (!active || !draft || draft.points.length < 2 || !draft.points.every(canPlace)) return;
     dispatch(lockRulerDraft([...draft.points])); preview(null); edit.current = null; setDirectManipulation(false);
   }
   useEffect(() => {
@@ -78,6 +83,7 @@ export function useRulerInteraction(input: Input) {
       if (event.button !== 0) return;
       event.stopPropagation(); event.preventDefault();
       const point = normalize(pointer(event), input.draft?.points.length ?? 0);
+      if (!canPlace(point)) return;
       if (input.draft && input.draft.points.length >= 2) {
         const svg = event.currentTarget.ownerSVGElement;
         const matrix = svg?.getScreenCTM?.();
@@ -94,7 +100,12 @@ export function useRulerInteraction(input: Input) {
       else dispatch(startRulerDraft({ points: [snapRulerOrigin(input.encounter, point, input.options)], complete: false }));
       preview(null);
     },
-    onPointerMove(event: PointerEvent<SVGElement>) { if (event.buttons & 2) return; event.stopPropagation(); preview(normalize(pointer(event), input.draft?.points.length ?? 0)); },
+    onPointerMove(event: PointerEvent<SVGElement>) {
+      if (event.buttons & 2) return;
+      event.stopPropagation();
+      const point = normalize(pointer(event), input.draft?.points.length ?? 0);
+      preview(canPlace(point) ? point : null);
+    },
     onPointerLeave() { preview(null); },
     onContextMenu,
     onPointerCancel() { cancel(); setDirectManipulation(false); edit.current = null; preview(null); dispatch(setRulerDraft(null)); }
@@ -106,6 +117,7 @@ export function useRulerInteraction(input: Input) {
         if (Math.hypot(event.clientX - edit.current.start.x, event.clientY - edit.current.start.y) >= 3) edit.current.moved = true;
         if (edit.current.moved) {
           const point = normalize(pointer(event), index);
+          if (!canPlace(point)) return;
           if (index === CONE_ANGLE_HANDLE && edit.current.cone) {
             const gesture = edit.current;
             const angle = draggedConeAngle(current.current.encounter, gesture.cone!, gesture.anchor, pointer(event));
@@ -128,7 +140,7 @@ export function useRulerInteraction(input: Input) {
                 const local = worldToGrid(grid, p);
                 return gridToWorld(grid, { x: local.x + target.x - anchor.x, y: local.y + target.y - anchor.y });
               });
-              dispatch(setRulerDraft({ points, complete: true }));
+              if (points.every(canPlace)) dispatch(setRulerDraft({ points, complete: true }));
             });
           } else {
             const gesture = edit.current, baseline = gesture.points[index];
@@ -138,6 +150,7 @@ export function useRulerInteraction(input: Input) {
             const origin = worldToGrid(grid, baseline);
             // Preserve the grab offset, including handles displayed away from their stored point.
             const next = normalize(gridToWorld(grid, { x: origin.x + target.x - anchor.x, y: origin.y + target.y - anchor.y }), index);
+            if (!canPlace(next)) return;
             if (Math.hypot(next.x - gesture.lastPoint.x, next.y - gesture.lastPoint.y) < 1e-6) return;
             gesture.lastPoint = next; setDirectManipulation(true);
             schedule(() => {

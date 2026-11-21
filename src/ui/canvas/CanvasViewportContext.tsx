@@ -14,6 +14,7 @@ import {
 import { useSelector } from "react-redux";
 
 import type { CanvasSize } from "@core/layout/polygonCanvasBounds";
+import { getCanvasNavigationSize } from "@core/encounter/canvasCrop";
 import type { LayoutPoint } from "@core/layout/types";
 import type { RootState } from "@store/store";
 import { useInterfacePreferences } from "@ui/interface_preferences/InterfacePreferenceProvider";
@@ -72,7 +73,7 @@ export function CanvasViewportProvider({ children }: PropsWithChildren) {
     (state: RootState) => state.encounter.present.id
   );
   const canvasSize = useSelector(
-    (state: RootState) => state.encounter.present.canvasSize
+    (state: RootState) => getCanvasNavigationSize(state.encounter.present)
   );
   const [viewportElement, setViewportElement] =
     useState<HTMLDivElement | null>(null);

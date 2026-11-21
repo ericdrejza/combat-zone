@@ -40,11 +40,11 @@ function warpedPaths(grid: GridGeometry, canvas: EncounterState['canvasSize']) {
   }
   return paths.join('');
 }
-export function WarpedGridLayer({ grid, canvas }: { grid: GridGeometry; canvas: EncounterState['canvasSize'] }) {
+export function WarpedGridLayer({ grid, canvas, lineThickness }: { grid: GridGeometry; canvas: EncounterState['canvasSize']; lineThickness: number }) {
   const id = useId().replace(/:/g, '');
   const path = useMemo(() => warpedPaths(grid, canvas), [grid, canvas]);
   return <g aria-label="Warped grid overlay" pointerEvents="none">
     <defs><clipPath id={id}><rect width={canvas.width} height={canvas.height} /></clipPath></defs>
-    <path d={path} clipPath={`url(#${id})`} fill="none" stroke={grid.color} strokeWidth={1} opacity={grid.opacity} {...gridStrokeStyle(grid.lineStyle)} />
+    <path d={path} clipPath={`url(#${id})`} fill="none" stroke={grid.color} strokeWidth={lineThickness} opacity={grid.opacity} {...gridStrokeStyle(grid.lineStyle)} />
   </g>;
 }

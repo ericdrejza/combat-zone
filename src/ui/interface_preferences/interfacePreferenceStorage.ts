@@ -3,7 +3,7 @@ import { readRecentCustomColors } from "./recentCustomColors";
 import type { PreferenceCategory } from "./preferenceCategories";
 import type { SelectionOutlineMode } from "@core/rendering/SelectionOutline";
 import {
-  DEFAULT_ACTOR_SELECTION_OUTLINE_WIDTH, DEFAULT_ZONE_SELECTION_OUTLINE_WIDTH, DEFAULT_EDGE_THICKNESS,
+  DEFAULT_ACTOR_SELECTION_OUTLINE_WIDTH, DEFAULT_ZONE_SELECTION_OUTLINE_WIDTH, DEFAULT_EDGE_THICKNESS, DEFAULT_GRID_LINE_THICKNESS,
   DEFAULT_ZONE_BORDER_THICKNESS, DEFAULT_ACTOR_BORDER_THICKNESS,
   readSelectionOutlineMode, readSelectionOutlineWidth
 } from "./selectionOutlinePreferences";
@@ -55,6 +55,7 @@ export type DurableInterfacePreferences = {
   actorSelectionOutlineWidth: number;
   zoneSelectionOutlineWidth: number;
   edgeThickness: number;
+  gridLineThickness: number;
   zoneBorderThickness: number;
   actorBorderThickness: number;
   expandZoomControlsOnStart: boolean;
@@ -124,6 +125,7 @@ export type InterfacePreferences = DurableInterfacePreferences & {
   setActorSelectionOutlineWidth: (width: number) => void;
   setZoneSelectionOutlineWidth: (width: number) => void;
   setEdgeThickness: (width: number) => void;
+  setGridLineThickness: (width: number) => void;
   setZoneBorderThickness: (width: number) => void;
   setActorBorderThickness: (width: number) => void;
   setAutoSelectActiveActorDefault: (enabled: boolean) => void;
@@ -166,6 +168,7 @@ export const defaultPreferences: DurableInterfacePreferences = {
   actorSelectionOutlineWidth: DEFAULT_ACTOR_SELECTION_OUTLINE_WIDTH,
   zoneSelectionOutlineWidth: DEFAULT_ZONE_SELECTION_OUTLINE_WIDTH,
   edgeThickness: DEFAULT_EDGE_THICKNESS,
+  gridLineThickness: DEFAULT_GRID_LINE_THICKNESS,
   zoneBorderThickness: DEFAULT_ZONE_BORDER_THICKNESS,
   actorBorderThickness: DEFAULT_ACTOR_BORDER_THICKNESS,
   expandZoomControlsOnStart: false,
@@ -236,6 +239,7 @@ export const defaultValue: InterfacePreferences = {
   setActorSelectionOutlineWidth: () => undefined,
   setZoneSelectionOutlineWidth: () => undefined,
   setEdgeThickness: () => undefined,
+  setGridLineThickness: () => undefined,
   setZoneBorderThickness: () => undefined,
   setActorBorderThickness: () => undefined,
   setAutoSelectActiveActorDefault: () => undefined,
@@ -296,6 +300,7 @@ export function readPreferences(): DurableInterfacePreferences {
       actorSelectionOutlineWidth: readSelectionOutlineWidth(stored?.actorSelectionOutlineWidth, DEFAULT_ACTOR_SELECTION_OUTLINE_WIDTH),
       zoneSelectionOutlineWidth: readSelectionOutlineWidth(stored?.zoneSelectionOutlineWidth, DEFAULT_ZONE_SELECTION_OUTLINE_WIDTH),
       edgeThickness: readSelectionOutlineWidth(stored?.edgeThickness, DEFAULT_EDGE_THICKNESS),
+      gridLineThickness: readSelectionOutlineWidth(stored?.gridLineThickness, DEFAULT_GRID_LINE_THICKNESS),
       zoneBorderThickness: readSelectionOutlineWidth(stored?.zoneBorderThickness, DEFAULT_ZONE_BORDER_THICKNESS),
       actorBorderThickness: readSelectionOutlineWidth(stored?.actorBorderThickness, DEFAULT_ACTOR_BORDER_THICKNESS),
       expandZoomControlsOnStart: stored?.expandZoomControlsOnStart === true,

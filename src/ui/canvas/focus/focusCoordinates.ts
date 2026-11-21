@@ -1,7 +1,7 @@
 import type { LayoutPoint } from '@core/layout/types';
 import type { CanvasSize } from '@core/layout/polygonCanvasBounds';
 import { toSvgPoint } from '@ui/canvas/zones/zoneGeometry';
-import { playerFrame, type PlayerRegion } from '@ui/player_view/playerCamera';
+import { projectPlayerPoint, type PlayerRegion } from '@ui/player_view/playerCamera';
 
 export function canvasFocusPoint(point: LayoutPoint, element: Element): LayoutPoint | null {
   const svg = element as SVGSVGElement;
@@ -16,10 +16,7 @@ export function canvasFocusPoint(point: LayoutPoint, element: Element): LayoutPo
 export function projectedFocusPoint(point: LayoutPoint, element: Element, region: PlayerRegion, size: CanvasSize): LayoutPoint | null {
   const bounds = element.getBoundingClientRect();
   if (bounds.width <= 0 || bounds.height <= 0) return null;
-  const outer = playerFrame({ x: 0, y: 0, ...size }, bounds);
-  const inner = playerFrame(region, size);
-  const scale = outer.scale * inner.scale;
-  const result = { x: region.x + (point.x - bounds.left - outer.x - inner.x * outer.scale) / scale,
-    y: region.y + (point.y - bounds.top - outer.y - inner.y * outer.scale) / scale };
+  const { x, y } = projectPlayerPoint(point, bounds, region, size);
+  const result = { x, y };
   return result.x >= region.x && result.y >= region.y && result.x <= region.x + region.width && result.y <= region.y + region.height ? result : null;
 }

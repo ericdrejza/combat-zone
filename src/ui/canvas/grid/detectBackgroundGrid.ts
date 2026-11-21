@@ -1,4 +1,4 @@
-import { getBackgroundFrame } from '@core/encounter/backgroundFrame';
+import { getBackgroundMediaFrame } from '@core/encounter/backgroundFrame';
 import type { EncounterState } from '@core/encounter/types';
 import { analyzeGridImage } from '@core/movement/gridDetectionRuntime';
 import { detectGridAtResolutions } from '@core/movement/gridDetectionPasses';
@@ -20,7 +20,7 @@ export async function detectBackgroundGrid(url: string, encounter: EncounterStat
   if (!context) throw new Error('Image analysis is unavailable. Use vertex alignment instead.');
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   if (signal.aborted) return null;
-  const frame = getBackgroundFrame(encounter.backgroundImage, encounter.canvasSize);
+  const frame = getBackgroundMediaFrame(encounter.backgroundImage, encounter.canvasSize);
   const result = await detectGridAtResolutions({ imageWidth: image.width, imageHeight: image.height,
     canvasWidth: frame.width, canvasHeight: frame.height, grid: encounter.grid, signal, analyze: analyzeGridImage,
     readPixels: (width, height) => {

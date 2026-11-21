@@ -6,6 +6,7 @@ import type { EncounterState } from '../encounter/types';
 import { toNestingActor } from '../layout/actorFootprints';
 import { packEngagementParticipants } from '../layout/engagementPacking';
 import { isPolygonWithinCanvas } from '../layout/polygonCanvasBounds';
+import { getCanvasCrop, polygonFitsCanvasCrop } from '@core/encounter/canvasCrop';
 import { orderActorsForEngagementPacking } from '../layout/engagementPackingOrder';
 import { getEngagementAwareSplitInput } from '@core/layout/engagementSplitLayout';
 import { findSmallestPolygonFlexZoneExpansion } from '../layout/polygonFlexZoneExpansion';
@@ -67,8 +68,9 @@ function canExpandWithoutZoneOverlap(
   zoneId: string,
   polygon: LayoutPoint[]
 ): boolean {
+  const crop = getCanvasCrop(encounter);
   return (
-    isPolygonWithinCanvas(polygon, encounter.canvasSize) &&
+    (crop ? polygonFitsCanvasCrop(polygon, crop) : isPolygonWithinCanvas(polygon, encounter.canvasSize)) &&
     encounter.zones.allIds.every((otherZoneId) => {
     const otherZone = encounter.zones.byId[otherZoneId];
 

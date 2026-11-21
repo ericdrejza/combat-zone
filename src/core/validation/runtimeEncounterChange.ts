@@ -1,6 +1,7 @@
 import { reconcileMovementAccounting } from '@core/measurement/movementAccounting';
 import { readMovementPreferences } from '@ui/combat_preferences/movementPreferenceStorage';
 import type { EncounterState } from '@core/encounter/types';
+import { clipCanvasToBackground } from '@core/encounter/clipCanvasToBackground';
 import { adjustedSpatialActorIds } from '@core/movement/spatialAdjustment';
 import { reconcileZoneVertices } from '@core/movement/zoneVertexSnapping';
 import { reconcileMembership } from '@core/movement/reconcileMembership';
@@ -15,11 +16,20 @@ import {
 // Route availability is a rendering warning, never an acceptance condition.
 // The route worker already reports it after the new geometry is committed.
 const ZONE_MOVE_VALIDATORS = MVP_VALIDATORS.filter(validator => validator.id !== 'EdgeRouteDiagnosticValidator');
+const CROP_GEOMETRY_ACTIONS = new Set(['canvas.resize', 'background.add', 'background.replace', 'grid.update', 'grid.calibrate', 'grid.completeEdges', 'movement.updateRules']);
 
 /** Resolves browser membership preferences before sending pure state to validation. */
 export function prepareValidatedEncounterChangeForRuntime(
   input: PrepareValidatedEncounterChangeInput
 ): PreparedValidatedEncounterChange | Promise<PreparedValidatedEncounterChange> {
+  if (input.nextEncounter.clipBackgroundToFilledGridCells && input.nextEncounter.backgroundImage &&
+      CROP_GEOMETRY_ACTIONS.has(input.action.type)) {
+    const candidate = input.nextEncounter;
+    const clipped = clipCanvasToBackground(candidate).state;
+    const lostPlacement = input.action.payload.overflowBehavior === 'clamp' && candidate.actors.allIds.some(id =>
+      candidate.actors.byId[id].spatialPosition && !clipped.actors.byId[id].spatialPosition);
+    if (!lostPlacement) input = { ...input, nextEncounter: clipped };
+  }
   const adjustedActorIds = adjustedSpatialActorIds(input.nextEncounter, input.action.payload.requestedPositions);
   if (adjustedActorIds.length) input = { ...input, action: { ...input.action, payload: { ...input.action.payload, adjustedActorIds } } };
   const next = reconcileMembership(input.currentEncounter, reconcileZoneVertices(input.nextEncounter), input.action);

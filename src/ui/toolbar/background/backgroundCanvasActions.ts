@@ -1,7 +1,9 @@
+import { isPersistenceWritable } from '@store/persistenceWriteGuardMiddleware';
 import { consumeEncounterChange } from "@store/consumeEncounterChange";
 import { getGridCoverage } from '@core/movement/gridCoverage';
 import { type BackgroundResizeOverflowBehavior } from '@core/encounter/backgroundResizeOverflow';
 import { readBackgroundResizeOverflowPreference } from '@ui/interface_preferences/InterfacePreferenceProvider';
+import { resizeCanvasToBackground } from '@core/encounter/resizeCanvasToBackground';
 import { clampCanvasResizeToValidLayout } from "@core/encounter/clampCanvasResize";
 export { clampCanvasResizeToValidLayout } from "@core/encounter/clampCanvasResize";
 import type { EncounterState } from "@core/encounter/types";
@@ -31,6 +33,8 @@ type CommitCanvasResizeInput = {
   payload?: JsonObject;
   requestedCanvasSize: CanvasSize;
   requestedZoneScale?: number;
+  matchBackgroundSize?: boolean;
+  isCurrent?: () => boolean;
   overflowBehavior?: BackgroundResizeOverflowBehavior;
 };
 
@@ -42,8 +46,11 @@ export function commitCanvasResize({
   payload = {},
   requestedCanvasSize,
   requestedZoneScale,
+  matchBackgroundSize = false,
+  isCurrent = () => true,
   overflowBehavior = readBackgroundResizeOverflowPreference()
-}: CommitCanvasResizeInput): void {
+}: CommitCanvasResizeInput): boolean | Promise<boolean> {
+  if (!isPersistenceWritable() || !isCurrent()) return false;
   const coverage = getGridCoverage(encounter);
   const zoneScale =
     requestedZoneScale ??
@@ -51,40 +58,29 @@ export function commitCanvasResize({
       requestedCanvasSize.width / coverage.width,
       requestedCanvasSize.height / coverage.height
     );
-  const candidate = clampCanvasResizeToValidLayout(
-    encounter,
-    nextEncounterBase,
-    requestedCanvasSize,
-    zoneScale,
-    actionType,
-    overflowBehavior
-  );
+  const candidate = matchBackgroundSize
+    ? { encounter: resizeCanvasToBackground(encounter, requestedCanvasSize, zoneScale), zoneScale }
+    : clampCanvasResizeToValidLayout(
+      encounter, nextEncounterBase, requestedCanvasSize, zoneScale, actionType, overflowBehavior
+    );
   const action = createEncounterActionRecord(actionType, {
     ...payload,
-    canvasSize: candidate.canvasSize,
+    canvasSize: candidate.encounter.canvasSize,
     zoneScale: candidate.zoneScale,
-    overflowBehavior
+    overflowBehavior: matchBackgroundSize ? 'proportional' : overflowBehavior
   });
   const prepared = prepareValidatedEncounterChangeForRuntime({
     action,
     currentEncounter: encounter,
     nextEncounter: candidate.encounter
   });
-  const commitPrepared = (resolved: Awaited<typeof prepared>) => {
-    if (logEncounterValidationBlock(dispatch, resolved)) {
-      return;
-    }
-    if (!resolved.blocked) {
-      dispatch(
-        commitEncounterChange({
-          action: resolved.action,
-          nextEncounter: resolved.nextEncounter
-        })
-      );
-    }
-  };
-
-  void consumeEncounterChange(prepared, encounter, dispatch, commitPrepared);
+  let committed = false;
+  const completion = consumeEncounterChange(prepared, encounter, dispatch, resolved => {
+    if (!isCurrent() || logEncounterValidationBlock(dispatch, resolved) || resolved.blocked) return;
+    dispatch(commitEncounterChange({ action: resolved.action, nextEncounter: resolved.nextEncounter }));
+    committed = true;
+  });
+  return completion instanceof Promise ? completion.then(() => committed) : committed;
 }
 
 export function commitBackgroundImage(input: {

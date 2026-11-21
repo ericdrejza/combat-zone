@@ -1,5 +1,6 @@
 import { transferDropSurface } from "./transferDropSurface";
 import { isSpatial } from '@core/movement/movementStrategies';
+import { getCanvasCrop, pointFitsCanvasCrop } from '@core/encounter/canvasCrop';
 import { useMotionValue, type MotionValue } from "motion/react";
 import { useEffect, useState } from "react";
 
@@ -147,6 +148,11 @@ export function useCompactCanvasTransfer({
             commitActorFromLibraryNode(mutationContext, payload.nodeId, ZONELESS_ACTOR_ZONE_ID);
           } else if (insideCanvas && surface === "canvas") {
             const point = toSvgPoint(upEvent, svg);
+            const crop = getCanvasCrop(encounter);
+            if (crop === null || (crop && !pointFitsCanvasCrop(point, crop))) {
+              cleanup();
+              return;
+            }
             const destinationZoneId = isSpatial(encounter) ? ZONELESS_ACTOR_ZONE_ID : findZoneIdAtPoint(encounter, point);
 
             if (payload.kind === "library-node") {
