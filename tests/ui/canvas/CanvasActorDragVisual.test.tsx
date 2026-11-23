@@ -27,6 +27,7 @@ function OriginalActorTrack() {
 function props() {
   const encounter = createActor(createEncounterState({ id: "drag", name: "Drag" }), { id: "a", currentZoneId: "zoneless" });
   const canvas = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  canvas.setAttribute("viewBox", `0 0 ${encounter.canvasSize.width} ${encounter.canvasSize.height}`);
   return {
     canvas, encounter, canvasLuminance: 1, zoneLuminance: {}, showFactionOutlines: false,
     placements: [{ actor: encounter.actors.byId.a, point: { x: 100, y: 100 }, radius: 30 }],
@@ -52,4 +53,14 @@ it("hands off to the token's current Motion position instead of the older React 
 it("retains snapshot positioning when no shared scene motion provider exists", () => {
   render(<CanvasActorDragVisual {...props()} />);
   expect(tracks[tracks.length - 1]).toEqual({ x: undefined, y: undefined, animate: { x: 104, y: 102 } });
+});
+
+it("maps the floating token to the same SVG coordinates as the cropped workspace", () => {
+  const input = props();
+  input.canvas.setAttribute("viewBox", "0 0 640 480");
+  const { baseElement } = render(<CanvasActorDragVisual {...input} />);
+
+  expect(baseElement.querySelector("[data-actor-drag-visual]")).toHaveAttribute(
+    "viewBox", input.canvas.getAttribute("viewBox")
+  );
 });

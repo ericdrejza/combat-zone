@@ -51,7 +51,7 @@ export function CanvasActorDragVisual({
       data-actor-drag-visual
       className="pointer-events-none [&_*]:pointer-events-none fixed z-[90] overflow-visible"
       style={{ left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height }}
-      viewBox={`0 0 ${encounter.canvasSize.width} ${encounter.canvasSize.height}`}
+      viewBox={canvas.getAttribute("viewBox") ?? undefined}
     >
       {placements.filter(p => drag.actorIds.includes(p.actor.id)).map(({ actor, point, radius }) => {
         const target = getDraggedPoint(actor.id, point, drag);
