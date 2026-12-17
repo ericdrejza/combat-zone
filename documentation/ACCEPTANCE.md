@@ -506,9 +506,14 @@ truth.
       Expand zoom controls on start switch defaults off, persists across loads,
       and sets the initial expanded state on desktop and compact screens.
 - [x] While docked side panels are hidden below 1024px, the compact panel
-      launcher defaults to Library, supports tap-to-toggle
-      and 500ms hold/drag/release selection in the documented wrapping order,
-      and has equivalent keyboard operation.
+      launcher defaults to Library and a tap toggles the drawer. A 500ms hold
+      expands the chooser. The upward chevron expands it while a drawer is
+      open, and the downward chevron collapses it. Taps select a panel and
+      dismiss the chooser. Touch drags select the starting panel immediately
+      and each newly touched panel live. They preserve the open or closed
+      drawer state and leave the chooser open after release. Only the selected
+      icon displays its label. The chooser supports keyboard focus, wrapped
+      arrow navigation, and activation.
 - [x] Compact drawers close through their header, backdrop, launcher, or
       Escape, while touch drags from Library and Zoneless continue after the
       drawer closes.

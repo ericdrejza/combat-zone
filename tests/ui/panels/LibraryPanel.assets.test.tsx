@@ -99,8 +99,7 @@ describe("LibraryPanel", () => {
       const canvas = getCanvas();
       mockCanvasBounds(canvas);
       const launcher = screen.getByRole("button", { name: "Library panel" });
-      fireEvent.pointerDown(launcher, { button: 0, pointerId: 41 });
-      fireEvent.pointerUp(launcher, { pointerId: 41 });
+      fireEvent.click(launcher);
 
       const token = screen.getByRole("button", { name: "Touch Scout" });
       fireEvent.pointerDown(token, {

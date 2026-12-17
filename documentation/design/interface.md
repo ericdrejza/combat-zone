@@ -36,14 +36,19 @@ Below 1024px, the canvas owns the workspace and docked panels are replaced by
 a bottom-right launcher and one right-side overlay drawer. The upward launcher
 rail orders targets from closest to furthest from the launcher as Log,
 Initiative, Status, Audio, Zoneless, Properties, and Library. Library is the
-initial target. A short tap toggles the targeted panel drawer. Holding the
-launcher for 500ms opens a persistent vertical target menu; releasing the
-launcher leaves the menu open without closing an open panel. Tapping outside
-the menu closes it. Tapping a menu item selects that target; long-pressing a
-menu item shows its tooltip. An open panel replaces its content in place, while
-a closed panel remains closed until the next launcher tap. Panels fade in and
-out without horizontal travel. The panel leaves the launcher rail visible and
-closes from the launcher, its header, backdrop, or Escape. Keyboard users can
+initial target. A short tap toggles the targeted panel drawer. When the drawer
+is open and the target menu is collapsed, an upward chevron expands the menu.
+Holding the launcher for 500ms also expands the menu and leaves the drawer in
+its current state. A downward chevron above the expanded menu collapses it.
+Tapping outside the menu closes it. Tapping a menu item selects that target
+and closes the menu. Touching an icon selects it immediately. Sliding a held
+finger across the icons selects each newly touched target as the finger moves
+and leaves the menu open on release. Only the selected target displays its
+label under its icon, including when the drawer is closed. A stationary long
+press on a menu item shows its tooltip. An open panel replaces its content
+in place, while a closed panel remains closed until the next launcher tap.
+Panels fade in and out without horizontal travel. The panel leaves the launcher
+rail visible and closes from the launcher, its header, backdrop, or Escape. Keyboard users can
 open and select menu targets using equivalent focus and activation controls.
 Focus remains within the open drawer until it closes, then returns to the
 launcher.

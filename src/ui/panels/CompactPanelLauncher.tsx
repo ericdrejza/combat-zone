@@ -1,12 +1,9 @@
 import { AnimatePresence, motion } from "motion/react";
-import type {
-  KeyboardEvent,
-  PointerEvent as ReactPointerEvent,
-  ReactNode
-} from "react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { COMPACT_CANVAS_TRANSFER_EVENT } from "@ui/canvas/compactCanvasTransfer";
 import {
   COMPACT_PANEL_DEFINITIONS,
   type CompactPanelDefinition,
@@ -14,13 +11,11 @@ import {
 } from "./compactPanelMetadata";
 import { CompactPanelDrawer } from "./CompactPanelDrawer";
 import { CompactPanelMenu } from "./CompactPanelMenu";
-import { COMPACT_CANVAS_TRANSFER_EVENT } from "../canvas/compactCanvasTransfer";
+import { CompactPanelMenuChevron } from "./CompactPanelMenuChevron";
+import { useCompactPanelLauncherHold } from "./useCompactPanelLauncherHold";
 import { useZonelessActorReveal } from "./zoneless_actors/zonelessActorReveal";
 
-const HOLD_DURATION_MS = 500;
-
 export type CompactPanelLauncherProps = {
-  /** Content for each panel. Keeping this callback in the shell avoids coupling it to Redux. */
   inline?: boolean;
   overlayContainer?: Element | null;
   renderPanelContent?: (panel: CompactPanelDefinition) => ReactNode;
@@ -31,11 +26,7 @@ export type CompactPanelLauncherProps = {
   panels?: readonly CompactPanelDefinition[];
 };
 
-/**
- * Mobile panel affordance. The launcher is intentionally mounted independently
- * from the desktop docks so responsive layout changes do not alter panel state
- * or the panel content contract.
- */
+/** Keeps the mobile drawer and panel selection independent of the desktop docks. */
 export function CompactPanelLauncher({
   inline = false,
   onDrawerChange,
@@ -50,17 +41,14 @@ export function CompactPanelLauncher({
     useState<CompactPanelId>("library");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
-  const [keyboardMenuOpen, setKeyboardMenuOpen] = useState(false);
+  const menuId = useId();
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const focusMenuOnOpen = useRef(false);
   const selectedPanelId = controlledSelectedPanelId ?? internalSelectedPanelId;
   const selectedPanel =
     panels.find((panel) => panel.id === selectedPanelId) ?? panels[0];
-  const launcherRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pointerIdRef = useRef<number | null>(null);
-  const holdActiveRef = useRef(false);
-  const suppressClickRef = useRef(false);
+  const hold = useCompactPanelLauncherHold(() => setMenuOpen(true));
 
   const setDrawer = useCallback(
     (open: boolean) => {
@@ -85,199 +73,113 @@ export function CompactPanelLauncher({
 
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
-    setKeyboardMenuOpen(false);
-    setHighlightedIndex(null);
+    focusMenuOnOpen.current = false;
   }, []);
+
+  const dismissMenu = useCallback(() => {
+    closeMenu();
+    launcherRef.current?.focus();
+  }, [closeMenu]);
 
   const reveal = useZonelessActorReveal();
   const hasZoneless = panels.some(panel => panel.id === "zoneless");
   useLayoutEffect(() => {
     if (!reveal || !hasZoneless) return;
-    closeMenu(); selectPanel("zoneless"); setDrawer(true);
+    closeMenu();
+    selectPanel("zoneless");
+    setDrawer(true);
   }, [reveal, hasZoneless, closeMenu, selectPanel, setDrawer]);
 
-  const finishPointer = useCallback(
-    () => {
-      if (holdTimerRef.current) {
-        clearTimeout(holdTimerRef.current);
-        holdTimerRef.current = null;
-      }
-      if (holdActiveRef.current) {
-        suppressClickRef.current = true;
-        // A pointer release on the launcher may still dispatch a click after
-        // this callback. Clear the guard after that browser event has run so
-        // keyboard activation cannot be swallowed by a previous hold.
-        setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      } else {
-        suppressClickRef.current = true;
-        setDrawer(!drawerOpen);
-      }
-      holdActiveRef.current = false;
-      pointerIdRef.current = null;
-    },
-    [drawerOpen, setDrawer]
-  );
-
-  useEffect(() => {
-    const onPointerUp = (event: PointerEvent) => {
-      if (
-        pointerIdRef.current === null ||
-        event.pointerId !== pointerIdRef.current
-      ) {
-        return;
-      }
-      finishPointer();
-    };
-    window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerUp);
-    return () => {
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
-    };
-  }, [finishPointer]);
+  const focusSelectedPanel = useCallback(() => {
+    menuRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-compact-panel-item="${selectedPanel?.id}"]`)
+      ?.focus();
+  }, [selectedPanel?.id]);
 
   useLayoutEffect(() => {
-    if (!keyboardMenuOpen) {
-      return;
-    }
-    const selectedIndex = panels.findIndex((panel) => panel.id === selectedPanelId);
-    const focusIndex = selectedIndex >= 0 ? selectedIndex : 0;
-    menuRef.current
-      ?.querySelectorAll<HTMLButtonElement>("[data-compact-panel-item]")
-      .item(focusIndex)?.focus();
-  }, [keyboardMenuOpen, panels, selectedPanelId]);
+    if (!menuOpen || !focusMenuOnOpen.current) return;
+    focusMenuOnOpen.current = false;
+    focusSelectedPanel();
+  }, [focusSelectedPanel, menuOpen]);
 
   useEffect(() => {
     function onDocumentKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === "Escape") {
-        if (menuOpen) {
-          event.preventDefault();
-          closeMenu();
-        } else if (drawerOpen) {
-          event.preventDefault();
-          setDrawer(false);
-        }
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (menuOpen) {
+        event.preventDefault();
+        dismissMenu();
+      } else if (drawerOpen) {
+        event.preventDefault();
+        setDrawer(false);
       }
     }
     document.addEventListener("keydown", onDocumentKeyDown);
     return () => document.removeEventListener("keydown", onDocumentKeyDown);
-  }, [closeMenu, drawerOpen, menuOpen, setDrawer]);
+  }, [dismissMenu, drawerOpen, menuOpen, setDrawer]);
 
   useEffect(() => {
     const closeForCanvasTransfer = () => {
       closeMenu();
       setDrawer(false);
     };
-    window.addEventListener(
-      COMPACT_CANVAS_TRANSFER_EVENT,
-      closeForCanvasTransfer
-    );
-    return () =>
-      window.removeEventListener(
-        COMPACT_CANVAS_TRANSFER_EVENT,
-        closeForCanvasTransfer
-      );
+    window.addEventListener(COMPACT_CANVAS_TRANSFER_EVENT, closeForCanvasTransfer);
+    return () => window.removeEventListener(COMPACT_CANVAS_TRANSFER_EVENT, closeForCanvasTransfer);
   }, [closeMenu, setDrawer]);
 
-  function openKeyboardMenu() {
-    setMenuOpen(true);
-    setKeyboardMenuOpen(true);
-    setHighlightedIndex(
-      Math.max(0, panels.findIndex((panel) => panel.id === selectedPanelId))
-    );
-  }
-
-  function onLauncherPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (event.button !== 0) {
+  function openMenuWithFocus() {
+    if (menuOpen) {
+      focusSelectedPanel();
       return;
     }
-    pointerIdRef.current = event.pointerId;
-    holdActiveRef.current = false;
-    holdTimerRef.current = setTimeout(() => {
-      holdActiveRef.current = true;
-      setMenuOpen(true);
-      setKeyboardMenuOpen(false);
-    }, HOLD_DURATION_MS);
+    focusMenuOnOpen.current = true;
+    setMenuOpen(true);
   }
 
   function onLauncherKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-      event.preventDefault();
-      openKeyboardMenu();
-    } else if (event.key === "Escape" && (drawerOpen || menuOpen)) {
-      event.preventDefault();
-      if (menuOpen) {
-        closeMenu();
-      } else {
-        setDrawer(false);
-      }
-    }
-  }
-
-  function onLauncherClick() {
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false;
-      return;
-    }
-    // Pointer events perform the short-tap action. This also supports keyboard activation.
-    if (pointerIdRef.current === null) {
-      setDrawer(!drawerOpen);
-    }
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    openMenuWithFocus();
   }
 
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeMenu();
-      launcherRef.current?.focus();
-      return;
-    }
-    if (event.key === "Enter" && highlightedIndex !== null && panels[highlightedIndex]) {
-      event.preventDefault();
-      selectPanel(panels[highlightedIndex].id);
-      closeMenu();
-      launcherRef.current?.focus();
-      return;
-    }
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
-      return;
-    }
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      "[data-compact-panel-item]"
+    ));
+    if (buttons.length === 0) return;
     event.preventDefault();
-    const current = highlightedIndex ?? panels.findIndex((panel) => panel.id === selectedPanelId);
+    const focusedIndex = buttons.findIndex((button) => button === event.target);
+    const selectedIndex = panels.findIndex(({ id }) => id === selectedPanel?.id);
+    const current = focusedIndex < 0 ? selectedIndex : focusedIndex;
     const direction = event.key === "ArrowDown" ? 1 : -1;
-    const next = (Math.max(0, current) + direction + panels.length) % panels.length;
-    setHighlightedIndex(next);
-    menuRef.current
-      ?.querySelectorAll<HTMLButtonElement>("[data-compact-panel-item]")
-      .item(next)?.focus();
+    buttons[(Math.max(0, current) + direction + buttons.length) % buttons.length]?.focus();
   }
 
-  if (!selectedPanel) {
-    return null;
-  }
-
+  if (!selectedPanel) return null;
+  const launcherLabel = `${selectedPanel.title} panel`;
   const launcherButton = (
     <button
       ref={launcherRef}
       aria-expanded={drawerOpen}
       aria-haspopup="dialog"
-      aria-label={`${selectedPanel.title} panel`}
-      className={`${inline ? "relative z-40" : "pointer-events-auto absolute bottom-3 right-2"} flex h-11 w-11 items-center justify-center rounded-full border shadow-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-canvas-ink ${
+      aria-label={launcherLabel}
+      className={`flex h-11 w-11 items-center justify-center rounded-full border shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-canvas-ink ${
         drawerOpen
           ? "border-canvas-ink bg-canvas-ink text-canvas-on-ink hover:bg-canvas-ink/90"
           : "border-canvas-line bg-canvas-panel text-canvas-ink hover:bg-canvas-surface"
       }`}
-      onClick={onLauncherClick}
+      onClick={(event) => {
+        if (!hold.consumesClick(event)) setDrawer(!drawerOpen);
+      }}
       onKeyDown={onLauncherKeyDown}
-      onPointerDown={onLauncherPointerDown}
-      onPointerUp={finishPointer}
-      onPointerCancel={finishPointer}
+      onPointerDown={hold.onPointerDown}
+      onPointerLeave={hold.cancelHold}
+      onPointerUp={hold.cancelHold}
+      onPointerCancel={hold.cancelHold}
+      title={launcherLabel}
       type="button"
     >
       <selectedPanel.Icon aria-hidden="true" className="h-5 w-5" />
-      <span className="sr-only">{selectedPanel.title}</span>
     </button>
   );
 
@@ -325,36 +227,31 @@ export function CompactPanelLauncher({
       </AnimatePresence>
       <AnimatePresence>
         {menuOpen ? (
-          <div>
-            <CompactPanelMenu
-              highlightedIndex={highlightedIndex}
-              menuRef={menuRef}
-              onClose={() => {
-                closeMenu();
-                launcherRef.current?.focus();
-              }}
-              onKeyDown={onMenuKeyDown}
-              onPanelHover={setHighlightedIndex}
-              onPanelSelect={selectPanel}
-              panels={panels}
-              selectedPanelId={selectedPanelId}
-            />
-          </div>
+          <CompactPanelMenu
+            menuId={menuId}
+            menuRef={menuRef}
+            onClose={dismissMenu}
+            onKeyDown={onMenuKeyDown}
+            onPanelSelect={selectPanel}
+            panels={panels}
+            selectedPanelId={selectedPanel.id}
+          />
         ) : null}
       </AnimatePresence>
     </div>
   );
 
-  const renderedOverlay = inline
-    ? overlayContainer
-      ? createPortal(launcherOverlay, overlayContainer)
-      : null
-    : launcherOverlay;
-
   return (
     <>
-      {renderedOverlay}
-      {launcherButton}
+      {inline && overlayContainer ? createPortal(launcherOverlay, overlayContainer) : !inline && launcherOverlay}
+      <div className={inline ? "relative z-40" : "absolute bottom-3 right-2 z-50"}>
+        {drawerOpen && !menuOpen ? (
+          <div className="absolute bottom-full right-0 mb-2">
+            <CompactPanelMenuChevron expanded={false} menuId={menuId} onActivate={openMenuWithFocus} />
+          </div>
+        ) : null}
+        {launcherButton}
+      </div>
     </>
   );
 }

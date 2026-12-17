@@ -112,6 +112,8 @@ export function TouchTooltipProvider({ children }: { children: ReactNode }) {
   );
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    // Some browsers omit the click after a hold. A new press starts a new gesture.
+    if (event.isPrimary && event.button === 0) suppressNextClickRef.current = false;
     if (event.pointerType !== "touch") return;
     activeTouchPointersRef.current.add(event.pointerId);
     if (event.button !== 0) return;
@@ -119,7 +121,6 @@ export function TouchTooltipProvider({ children }: { children: ReactNode }) {
       clearHold();
       clearHide();
       setTooltip(null);
-      suppressNextClickRef.current = false;
       return;
     }
     const resolved = findTooltipTarget(event.target);

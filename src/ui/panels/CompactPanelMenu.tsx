@@ -1,79 +1,87 @@
-import { motion } from "motion/react";
+import { motion, useIsPresent } from "motion/react";
 import type { KeyboardEvent, RefObject } from "react";
 
+import { CompactPanelMenuChevron } from "./CompactPanelMenuChevron";
 import type { CompactPanelDefinition, CompactPanelId } from "./compactPanelMetadata";
+import { useCompactPanelMenuSwipe } from "./useCompactPanelMenuSwipe";
 
-export type CompactPanelMenuProps = {
-  highlightedIndex: number | null;
+type CompactPanelMenuProps = {
+  menuId: string;
   menuRef: RefObject<HTMLDivElement>;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   onPanelSelect: (panelId: CompactPanelId) => void;
-  onPanelHover: (index: number) => void;
   onClose: () => void;
   panels: readonly CompactPanelDefinition[];
   selectedPanelId: CompactPanelId;
 };
 
 export function CompactPanelMenu({
-  highlightedIndex,
+  menuId,
   menuRef,
   onClose,
   onKeyDown,
-  onPanelHover,
   onPanelSelect,
   panels,
   selectedPanelId
 }: CompactPanelMenuProps) {
+  function selectPanel(panelId: CompactPanelId) {
+    if (panelId !== selectedPanelId) onPanelSelect(panelId);
+  }
+
+  const swipe = useCompactPanelMenuSwipe(selectPanel);
+  const isPresent = useIsPresent();
+
   return (
-    <div ref={menuRef}>
-      <motion.div
+    <motion.div
+      aria-hidden={!isPresent}
+      className={`absolute bottom-16 right-2 flex max-h-[calc(100%-4.5rem)] flex-col items-end gap-1 ${isPresent ? "pointer-events-auto" : "pointer-events-none"}`}
+      initial={{ opacity: 0, y: 12, scale: 0.94 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 12, scale: 0.94 }}
+      transition={{ duration: 0.15 }}
+    >
+      <CompactPanelMenuChevron expanded menuId={menuId} onActivate={onClose} />
+      <div
         aria-label="Choose panel"
-        className="pointer-events-auto absolute bottom-[4.75rem] right-2 flex flex-col gap-1 rounded-2xl border border-canvas-line bg-canvas-panel/95 p-2 shadow-xl backdrop-blur"
-        initial={{ opacity: 0, y: 12, scale: 0.94 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 12, scale: 0.94 }}
+        className="min-h-0 overflow-y-auto rounded-2xl border border-canvas-line bg-canvas-panel/95 p-1.5 shadow-xl backdrop-blur"
+        id={menuId}
         onKeyDown={onKeyDown}
+        onLostPointerCapture={swipe.endPointer}
+        onPointerCancel={swipe.endPointer}
+        onPointerMove={swipe.onPointerMove}
+        onPointerUp={swipe.endPointer}
+        ref={menuRef}
         role="menu"
       >
-        {panels.map((panel, index) => {
-          const Icon = panel.Icon;
-          const highlighted = highlightedIndex === index;
+        {panels.map(({ id, title, Icon }) => {
+          const selected = selectedPanelId === id;
           return (
-            <div className="flex flex-col items-center gap-1" key={panel.id}>
-              <motion.button
-                aria-label={panel.title}
-                aria-pressed={selectedPanelId === panel.id}
-                className={`flex h-11 w-11 items-center justify-center rounded-xl border text-canvas-ink transition ${
-                  highlighted || selectedPanelId === panel.id
-                    ? "border-canvas-ink bg-canvas"
-                    : "border-transparent hover:bg-canvas"
-                }`}
-                data-compact-panel-item
-                onClick={() => {
-                  onPanelSelect(panel.id);
-                  onClose();
-                }}
-                onPointerEnter={() => onPanelHover(index)}
-                role="menuitem"
-                type="button"
-                whileHover={{ scale: 1.08 }}
-                animate={{ scale: highlighted ? 1.08 : 1 }}
-              >
-                <Icon aria-hidden="true" className="h-5 w-5" />
-              </motion.button>
-              {highlighted ? (
-                <motion.span
-                  animate={{ opacity: 1, y: 0 }}
-                  className="max-w-20 truncate text-center text-xs font-medium text-canvas-ink"
-                  initial={{ opacity: 0, y: -2 }}
-                >
-                  {panel.title}
-                </motion.span>
-              ) : null}
-            </div>
+            <button
+              aria-label={title}
+              aria-pressed={selected}
+              className={`flex h-11 w-14 touch-none select-none flex-col items-center justify-center rounded-xl border text-canvas-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-canvas-ink ${
+                selected
+                  ? "border-canvas-ink bg-canvas hover:bg-canvas-surface"
+                  : "border-transparent hover:bg-canvas"
+              }`}
+              data-compact-panel-item={id}
+              key={id}
+              onClick={(event) => {
+                if (swipe.consumesClick(event)) return;
+                selectPanel(id);
+                onClose();
+              }}
+              onPointerDown={(event) => swipe.onPointerDown(event, id)}
+              role="menuitem"
+              title={title}
+              type="button"
+            >
+              <Icon aria-hidden="true" className="h-5 w-5" />
+              {selected ? <span className="max-w-full truncate text-[11px] font-medium">{title}</span> : null}
+            </button>
           );
         })}
-      </motion.div>
-    </div>
+      </div>
+    </motion.div>
   );
 }

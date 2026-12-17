@@ -37,6 +37,10 @@ After completing a numbered section (## X.), move the completed section to the e
       quick-select actions, source removal and undo/redo, shared popout state,
       and migration of existing initiative trackers.
 
+- [x] Add compact panel launcher chevrons and live touch selection (#108).
+      Keep the menu narrow, show the label from the first touched panel, and
+      preserve the drawer state while selecting panels.
+
 - [x] Derive Audio Properties and Library cue scope from selection (#114).
       Resolve canvas drops by their target and verify single-owner guidance,
       validation, and atomic undo/redo. Preview Audio drags with the source icon

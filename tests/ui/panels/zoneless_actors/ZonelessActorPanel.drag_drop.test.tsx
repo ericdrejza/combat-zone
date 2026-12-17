@@ -117,8 +117,7 @@ describe("ZonelessActorPanel drag and drop", () => {
       const zonelessLauncher = screen.getByRole("button", {
         name: "Zoneless panel"
       });
-      fireEvent.pointerDown(zonelessLauncher, { button: 0, pointerId: 30 });
-      fireEvent.pointerUp(zonelessLauncher, { pointerId: 30 });
+      fireEvent.click(zonelessLauncher);
       expect(
         screen.getByRole("dialog", { name: "Zoneless panel" })
       ).toBeInTheDocument();
