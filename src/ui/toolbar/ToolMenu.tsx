@@ -22,6 +22,7 @@ function getPrimaryToolButton(target: EventTarget, group: HTMLElement) {
 
 export function ToolMenu({ dropdown, compactScroller = null, activeToolId, keepFocusUntilToolClick, onSelect, renderTool }: Props) {
   const reveal = useToolMenuReveal(dropdown, compactScroller);
+  const toolGroupClassName = dropdown ? "contents [&_[data-toolbar-tool-label]]:hidden" : "contents";
   return <>
     {dropdown ? <select aria-label="Choose tool" value={activeToolId}
       className="h-11 max-w-40 shrink-0 rounded-full border border-canvas-line bg-canvas-surface px-3 text-sm text-canvas-ink hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-canvas-ink lg:h-auto lg:py-1.5"
@@ -47,7 +48,7 @@ export function ToolMenu({ dropdown, compactScroller = null, activeToolId, keepF
           reveal(event, TOOLBAR_ITEMS[index + 1]?.id, TOOLBAR_ITEMS[index - 1]?.id);
         }}
         hidden={dropdown && tool.id !== activeToolId}
-        className={dropdown && tool.id !== activeToolId ? "hidden" : "contents"}>
+        className={dropdown && tool.id !== activeToolId ? "hidden" : toolGroupClassName}>
         {renderTool(tool)}
       </div>
     </Fragment>)}

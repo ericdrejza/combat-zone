@@ -42,7 +42,7 @@ export function ToolButton({
         type="button"
       >
         <Icon aria-hidden="true" className="h-5 w-5 shrink-0" />
-        <span className="hidden lg:inline">{tool.label}</span>
+        <span className="hidden lg:inline" data-toolbar-tool-label="">{tool.label}</span>
       </button>
     </TouchTooltip>
   );
