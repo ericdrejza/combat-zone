@@ -284,6 +284,9 @@ Context-sensitive editor:
 - Engagement properties
 - Ruler properties
 
+Delete actor appears at the bottom of Actor Properties and deletes the actor
+shown in the panel using the shared, undoable actor deletion action.
+
 Properties-panel Name fields commit on blur or Enter. Escape discards only the
 uncommitted typing in that field and restores its last committed value; later
 blur must not create an undo step. Field values follow undo/redo and selection.

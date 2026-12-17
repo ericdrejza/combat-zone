@@ -17,11 +17,11 @@ export function isDeletableEntityType(
   return entityType === "actor" || entityType === "edge" || entityType === "zone";
 }
 
-/** Commits the same history-aware deletion for keyboard and touch controls. */
+/** Commits entity deletion through the shared history boundary. */
 export function deleteSelectedEntities(
   dispatch: Dispatch,
   encounter: EncounterState,
-  selection: SelectionState
+  selection: Pick<SelectionState, "selectedEntityType" | "selectedIds">
 ): boolean {
   const { selectedEntityType, selectedIds } = selection;
   if (!isDeletableEntityType(selectedEntityType) || selectedIds.length === 0) {

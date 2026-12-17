@@ -11,6 +11,7 @@ import type { RootState } from "@store/store";
 import { getLibraryNodePath } from "@library/librarySlice";
 import { ActorPropertyOptionGroups } from "./ActorPropertyOptionGroups";
 import { LibraryPathField } from "./LibraryPathField";
+import { PropertiesDeleteButton } from "./PropertiesDeleteButton";
 import type { PropertiesLibraryLocation } from "./PropertiesPanel";
 
 import { useActorPropertiesActions } from "./actor_properties/useActorPropertiesActions";
@@ -32,7 +33,7 @@ export function ActorPropertiesPanel({
   onOpenTokenLibrary
 }: ActorPropertiesPanelProps) {
   const tokenInputRef = useRef<HTMLInputElement>(null);
-  const { actor, commitActorProperties } = useActorPropertiesActions();
+  const { actor, commitActorDelete, commitActorProperties } = useActorPropertiesActions();
   const previewName = useNamePreview('actor', actor ? [actor.id] : []);
   const tokens = useSelector((state: RootState) => state.library.sections.tokens);
 
@@ -170,6 +171,7 @@ export function ActorPropertiesPanel({
           />
         </div>
       )}
+      <PropertiesDeleteButton entity="actor" onDelete={commitActorDelete} />
     </div>
   );
 }

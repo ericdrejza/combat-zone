@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { calculateZoneLayout } from "@core/layout/encounterLayout";
 import { ZoneColorSection } from "./zone_properties/ZoneColorSection";
-import { ZoneDeleteButton } from "./zone_properties/ZoneDeleteButton";
+import { PropertiesDeleteButton } from "./PropertiesDeleteButton";
 import { ZoneLayoutDescriptor } from "./zone_properties/ZoneLayoutDescriptor";
 import { ZoneLayoutSection } from "./zone_properties/ZoneLayoutSection";
 import { ZoneNameSection } from "./zone_properties/ZoneNameSection";
@@ -59,7 +59,7 @@ export function ZonePropertiesPanel() {
       />
       <ZoneShapeSection zone={selectedZone} onConvert={convertShape} />
       <ZoneLayoutDescriptor descriptor={layoutDescriptor} />
-      <ZoneDeleteButton onDeleteZone={commitZoneDelete} />
+      <PropertiesDeleteButton entity="zone" onDelete={commitZoneDelete} />
     </div>
   );
 }

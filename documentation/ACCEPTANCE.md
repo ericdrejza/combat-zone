@@ -848,6 +848,9 @@ these back into `AGENT.md` or `DESIGN.md`.
 - [x] Manual grid rotation accepts a full turn and wraps 360° to 0° while retaining hundredth precision and fractional-to-whole held steps.
 
 - [x] Actor Properties header mirrors the selected image with SquareCenterlineDashedHorizontal, tooltip and toggle feedback, preserving upright labels, placement, history, and local/cloud persistence.
+- [x] Delete actor at the bottom of Actor Properties removes the displayed actor
+      through the shared deletion action, with undo/redo for the actor and its
+      initiative entry in Strict and Advisory modes.
 
 
 ## Settings presentation and navigation

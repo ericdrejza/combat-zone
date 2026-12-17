@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { addActorsToInitiative } from "@core/encounter/initiativeMutations";
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
 import { createActor } from "@entities/actor/actorMutations";
 import { selectEntity, setActiveTool } from "@interaction/interactionState";
 import { createFolder, uploadImage } from "@library/librarySlice";
 import {
   commitEncounterChange,
+  loadEncounterState,
   redoEncounterChange,
   undoEncounterChange
 } from "@store/encounterSlice";
@@ -31,6 +33,40 @@ function selectTestActor() {
   store.dispatch(setActiveTool("select"));
   store.dispatch(selectEntity({ entityType: "actor", ids: ["actor-one"] }));
 }
+
+it.each(["STRICT", "ADVISORY"] as const)(
+  "deletes the displayed actor and restores its initiative entry through history in %s mode",
+  async (mode) => {
+    const user = userEvent.setup();
+    renderApp();
+    act(() => {
+      selectTestActor();
+      const encounter = store.getState().encounter.present;
+      const withInitiative = addActorsToInitiative(encounter, ["actor-one"]);
+      store.dispatch(loadEncounterState({
+        ...withInitiative,
+        validationState: { ...withInitiative.validationState, mode }
+      }));
+      store.dispatch(selectEntity({ entityType: "actor", ids: ["actor-one"] }));
+    });
+    const before = store.getState().encounter.present;
+    expect(before.initiativeTracker.entries).toContainEqual({ actorId: "actor-one" });
+
+    await user.click(screen.getByRole("button", { name: "Delete actor" }));
+
+    const { present: deleted, past } = store.getState().encounter;
+    expect(deleted.actors.byId["actor-one"]).toBeUndefined();
+    expect(deleted.initiativeTracker.entries).toHaveLength(0);
+    expect(past).toHaveLength(1);
+    expect(store.getState().interaction.selection.selectedIds).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Delete actor" })).not.toBeInTheDocument();
+
+    act(() => store.dispatch(undoEncounterChange()));
+    expect(store.getState().encounter.present).toEqual(before);
+    act(() => store.dispatch(redoEncounterChange()));
+    expect(store.getState().encounter.present).toEqual(deleted);
+  }
+);
 
 describe("ActorPropertiesPanel token image source", () => {
   it("reuses compact actor option controls for faction, size, and shape", async () => {

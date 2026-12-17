@@ -324,6 +324,7 @@ Implementation plan: [Isometric grids](plans/isometric_grid.md).
 - [x] Manual grid rotation accepts a full turn and wraps 360° to 0° while retaining hundredth precision and fractional-to-whole held steps.
 
 - [x] Actor Properties header mirrors the selected image with SquareCenterlineDashedHorizontal, tooltip and toggle feedback, preserving upright labels, placement, history, and local/cloud persistence.
+- [x] Add an undoable Delete actor button at the bottom of Actor Properties (#113).
 
 ## Zone Properties conversion and color controls (#85, #39)
 
