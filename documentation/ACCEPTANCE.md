@@ -451,6 +451,21 @@ truth.
 - [x] Advancing to the next turn updates the "current actor" indicator.
 - [x] Initiative order survives undo/redo of unrelated actions (e.g. moving
       an actor between zones does not corrupt initiative order).
+- [x] Actor Effects can use an Initiative turn trigger in the Soundboard and
+      show its ContactRound indicator in both audio views. The active Actor's
+      matching cues play on committed Actor or round changes. Cue selections
+      persist through export and undo/redo, and replaying history stays silent.
+
+## Audio assignment
+
+- [x] Audio Properties and Library activation follow the selected Actor or Zone,
+      with Encounter destinations when selection is cleared. Multiple selected
+      owners prompt for one owner before any cue is added.
+- [x] Canvas drops use the Actor or Zone under the pointer or Encounter on empty
+      canvas. New cue groups, cues, and owner assignments validate and undo or
+      redo together.
+- [x] Audio drags show the Library asset icon, highlight the current owner or
+      canvas boundary, and clear both indicators on cancellation or drop.
 
 ## Toolbar interaction system
 
@@ -1140,9 +1155,9 @@ these back into `AGENT.md` or `DESIGN.md`.
       current prefix suggestion and updates the draft/preview together, switching
       to the best match when invalidated. Sent references show a pointer,
       preview matching Actor outlines on hover/focus, and select their saved
-      identity, switching incompatible tools to Select or updating Audio's owner
-      section as needed. Compatible tools remain active. Deleted references do not
-      select replacement entities or change encounter history.
+      identity, switching incompatible tools to Select. Compatible tools remain
+      active, including Audio when its scope changes with selection. Deleted
+      references do not select replacement entities or change encounter history.
 
 - [x] Space refines single- or double-quoted references when any matching suggestion
       is multiword, including when the highlighted match is single-word.

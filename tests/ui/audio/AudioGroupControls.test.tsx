@@ -79,6 +79,30 @@ describe("Audio group and section controls", () => {
     expect(card.getByRole("button", { name: "Dead" })).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("configures an actor initiative cue in the Soundboard and shows its indicator in both views", () => {
+    const { panel, board } = setup();
+    const cueRow = (surface: HTMLElement, id: string) =>
+      within(surface.querySelector(`[data-audio-cue-id="${id}"]`) as HTMLElement);
+    const editor = cueRow(board, "actor-cue");
+    const cue = cueRow(panel, "actor-cue");
+    const zone = cueRow(board, "zone-cue");
+    fireEvent.click(editor.getByRole("button", { name: "Enable triggers" }));
+    fireEvent.click(zone.getByRole("button", { name: "Enable triggers" }));
+    expect(zone.queryByRole("checkbox", { name: "Initiative turn" })).toBeNull();
+    const choice = editor.getByRole("checkbox", { name: "Initiative turn" });
+    const indicator = { name: "Initiative turn" };
+    fireEvent.click(choice);
+    expect(choice).toBeChecked();
+    expect(editor.getByRole("img", indicator)).toBeInTheDocument();
+    expect(cue.getByRole("img", indicator)).toBeInTheDocument();
+    act(() => store.dispatch(undoEncounterChange()));
+    expect(choice).not.toBeChecked();
+    expect(cue.queryByRole("img", indicator)).toBeNull();
+    act(() => store.dispatch(redoEncounterChange()));
+    expect(choice).toBeChecked();
+    expect(cue.getByRole("img", indicator)).toBeInTheDocument();
+  });
+
   it.each(["zone-cue", "actor-cue"])("switches exclusive behaviors on %s while preserving settings and undo/redo", (id) => {
     const { board } = setup();
     const card = within(board.querySelector(`[data-audio-cue-id="${id}"]`) as HTMLElement);

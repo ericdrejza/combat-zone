@@ -29,6 +29,15 @@ After completing a numbered section (## X.), move the completed section to the e
 - [x] Add Healthy to Actor audio health triggers, with manual and automatic
       status-transition playback, silent undo/redo and no-ops, and persisted selections.
 
+- [x] Add the Actor Initiative turn trigger with ContactRound, and use Person
+      Running for Moves (#112). Verify committed turn changes, silent history
+      replay, and persisted trigger selections.
+
+- [x] Derive Audio Properties and Library cue scope from selection (#114).
+      Resolve canvas drops by their target and verify single-owner guidance,
+      validation, and atomic undo/redo. Preview Audio drags with the source icon
+      and glow the drop target in its outline color.
+
 - [x] Add per-trigger Shuffle to Actor/Zone audio group headers (#105), with
       independent random selections for overlapping pools, shared playback
       deduplication, unrestricted manual playback, persistence and undo/redo.
@@ -532,7 +541,7 @@ Implementation plan: [Focus light](plans/focus_light.md).
 - [x] Apply Actor-group selection to every faction reference and support direct
       faction roots, global membership, actor refinement, and Zoneless reveal.
 - [x] Make Log reference clicks select from every tool, switching incompatible
-      tools to Select and adapting Audio owner sections without changing history.
+      tools to Select and preserving Audio's selection-driven scope without changing history.
 - [x] Lighten dark-theme Actor reference faction hues to meet AA text contrast
       while preserving historical color snapshots and Zone colors.
 - [x] Keep Space literal for quoted references with any multiword match, even when

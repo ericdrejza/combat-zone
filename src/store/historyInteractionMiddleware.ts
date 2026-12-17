@@ -25,8 +25,7 @@ export const historyInteractionMiddleware: Middleware<unknown, { encounter: Enco
         const affected = getAffectedHistoryEntities(before, after).find(group => group.entityType === primaryType);
         if (affected) {
           const interaction = api.getState().interaction;
-          const audioCannotSelect = interaction.activeToolId === "audio" && interaction.audioTool.sectionType !== affected.entityType;
-          if (audioCannotSelect || !canToolSelectEntityType(interaction.activeToolId, affected.entityType)) {
+          if (!canToolSelectEntityType(interaction.activeToolId, affected.entityType)) {
             api.dispatch(setActiveTool("select"));
           }
           api.dispatch(selectEntity(affected));

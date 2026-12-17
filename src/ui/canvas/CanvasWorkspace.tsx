@@ -43,6 +43,7 @@ export function CanvasWorkspace({
   actorDrag,
   actorRenderPlacements,
   actorTargetZoneId,
+  audioDropTarget,
   engagementDrag,
   backgroundImage,
   backgroundGridClip,
@@ -193,6 +194,7 @@ export function CanvasWorkspace({
                 rotationPreview={rotationPreview} onZoneRotationCancel={onZoneRotationCancel}
                 activeToolId={activeToolId}
                 actorTargetZoneId={actorTargetZoneId}
+                audioDropZoneId={audioDropTarget && audioDropTarget !== "encounter" && audioDropTarget.sectionType === "zone" ? audioDropTarget.selectedEntityId : undefined}
                 backgroundLuminanceByZoneId={backgroundLuminanceByZoneId}
                 directManipulationZoneId={directManipulationZoneId}
                 encounter={appearanceEncounter}
@@ -230,6 +232,7 @@ export function CanvasWorkspace({
               >
                 <EditorSceneOnly><g ref={setRulerHitTarget} aria-label="Ruler hit targets" className="outline-none" /></EditorSceneOnly>
                 <ActorLayer namePreview={namePreview}
+                  audioDropActorId={audioDropTarget && audioDropTarget !== "encounter" && audioDropTarget.sectionType === "actor" ? audioDropTarget.selectedEntityId : undefined}
                   surfaceZones={actorSurfaceZones(appearanceEncounter.zones, getDisplayedPolygon, zoneDrag, zoneOpacityPreview)}
                   activeToolId={calibrating ? "background" : activeToolId}
                   actorDrag={actorDrag}
@@ -268,6 +271,17 @@ export function CanvasWorkspace({
         </CanvasCropLayer>
         <RulerOverlay encounter={encounter} hitTarget={rulerHitTarget} placements={actorRenderPlacements} actorDrag={actorDrag} zoneActorTranslation={zoneActorTranslation} />
         <CanvasCropLayer clip={backgroundGridClip?.grid} canvasSize={encounter.canvasSize}><FocusLightLayer /></CanvasCropLayer>
+        {audioDropTarget === "encounter" ? <rect
+          aria-hidden="true"
+          className="audio-drop-glow pointer-events-none fill-none stroke-current text-canvas-line"
+          data-audio-drop-glow="encounter"
+          x={2}
+          y={2}
+          width={Math.max(0, navigationSize.width - 4)}
+          height={Math.max(0, navigationSize.height - 4)}
+          strokeWidth={3}
+          vectorEffect="non-scaling-stroke"
+        /> : null}
       </motion.svg>
     </MotionConfig>
   );

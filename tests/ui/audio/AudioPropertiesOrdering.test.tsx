@@ -5,7 +5,7 @@ import { ZONELESS_ACTOR_ZONE_ID } from "@core/encounter/types";
 import { createActor } from "@entities/actor/actorMutations";
 import { createAudioCueGroup, setEntityAudioGroups } from "@entities/audio/audioMutations";
 import { createZone } from "@entities/zone/zoneMutations";
-import { selectEntity, setActiveTool, setAudioSectionType } from "@interaction/interactionState";
+import { clearSelection, selectEntity, setActiveTool } from "@interaction/interactionState";
 import { commitEncounterChange, redoEncounterChange, undoEncounterChange } from "@store/encounterSlice";
 import { store } from "@store/store";
 import { renderApp } from "@tests/ui/renderApp";
@@ -18,7 +18,6 @@ function setup(assignedIds: string[]) {
   act(() => {
     store.dispatch(commitEncounterChange({ action: { id: "setup", type: "test.setup", timestamp: 1, payload: {} }, nextEncounter: encounter }));
     store.dispatch(setActiveTool("audio"));
-    store.dispatch(setAudioSectionType("actor"));
     store.dispatch(selectEntity({ entityType: "actor", ids: ["guard"], userInitiated: true }));
   });
   return within(screen.getByLabelText("Properties panel"));
@@ -62,7 +61,16 @@ describe("assigned actor group movement boundaries", () => {
 
   it.each(["actor", "zone", "encounter"] as const)("opens the Soundboard from Audio Properties in %s scope", (scope) => {
     const panel = setup(["b"]);
-    act(() => store.dispatch(setAudioSectionType(scope)));
+    if (scope === "encounter") act(() => store.dispatch(clearSelection()));
+    if (scope === "zone") {
+      const encounter = createZone(store.getState().encounter.present, {
+        id: "room", polygon: [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 300 }, { x: 0, y: 300 }]
+      });
+      act(() => {
+        store.dispatch(commitEncounterChange({ action: { id: "zone", type: "test.setup", timestamp: 2, payload: {} }, nextEncounter: encounter }));
+        store.dispatch(selectEntity({ entityType: "zone", ids: ["room"] }));
+      });
+    }
     const launcher = panel.getByRole("button", { name: "Open Soundboard" });
     expect(launcher).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(launcher);
@@ -80,7 +88,6 @@ describe("assigned actor group movement boundaries", () => {
       encounter = setEntityAudioGroups(encounter, "zone", "room", ["room-group"]);
       act(() => {
         store.dispatch(commitEncounterChange({ action: { id: "zone-setup", type: "test.setup", timestamp: 2, payload: {} }, nextEncounter: encounter }));
-        store.dispatch(setAudioSectionType("zone"));
         store.dispatch(selectEntity({ entityType: "zone", ids: ["room"], userInitiated: true }));
       });
     }

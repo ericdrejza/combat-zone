@@ -9,13 +9,13 @@ import { resolveLibraryAsset } from "@library/librarySlice";
 import type { LibraryNode } from "@library/types";
 import { commitEncounterChange } from "@store/encounterSlice";
 import type { RootState } from "@store/store";
-import type { AudioCueTypeChoice } from "@interaction/audioToolTypes";
+import { getAudioScope, type AudioCueTypeChoice } from "@interaction/audioToolTypes";
 import { useInterfacePreferences } from "@ui/interface_preferences/InterfacePreferenceProvider";
 import { resolveAmbienceCueType } from "./ambienceCueDefaults";
 import { useAudioCueDurations } from "./useAudioCueDurations";
 import { useAudioCueCreation } from "./useAudioCueCreation";
 import { AudioDestinationDialog } from "./AudioDestinationDialog";
-import { getAudioDestinationSections } from "./audioDestinations";
+import { getAudioDestinationSections, getAudioOwner } from "./audioDestinations";
 import { AudioDirectoryDialog } from "./AudioDirectoryDialog";
 import { getDirectoryAudioNodes } from "./audioLibraryDirectory";
 import { useAudioPlayback } from "./AudioPlaybackProvider";
@@ -33,7 +33,7 @@ export function useAudioCueAssignment() {
   const encounter = useSelector((state: RootState) => state.encounter.present);
   const audioLibrary = useSelector((state: RootState) => state.library.sections.audio);
   const activeToolId = useSelector((state: RootState) => state.interaction.activeToolId);
-  const audioTool = useSelector((state: RootState) => state.interaction.audioTool);
+  const encounterCueType = useSelector((state: RootState) => state.interaction.audioTool.encounterCueType);
   const selection = useSelector((state: RootState) => state.interaction.selection);
   const createCues = useAudioCueCreation();
   const playback = useAudioPlayback();
@@ -41,11 +41,12 @@ export function useAudioCueAssignment() {
 
   useEffect(() => { generation.current += 1; return () => { generation.current += 1; }; }, [encounter.id]);
 
-  function requestDestination(node: LibraryNode, options?: Partial<DestinationRequest>) {
-    const sectionType = options?.sectionType ?? (activeToolId === "audio" ? audioTool.sectionType : "encounter");
-    const cueType = options?.cueType ?? (activeToolId === "audio" ? audioTool.cueTypeBySection[sectionType] : "track");
-    const selectedEntityId = options?.selectedEntityId ?? (selection.selectedEntityType === sectionType && selection.selectedIds.length === 1 ? selection.selectedIds[0] : null);
-    prepare({ cueType, useAmbienceDefault: !options?.cueType && activeToolId !== "audio", encounterId: encounter.id, node, sectionType, selectedEntityId, nodes: [] });
+  function requestDestination(node: LibraryNode, target?: Pick<DestinationRequest, "sectionType" | "selectedEntityId">) {
+    const sectionType = target?.sectionType ?? getAudioScope(selection);
+    const cueType = sectionType !== "encounter" ? "effect" : activeToolId === "audio" ? encounterCueType : "track";
+    const selectedEntityId = target ? target.selectedEntityId
+      : selection.selectedEntityType === sectionType && selection.selectedIds.length === 1 ? selection.selectedIds[0] : null;
+    prepare({ cueType, useAmbienceDefault: activeToolId !== "audio", encounterId: encounter.id, node, sectionType, selectedEntityId, nodes: [] });
   }
 
   function addToGroup(node: LibraryNode, placement: AudioCuePlacement, cueType?: AudioCueTypeChoice) {
@@ -57,6 +58,10 @@ export function useAudioCueAssignment() {
 
   function prepare(request: Pending) {
     generation.current += 1;
+    if (!request.placement && request.sectionType !== "encounter" && !getAudioOwner(encounter, request.sectionType, request.selectedEntityId)) {
+      setPending(request);
+      return;
+    }
     const { node } = request;
     if (node.type === "folder") {
       const nodes = getDirectoryAudioNodes(audioLibrary, node, true);
@@ -97,12 +102,14 @@ export function useAudioCueAssignment() {
     if (!pending || pending.encounterId !== encounter.id) return;
     const group = encounter.audioCueGroups.byId[placement.groupId];
     if (!group || !getAudioDestinationSections(pending.sectionType, destinationType(pending)).includes(group.section)) return;
+    if (pending.sectionType !== "encounter" && !getAudioOwner(encounter, pending.sectionType, pending.selectedEntityId)?.audioGroupIds?.includes(group.id)) return;
     createCues({ nodes: pending.nodes, placement, choice: pending.cueType, useAmbienceDefault: pending.useAmbienceDefault, durations: pending.durations });
     setPending(null);
   }
 
   function createGroup(section: AudioCueGroupSection, name: string) {
     if (!pending || pending.encounterId !== encounter.id || !getAudioDestinationSections(pending.sectionType, destinationType(pending)).includes(section)) return;
+    if (pending.sectionType !== "encounter" && !getAudioOwner(encounter, pending.sectionType, pending.selectedEntityId)) return;
     const groupId = `audio-group-${crypto.randomUUID?.() ?? Date.now()}`;
     createCues({ nodes: pending.nodes, placement: { type: "group", groupId }, choice: pending.cueType, useAmbienceDefault: pending.useAmbienceDefault, durations: pending.durations, newGroup: { id: groupId, name, section, selectedEntityId: pending.selectedEntityId } });
     setPending(null);

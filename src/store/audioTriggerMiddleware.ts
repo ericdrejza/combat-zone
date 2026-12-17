@@ -87,12 +87,27 @@ function healthRequests(before: EncounterState, after: EncounterState, action: E
   });
 }
 
+/** The same actor can take a new turn when the tracker wraps to a different round. */
+function initiativeTurnRequests(before: EncounterState, after: EncounterState): AudioTriggerRequest[] {
+  const { currentActorId, currentRound } = after.initiativeTracker;
+  const actor = currentActorId === null ? undefined : after.actors.byId[currentActorId];
+  if (!actor || currentRound === null) return [];
+  const previous = before.initiativeTracker;
+  if (previous.currentActorId === currentActorId && previous.currentRound === currentRound) return [];
+  return requestsForTrigger(after, actor.id, actor.currentZoneId, "actor_initiative_turn");
+}
+
 export const audioTriggerMiddleware: Middleware<unknown, AudioTriggerState> = (api) => (next) => (action) => {
-  const before = api.getState();
+  const before = api.getState().encounter.present;
   const result = next(action);
-  const after = api.getState();
-  if (commitEncounterChange.match(action) && before.encounter.present !== after.encounter.present) {
-    emitAudioTriggers([...movementRequests(before.encounter.present, after.encounter.present, action.payload.action), ...healthRequests(before.encounter.present, after.encounter.present, action.payload.action)]);
+  const after = api.getState().encounter.present;
+  if (commitEncounterChange.match(action) && before !== after) {
+    const record = action.payload.action;
+    emitAudioTriggers([
+      ...movementRequests(before, after, record),
+      ...healthRequests(before, after, record),
+      ...initiativeTurnRequests(before, after)
+    ]);
   }
   return result;
 };

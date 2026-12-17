@@ -2,8 +2,11 @@ import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEncounterState } from "@core/encounter/createEncounterState";
+import { addActorsToInitiative, advanceInitiative, endInitiative, removeActorFromInitiative, retreatInitiative, setCurrentInitiativeActor, startInitiative } from "@core/encounter/initiativeMutations";
+import { ZONELESS_ACTOR_ZONE_ID } from "@core/encounter/types";
 import { placeSpatialActors } from "@core/movement/movementStrategies";
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
+import { prepareValidatedEncounterChange } from "@core/validation/validatedEncounterChange";
 import { updateActorStatus } from "@entities/actor/actorStatus";
 import { DEFAULT_COMBAT_RULES } from "@entities/actor/actorResources";
 import { adjustHitPoints, setHitPoints, updateSelectedActors } from "@entities/actor/statusMutations";
@@ -37,10 +40,83 @@ function makeStore() {
   return configureStore({ reducer: { encounter: encounterReducer, interaction: interactionReducer }, middleware: (defaults) => defaults().concat(audioTriggerMiddleware) });
 }
 
+function initiativeEncounter() {
+  let encounter = automaticEncounter();
+  encounter = createAudioCue(encounter, {
+    id: "actor-a-turn", libraryNodeId: "turn-a", placement: { type: "group", groupId: "actor-sounds" },
+    triggers: ["actor_initiative_turn"], type: "effect"
+  });
+  encounter = createActor(encounter, { currentZoneId: ZONELESS_ACTOR_ZONE_ID, id: "actor-b" });
+  encounter = createAudioCueGroup(encounter, { id: "actor-b-sounds", section: "actor" });
+  encounter = setEntityAudioGroups(encounter, "actor", "actor-b", ["actor-b-sounds"]);
+  encounter = createAudioCue(encounter, {
+    id: "actor-b-turn", libraryNodeId: "turn-b", placement: { type: "group", groupId: "actor-b-sounds" },
+    triggers: ["actor_initiative_turn"], type: "effect"
+  });
+  return addActorsToInitiative(encounter, ["actor-a", "actor-b"]);
+}
+
 describe("audio trigger middleware", () => {
   const events: AudioTriggerRequest[][] = [];
   const listener = (event: Event) => events.push((event as CustomEvent<AudioTriggerRequest[]>).detail);
   afterEach(() => { window.removeEventListener(AUDIO_TRIGGER_EVENT, listener); events.length = 0; });
+
+  it("plays cues for the new active turn, including roster handoffs and a solo actor in a new round", () => {
+    window.addEventListener(AUDIO_TRIGGER_EVENT, listener);
+    const store = makeStore();
+    store.dispatch(loadEncounterState(initiativeEncounter()));
+    const present = () => store.getState().encounter.present;
+    const commit = (type: string, nextEncounter: ReturnType<typeof present>) =>
+      store.dispatch(commitEncounterChange({ action: createEncounterActionRecord(type), nextEncounter }));
+    const played = () => events.flat().map(({ cueId }) => cueId);
+
+    commit("initiative.start", startInitiative(present()));
+    commit("initiative.next", advanceInitiative(present()));
+    commit("initiative.previous", retreatInitiative(present()));
+    commit("initiative.setCurrent", setCurrentInitiativeActor(present(), "actor-b"));
+    commit("initiative.removeActors", removeActorFromInitiative(present(), "actor-b"));
+    commit("initiative.next", advanceInitiative(present()));
+    expect(present().initiativeTracker).toMatchObject({ currentActorId: "actor-a", currentRound: 3 });
+    expect(played()).toEqual([
+      "actor-a-turn", "actor-b-turn", "actor-a-turn", "actor-b-turn", "actor-a-turn", "actor-a-turn"
+    ]);
+
+    events.length = 0;
+    store.dispatch(undoEncounterChange());
+    expect(present().initiativeTracker.currentRound).toBe(2);
+    store.dispatch(redoEncounterChange());
+    expect(present().initiativeTracker.currentRound).toBe(3);
+    commit("initiative.setCurrent", { ...present() });
+    store.dispatch(loadEncounterState(startInitiative(initiativeEncounter())));
+    commit("initiative.end", endInitiative(present()));
+    expect(played()).toEqual([]);
+  });
+
+  it.each([["STRICT", false], ["ADVISORY", true]] as const)(
+    "plays a turn cue in %s only when validation allows the turn to commit",
+    (mode, allowed) => {
+      window.addEventListener(AUDIO_TRIGGER_EVENT, listener);
+      const store = makeStore();
+      const encounter = initiativeEncounter();
+      encounter.validationState.mode = mode;
+      encounter.initiativeTracker.entries.push({ actorId: "missing" });
+      store.dispatch(loadEncounterState(encounter));
+
+      const prepared = prepareValidatedEncounterChange({
+        action: createEncounterActionRecord("initiative.start"),
+        currentEncounter: encounter,
+        nextEncounter: startInitiative(encounter)
+      });
+      expect(prepared.validationResult.messages).toEqual(
+        expect.arrayContaining([expect.objectContaining({ code: "initiative.actorMissing" })])
+      );
+      expect(prepared.blocked).toBe(!allowed);
+      if (!prepared.blocked) {
+        store.dispatch(commitEncounterChange({ action: prepared.action, nextEncounter: prepared.nextEncounter }));
+      }
+      expect(events.flat().map(({ cueId }) => cueId)).toEqual(allowed ? ["actor-a-turn"] : []);
+    }
+  );
 
   it("plays Moves for deliberate spatial changes within a zone and keeps replay and no-ops silent", () => {
     window.addEventListener(AUDIO_TRIGGER_EVENT, listener);

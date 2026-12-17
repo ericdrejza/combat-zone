@@ -696,6 +696,21 @@ Escape, right-click, changing tools or audio sections, and encounter loads clear
 the brush. The active brush uses the existing canvas paint cursor and shows
 “Applying audio properties from <source entity name>” in the canvas hint overlay.
 
+The Audio tool takes its scope from selection. A selected Zone or Actor scopes
+Library cue destinations to that entity's audio groups and shows its reusable
+group assignments in Properties. With multiple Zones or Actors selected, the
+Library asks for exactly one owner. Clearing selection returns to Encounter scope
+and its Ambience and Music destinations. Selecting a different owner type clears
+the audio Paintbrush. A Library audio drop on the canvas uses the Actor or Zone
+under the pointer, or Encounter scope on empty canvas. Drops leave the
+current selection intact. Selectable canvas entities use the pointer cursor
+while the Audio tool is active. Audio and Actor assets in the Library panel use a grab
+cursor on hover. While dragging audio, the cursor uses the grabbing hand and
+carries a small circle with the asset's icon and colors. The hovered Actor or
+Zone glows faintly in its outline color. Over empty canvas, the inner edges
+glow in the dashed background boundary color. Canceling or completing the drop
+clears its preview and glow.
+
 Soundboard group headers have a Play/Pause control immediately left of the drag
 handle. An idle group can start all its cues; Music starts its first track only.
 Pause/resume applies to that group with the existing section transport behavior.
@@ -723,7 +738,7 @@ Effect-only and Music remains Track-only. Classification does not modify
 existing cues or add a second persisted type to Library assets.
 
 Creating an audio group scrolls the Soundboard to reveal the entire group below
-its sticky header. Actor audio offers one “Moves” trigger for deliberate actor movement,
+its sticky header. Actor audio offers one “Moves” trigger (Person Running) for deliberate actor movement,
 including zone transfers and spatial dragging/keyboard steps within a zone.
 Automatic repositioning or membership changes from grid, movement-mode, or Zone
 edits do not fire Moves. A move crossing a Zone boundary fires Moves once per
@@ -734,7 +749,12 @@ that trigger. “Health status becomes” contains independent icon toggles for 
 (Skull), Unconscious / severely injured (BoneFracture), Injured (HeartCrack),
 and Healthy (HeartPulse),
 using the same names and icons as the health controls. These health triggers fire
-when the Actor changes to the selected status. Undo/redo does not play triggers.
+when the Actor changes to the selected status. “Initiative turn” (ContactRound)
+fires for the current Actor whenever a committed change makes that Actor current
+or changes the round of their turn. This includes starting combat, stepping
+forward or backward, choosing the active Actor, and initiative roster changes
+that hand off the turn. Ending combat and loading an encounter stay silent.
+Undo/redo does not play triggers.
 
 ## 8. Themes
 

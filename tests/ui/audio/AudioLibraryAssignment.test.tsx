@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createAudioCueGroup } from "@entities/audio/audioMutations";
-import { setActiveTool, setAudioCueType, setAudioSectionType } from "@interaction/interactionState";
+import { setActiveTool, setAudioCueType } from "@interaction/interactionState";
 import { uploadImage } from "@library/librarySlice";
 import { commitEncounterChange, redoEncounterChange, undoEncounterChange } from "@store/encounterSlice";
 import { store } from "@store/store";
@@ -19,7 +19,6 @@ function openLibrary(type: "track" | "effect", musicDefaults?: { audioMusicCueRe
   act(() => {
     if (type === "effect") {
       store.dispatch(setActiveTool("audio"));
-      store.dispatch(setAudioSectionType("encounter"));
       store.dispatch(setAudioCueType("effect"));
     }
     store.dispatch(uploadImage({

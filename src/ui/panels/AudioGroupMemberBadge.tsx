@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import type { EncounterState } from "@core/encounter/types";
 import { getGroupInheritorIds, getGroupInheritorNames } from "@entities/audio/audioSelectors";
 import type { AudioCueGroup } from "@entities/audio/types";
-import { selectEntity, setActiveTool, setAudioSectionType } from "@interaction/interactionState";
+import { selectEntity, setActiveTool } from "@interaction/interactionState";
 import { canToolSelectEntityType } from "@interaction/tools/toolRegistry";
 import type { RootState } from "@store/store";
 import { AudioGroupMemberTooltip } from "@ui/audio/AudioGroupMemberTooltip";
@@ -24,8 +24,7 @@ export function AudioGroupMemberBadge({ encounter, group }: { encounter: Encount
   const entityType = group.section;
   function selectMembers() {
     if (!ids.length) return;
-    if (activeToolId === "audio") dispatch(setAudioSectionType(entityType));
-    else if (!canToolSelectEntityType(activeToolId, entityType)) dispatch(setActiveTool("select"));
+    if (!canToolSelectEntityType(activeToolId, entityType)) dispatch(setActiveTool("select"));
     dispatch(selectEntity({ entityType, ids, userInitiated: true }));
   }
   return <span className="relative shrink-0" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>

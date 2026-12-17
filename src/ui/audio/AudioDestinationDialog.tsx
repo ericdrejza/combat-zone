@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { EncounterState } from "@core/encounter/types";
 import type { AudioCueGroupSection, AudioCuePlacement, AudioCueType, AudioSectionType } from "@entities/audio/types";
 import type { LibraryNode, LibrarySection } from "@library/types";
-import { getAudioDestinationSections } from "./audioDestinations";
+import { getAudioDestinationSections, getAudioOwner } from "./audioDestinations";
 import { AudioGroupNameDialog } from "./AudioGroupNameDialog";
 
 type Props = {
@@ -23,8 +23,17 @@ type Props = {
 export function AudioDestinationDialog({ audioLibrary, cueType, encounter, node, cueCount = 1, onCancel, onChoose, onCreateGroup, sectionType, selectedEntityId }: Props) {
   const [newGroupSection, setNewGroupSection] = useState<AudioCueGroupSection | null>(null);
   const sections = getAudioDestinationSections(sectionType, cueType);
-  const groupIds = sectionType === "encounter" ? encounter.audioCueGroups.allIds
-    : selectedEntityId ? sectionType === "zone" ? encounter.zones.byId[selectedEntityId]?.audioGroupIds ?? [] : encounter.actors.byId[selectedEntityId]?.audioGroupIds ?? [] : [];
+  const owner = getAudioOwner(encounter, sectionType, selectedEntityId);
+  if (sectionType !== "encounter" && !owner) {
+    return <div className="viewport-overlay z-[80] flex items-center justify-center bg-black/40 p-4">
+      <div aria-label="Choose audio destination" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-canvas-panel p-5 shadow-xl" role="dialog">
+        <h3 className="font-display text-lg font-semibold">Select an audio owner</h3>
+        <p className="mt-1 text-sm text-canvas-muted">Select exactly one {sectionType} before adding audio from the Library.</p>
+        <div className="mt-4 flex justify-end"><button autoFocus className="rounded-xl border border-canvas-line px-3 py-2 hover:bg-canvas focus-visible:ring-2 focus-visible:ring-canvas-ink" onClick={onCancel} type="button">Close</button></div>
+      </div>
+    </div>;
+  }
+  const groupIds = sectionType === "encounter" ? encounter.audioCueGroups.allIds : owner?.audioGroupIds ?? [];
   if (newGroupSection) return <AudioGroupNameDialog onBack={() => setNewGroupSection(null)} onCreate={(name) => onCreateGroup(newGroupSection, name)} section={newGroupSection} />;
   return <div className="viewport-overlay z-[80] flex items-center justify-center bg-black/40 p-4">
     <div aria-label="Choose audio destination" aria-modal="true" className="max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-canvas-panel p-5 shadow-xl" role="dialog">

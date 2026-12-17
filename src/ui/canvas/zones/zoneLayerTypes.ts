@@ -9,6 +9,7 @@ export type ZoneLayerProps = {
   onZoneRotationCancel?: () => void;
   activeToolId: string;
   actorTargetZoneId: string | null;
+  audioDropZoneId?: string;
   backgroundLuminanceByZoneId: Record<string, number>;
   directManipulationZoneId: string | null;
   encounter: RootState["encounter"]["present"];

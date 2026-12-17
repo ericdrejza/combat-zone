@@ -33,6 +33,7 @@ type ActorLayerProps = {
   namePreview?: NamePreview | null;
   activeToolId?: RootState["interaction"]["activeToolId"];
   actorDrag: ActorDragState | null;
+  audioDropActorId?: string;
   backgroundLuminanceByZoneId: Record<string, number>;
   canvasBackgroundLuminance: number;
   showFactionOutlines: boolean;
@@ -58,6 +59,7 @@ export function ActorLayer({
   namePreview = null,
   activeToolId = "actor",
   actorDrag,
+  audioDropActorId,
   backgroundLuminanceByZoneId,
   canvasBackgroundLuminance,
   showFactionOutlines,
@@ -79,6 +81,8 @@ export function ActorLayer({
   const { animationsDisabled } = useMotionPreference();
   const readBackground = useActorBackgroundPixel();
   const { preferences } = useCanvasPreferences();
+  const canDrag = !player && ["actor", "select", "grid"].includes(activeToolId);
+  const cursor = canDrag ? "cursor-grab active:cursor-grabbing" : player ? "" : "cursor-pointer";
   const projectionRotation = encounter.grid.type === 'isometric' && preferences.projectIsometricTokens
     ? encounter.grid.rotation : undefined;
 
@@ -144,7 +148,7 @@ export function ActorLayer({
             <ActorDragMotionGroup
               sceneMotionKey={actor.id}
               aria-label={name}
-              className="cursor-grab select-none active:cursor-grabbing"
+              className={`select-none ${cursor}`}
               data-entity-id={actor.id}
               data-entity-type="actor"
               onMouseEnter={
@@ -157,7 +161,7 @@ export function ActorLayer({
                   ? undefined
                   : () => onActorMouseLeave(actor.id)
               }
-              drag={!player && ["actor", "select", "grid"].includes(activeToolId)}
+              drag={canDrag}
               dragMomentum={false}
               dragElastic={0}
               dragOrigin={zoneMovedPoint}
@@ -200,6 +204,7 @@ export function ActorLayer({
                 fillColor={colors.fill}
                 outlineColor={colors.outline}
                 radius={radius}
+                audioDropTargeted={!player && audioDropActorId === actor.id}
                 selected={selected}
                 selectedTextColor={selectedActorTextColor}
                 surfaceContrast={surfaceContrast}

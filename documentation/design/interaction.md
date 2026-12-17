@@ -123,8 +123,10 @@ single-actor drag, so no settled branch lingers behind. When every participant
 of an Engagement is dragged, its token and complete connector network instead
 translate by the same transient vector as the actors. This complete-group
 preview applies before drop even when the destination is another Zone.
-Dragging a Zone translates its derived actor placements, Engagement tokens,
-and Engagement connectors by the same transient vector as the Zone polygon.
+With the Zone tool active, movable Zones show an open hand on hover and a
+closed hand while dragging. Dragging a Zone translates its derived actor
+placements, Engagement tokens, and Engagement connectors by the same transient
+vector as the Zone polygon.
 The move does not repack Zone contents during the drag.
 
 Hovering an unengaged target actor, an existing Engagement participant, or an

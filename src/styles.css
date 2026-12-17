@@ -89,3 +89,8 @@ body {
 html.actor-drag-grabbing, html.actor-drag-grabbing * {
   cursor: grabbing !important;
 }
+
+.audio-drop-glow {
+  filter: drop-shadow(0 0 4px currentColor);
+  opacity: 0.65;
+}

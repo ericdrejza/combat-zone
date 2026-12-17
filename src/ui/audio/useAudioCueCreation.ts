@@ -3,12 +3,15 @@ import { useEffect, useRef } from "react";
 import { useDispatch, useSelector, useStore } from "react-redux";
 
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
+import { prepareValidatedEncounterChangeForRuntime } from "@core/validation/runtimeEncounterChange";
 import { createAudioCue, createAudioCueGroup, setEntityAudioGroups } from "@entities/audio/audioMutations";
 import type { AudioCueGroupSection, AudioCuePlacement } from "@entities/audio/types";
 import type { AudioCueTypeChoice } from "@interaction/audioToolTypes";
 import { resolveLibraryAsset } from "@library/librarySlice";
 import type { LibraryNode } from "@library/types";
+import { consumeEncounterChange } from "@store/consumeEncounterChange";
 import { commitEncounterChange } from "@store/encounterSlice";
+import { logEncounterValidationBlock } from "@store/encounterLogSlice";
 import type { RootState } from "@store/store";
 import { useInterfacePreferences } from "@ui/interface_preferences/InterfacePreferenceProvider";
 import { resolveAmbienceCueType } from "./ambienceCueDefaults";
@@ -67,12 +70,16 @@ export function useAudioCueCreation() {
       });
       if (!cueIds.length) return;
       const single = cueIds.length === 1;
-      dispatch(commitEncounterChange({
-        action: createEncounterActionRecord(
-          request.newGroup ? single ? "audio.createGroupWithCue" : "audio.createGroupWithCues" : single ? "audio.createCue" : "audio.createCues",
-          { ...(single ? { cueId: cueIds[0], libraryNodeId: nodeIds[0] } : { cueIds, libraryNodeIds: nodeIds }), ...(request.newGroup ? { groupId: request.newGroup.id } : {}) }
-        ), nextEncounter: next
-      }));
+      const action = createEncounterActionRecord(
+        request.newGroup ? single ? "audio.createGroupWithCue" : "audio.createGroupWithCues" : single ? "audio.createCue" : "audio.createCues",
+        { ...(single ? { cueId: cueIds[0], libraryNodeId: nodeIds[0] } : { cueIds, libraryNodeIds: nodeIds }), ...(request.newGroup ? { groupId: request.newGroup.id } : {}) }
+      );
+      const currentEncounter = latest.encounter.present;
+      const prepared = prepareValidatedEncounterChangeForRuntime({ action, currentEncounter, nextEncounter: next });
+      void consumeEncounterChange(prepared, currentEncounter, dispatch, (resolved) => {
+        if (logEncounterValidationBlock(dispatch, resolved) || resolved.blocked) return;
+        dispatch(commitEncounterChange({ action: resolved.action, nextEncounter: resolved.nextEncounter }));
+      });
     }
     if (section !== "ambiance" || mode !== "duration_threshold") { commit([]); return; }
     if (request.durations) { commit(request.durations); return; }

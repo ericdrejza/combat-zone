@@ -98,7 +98,7 @@ export const MVP_TOOLS: ToolDefinition[] = [
     tooltip: "Assign and configure encounter audio.",
     contract: {
       selectableEntityTypes: ["zone", "actor"],
-      dragBehavior: "Assign audio cues to the selected owner type.",
+      dragBehavior: "Drop Library audio onto a Zone, Actor, or empty canvas to choose its scope.",
       clickBehavior: "Select a zone or actor audio owner.",
       keyboardShortcut: "m"
     }

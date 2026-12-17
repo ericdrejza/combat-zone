@@ -2,7 +2,7 @@ import type { EntityId } from "@core/state/entityCollection";
 
 export type AudioCueType = "track" | "effect";
 /** actor_changes_zone is the persisted key for Moves, including deliberate spatial movement. */
-export type AudioCueTrigger = "zone_enter" | "zone_leave" | "actor_changes_zone" | "actor_takes_damage" | "actor_health_dead" | "actor_health_unconscious" | "actor_health_injured" | "actor_health_healthy";
+export type AudioCueTrigger = "zone_enter" | "zone_leave" | "actor_changes_zone" | "actor_takes_damage" | "actor_initiative_turn" | "actor_health_dead" | "actor_health_unconscious" | "actor_health_injured" | "actor_health_healthy";
 export type AudioSectionType = "encounter" | "zone" | "actor";
 export type AudioCueGroupSection = "ambiance" | "music" | "zone" | "actor";
 
@@ -44,6 +44,6 @@ export const DEFAULT_AUDIO_REPEAT_DELAY_SETTINGS: AudioRepeatDelaySettings = {
 
 /** Shared section constraints for mutation and persistence validation. */
 export const SECTION_AUDIO_TRIGGERS: Partial<Record<AudioCueGroupSection, AudioCueTrigger[]>> = {
-  actor: ["actor_changes_zone", "actor_takes_damage", "actor_health_dead", "actor_health_unconscious", "actor_health_injured", "actor_health_healthy"],
+  actor: ["actor_changes_zone", "actor_takes_damage", "actor_initiative_turn", "actor_health_dead", "actor_health_unconscious", "actor_health_injured", "actor_health_healthy"],
   zone: ["zone_enter", "zone_leave"]
 };

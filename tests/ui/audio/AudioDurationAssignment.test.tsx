@@ -3,6 +3,7 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAudioCueGroup } from "@entities/audio/audioMutations";
+import { setActiveTool, setAudioCueType } from "@interaction/interactionState";
 import { uploadImage } from "@library/librarySlice";
 import { commitEncounterChange, redoEncounterChange, undoEncounterChange } from "@store/encounterSlice";
 import { store } from "@store/store";
@@ -25,11 +26,15 @@ function Harness({ soundboard = false }: { soundboard?: boolean }) {
   const node = Object.values(store.getState().library.sections.audio.nodesById).find((node) => node.type === "image")!;
   return <><button onClick={() => soundboard
     ? assignment.addToGroup(node, { type: "group", groupId: "ambience" })
-    : assignment.requestDestination(node, { cueType: "duration" })}>Add</button>{assignment.dialog}</>;
+    : assignment.requestDestination(node)}>Add</button>{assignment.dialog}</>;
 }
 
 function setup(threshold: number, soundboard = false) {
   localStorage.setItem(INTERFACE_PREFERENCES_STORAGE_KEY, JSON.stringify({ audioAmbienceCueTypeDefault: soundboard ? "duration_threshold" : "effect", audioAmbienceDurationThreshold: threshold }));
+  if (!soundboard) {
+    store.dispatch(setActiveTool("audio"));
+    store.dispatch(setAudioCueType("duration"));
+  }
   store.dispatch(uploadImage({ sectionId: "audio", parentId: "audio-root", asset: { name: "Sound", audioIcon: "music", mediaType: "audio/mpeg", source: { kind: "embedded", dataUrl: "data:audio/mpeg;base64,AA==" } } }));
   let encounter = createAudioCueGroup(store.getState().encounter.present, { id: "ambience", name: "Weather", section: "ambiance" });
   encounter = createAudioCueGroup(encounter, { id: "music", name: "Score", section: "music" });

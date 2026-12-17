@@ -21,8 +21,7 @@ import type {
 } from './selection/types';
 import { canToolSelectEntityType, type ToolId } from './tools/toolRegistry';
 import type { ZoneShape } from '@entities/zone/types';
-import type { AudioCueTypeChoice } from './audioToolTypes';
-import type { AudioSectionType } from '@entities/audio/types';
+import { getAudioScope, type AudioCueTypeChoice } from './audioToolTypes';
 import {
   DEFAULT_EDGE_PRESET,
   type EdgePreset
@@ -96,8 +95,7 @@ export type InteractionState = {
   actorPaintBrush: boolean;
   actorTool: ActorToolState;
   audioTool: {
-    sectionType: AudioSectionType;
-    cueTypeBySection: Record<AudioSectionType, AudioCueTypeChoice>;
+    encounterCueType: AudioCueTypeChoice;
   };
   activeToolId: ToolId;
   /** Session-only modifier used by touch selection controls. */
@@ -147,14 +145,7 @@ const initialState: InteractionState = {
     size: 'medium',
     targetZoneId: null
   },
-  audioTool: {
-    sectionType: 'encounter',
-    cueTypeBySection: {
-      encounter: 'track',
-      zone: 'effect',
-      actor: 'effect'
-    },
-  },
+  audioTool: { encounterCueType: 'track' },
   activeToolId: 'zone',
   touchMultiSelect: false,
   dragActionPreview: null,
@@ -173,17 +164,17 @@ function unique(ids: string[]): string[] {
   return Array.from(new Set(ids));
 }
 
-function canSelect(
+function replaceSelectedIds(
   state: InteractionState,
-  entityType: SelectableEntityType
-): boolean {
-  if (
-    state.activeToolId === 'audio' &&
-    (state.audioTool.sectionType === 'encounter' || state.audioTool.sectionType !== entityType)
-  ) {
-    return false;
+  entityType: SelectableEntityType,
+  ids: string[]
+) {
+  const selectedEntityType = ids.length > 0 ? entityType : null;
+  state.selection.selectedEntityType = selectedEntityType;
+  state.selection.selectedIds = ids;
+  if (state.audioPaintBrush && state.audioPaintBrush.entityType !== selectedEntityType) {
+    state.audioPaintBrush = null;
   }
-  return canToolSelectEntityType(state.activeToolId, entityType);
 }
 
 function selectIds(
@@ -192,7 +183,7 @@ function selectIds(
   ids: string[],
   additive: boolean
 ) {
-  if (!canSelect(state, entityType)) {
+  if (!canToolSelectEntityType(state.activeToolId, entityType)) {
     return;
   }
 
@@ -201,11 +192,7 @@ function selectIds(
       ? unique([...state.selection.selectedIds, ...ids])
       : unique(ids);
 
-  state.selection = {
-    ...state.selection,
-    selectedEntityType: nextIds.length > 0 ? entityType : null,
-    selectedIds: nextIds
-  };
+  replaceSelectedIds(state, entityType, nextIds);
 }
 
 export const interactionSlice = createSlice({
@@ -250,27 +237,11 @@ export const interactionSlice = createSlice({
         state.selection = initialSelection;
       }
     },
-    setAudioSectionType(state, { payload }: PayloadAction<AudioSectionType>) {
-      state.audioTool.sectionType = payload;
-      state.audioPaintBrush = null;
-      if (
-        (payload === 'zone' && state.selection.selectedEntityType !== 'zone') ||
-        (payload === 'actor' && state.selection.selectedEntityType !== 'actor') ||
-        payload === 'encounter'
-      ) {
-        state.selection = initialSelection;
-      }
-    },
     setAudioCueType(state, { payload }: PayloadAction<AudioCueTypeChoice>) {
-      if ((state.audioTool.sectionType === 'actor' || state.audioTool.sectionType === 'zone') && payload !== 'effect') return;
-      state.audioTool.cueTypeBySection[state.audioTool.sectionType] = payload;
+      if (getAudioScope(state.selection) === 'encounter') state.audioTool.encounterCueType = payload;
     },
-    setAudioCueTypePresets(state, { payload }: PayloadAction<Record<AudioSectionType, AudioCueTypeChoice>>) {
-      state.audioTool.cueTypeBySection = {
-        ...payload,
-        actor: 'effect',
-        zone: 'effect'
-      };
+    resetAudioCueType(state) {
+      state.audioTool.encounterCueType = initialState.audioTool.encounterCueType;
     },
     setTouchMultiSelect(state, { payload }: PayloadAction<boolean>) {
       state.touchMultiSelect = payload;
@@ -364,7 +335,7 @@ export const interactionSlice = createSlice({
       state.actorPaintBrush = false;
     },
     selectEntity(state, { payload }: PayloadAction<SelectEntityPayload>) {
-      if (!canSelect(state, payload.entityType)) {
+      if (!canToolSelectEntityType(state.activeToolId, payload.entityType)) {
         return;
       }
       state.namePreview = null; state.rulerPropertiesId = null; state.rulerAppearancePreview = null;
@@ -390,15 +361,12 @@ export const interactionSlice = createSlice({
       );
       const nextIds = [...retainedIds, ...idsToAdd];
 
-      state.selection = {
-        ...state.selection,
-        selectedEntityType: nextIds.length > 0 ? payload.entityType : null,
-        selectedIds: nextIds
-      };
+      replaceSelectedIds(state, payload.entityType, nextIds);
     },
     clearSelection(state) {
       state.namePreview = null; state.rulerPropertiesId = null; state.rulerAppearancePreview = null;
       state.selection = initialSelection;
+      state.audioPaintBrush = null;
       state.contextualActionRequest = null;
       state.zoneOpacityPreview = null;
       state.zoneColorPreview = null;
@@ -415,7 +383,7 @@ export const interactionSlice = createSlice({
         payload
       }: PayloadAction<Pick<ContextualActionRequest, 'entityId' | 'entityType'>>
     ) {
-      if (!canSelect(state, payload.entityType)) {
+      if (!canToolSelectEntityType(state.activeToolId, payload.entityType)) {
         return;
       }
 
@@ -478,8 +446,7 @@ export const {
   setGridAppearancePreview, setGridPreview, startGridCalibration, setGridCalibrationMode, setGridCalibrationType, addGridCalibrationPoint, removeGridCalibrationPoint, cancelGridEditing,
   clearActorPaintBrush,
   setAudioCueType,
-  setAudioCueTypePresets,
-  setAudioSectionType,
+  resetAudioCueType,
   setActorClipboardActor,
   setActorToolLayoutGroup,
   setActorToolShape,

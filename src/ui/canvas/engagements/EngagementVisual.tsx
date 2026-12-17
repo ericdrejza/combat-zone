@@ -145,9 +145,12 @@ export function EngagementVisual({
     tokenY
   ]);
 
+  const canDrag = !player && (activeToolId === 'actor' || activeToolId === 'select');
+
   return (
     <g
       aria-label="Engagement"
+      className={player ? undefined : 'cursor-pointer'}
       data-entity-id={engagementId}
       data-entity-type="engagement"
     >
@@ -172,8 +175,8 @@ export function EngagementVisual({
           );
         })}
       <motion.g
-        className="cursor-grab active:cursor-grabbing"
-        drag={activeToolId === 'actor' || activeToolId === 'select'}
+        className={canDrag ? 'cursor-grab active:cursor-grabbing' : undefined}
+        drag={canDrag}
         dragElastic={0}
         dragMomentum={false}
         initial={false}

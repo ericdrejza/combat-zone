@@ -58,6 +58,8 @@ import { useColorSampler } from './color_sampler/ColorSamplerProvider';
 import { useActorRenderPlacements } from "./actors/useActorRenderPlacements";
 import { useZoneGestureActorPlacements } from './actors/useZoneGestureActorPlacements';
 import { useCompactCanvasTransfer } from "./useCompactCanvasTransfer";
+import { useAudioCanvasTransfer } from "./useAudioCanvasTransfer";
+import { AudioTransferPreview } from "./AudioTransferPreview";
 import { TOUCH_NAVIGATION_START_EVENT } from "./useCanvasTouchGestures";
 import { TouchSelectionToggle } from "@ui/toolbar/TouchSelectionToggle";
 import { useKeybinds } from "@ui/keybinds";
@@ -93,7 +95,6 @@ export function CanvasShell({
     (state: RootState) => state.interaction.activeToolId
   );
   const actorTool = useSelector((state: RootState) => state.interaction.actorTool);
-  const audioTool = useSelector((state: RootState) => state.interaction.audioTool);
   const edgeTool = useSelector((state: RootState) => state.interaction.edgeTool);
   const actorPaintBrush = useSelector(
     (state: RootState) => state.interaction.actorPaintBrush
@@ -241,7 +242,6 @@ export function CanvasShell({
     actorRenderPlacements,
     actorPaintBrush,
     actorTool,
-    audioTool,
     boxSelection,
     canvasRef,
     dispatch,
@@ -279,6 +279,7 @@ export function CanvasShell({
     choosePendingAudioGroup,
     handleActorCreationDragOverZoneless,
     handleActorCreationDropToZoneless,
+    handleAudioDrop,
     handleCanvasDragOver,
     handleCanvasDrop,
     pendingAudioDrop,
@@ -286,13 +287,19 @@ export function CanvasShell({
   } = useCanvasDropHandlers({
     activeToolId,
     actorTool,
-    audioTool,
     dispatch,
     encounter,
     library
   });
+  const audioTransfer = useAudioCanvasTransfer({
+    enabled: activeToolId === "audio",
+    canvasRef,
+    encounter,
+    library: library.sections.audio,
+    onDrop: handleAudioDrop
+  });
 
-  useGrabbingCursor(actorDrag?.phase === "dragging" || Boolean(compactTransferPreview), canvasShellElement?.ownerDocument);
+  useGrabbingCursor(actorDrag?.phase === "dragging" || Boolean(compactTransferPreview || audioTransfer.preview), canvasShellElement?.ownerDocument);
   useEncounterOperation(Boolean(actorDrag?.phase === "dragging" || actorDrag?.phase === "validating" || edgeDrag || zoneDrag?.phase === "dragging" || vertexDrag || shapeDraft || boxSelection || zoneDraftPoints.length || engagementDrag?.phase === "dragging" || compactTransferPreview || gridCalibrationActive || pendingAudioDrop));
 
   const polygonDraftColor = getTextColorForLuminance(
@@ -371,6 +378,7 @@ export function CanvasShell({
         handleCanvasClick={handleCanvasClick}
         handleCanvasContextMenu={handleCanvasContextMenu}
         handleCanvasDoubleClick={handleCanvasDoubleClick}
+        audioDropTarget={audioTransfer.target}
         handleCanvasDragOver={handleCanvasDragOver}
         handleCanvasDrop={handleCanvasDrop}
         handleCanvasMouseDown={handleCanvasMouseDown}
@@ -478,6 +486,7 @@ export function CanvasShell({
       {compactTransferPreview ? (
         <CanvasTransferPreview preview={compactTransferPreview} />
       ) : null}
+      {audioTransfer.preview ? <AudioTransferPreview preview={audioTransfer.preview} /> : null}
       {audioDestinationDialog}
       {pendingAudioDrop ? (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="presentation">

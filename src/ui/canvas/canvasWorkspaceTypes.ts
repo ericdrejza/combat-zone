@@ -8,6 +8,7 @@ import type { ActorDragEndEvent, ActorDragStartEvent, ActorDragState, Engagement
 import type { ActorRenderPlacement } from './actors/actorCanvasLayout';
 import type { ActorPlacementTranslation } from './actors/actorPlacementTranslation';
 import type { LocalBoxSelectionState } from './zones/zoneGeometry';
+import type { AudioCanvasDropTarget } from './useAudioCanvasTransfer';
 
 export type CanvasWorkspaceProps = {
   rotationPreview?: { zoneId: string; rotation: number; active: boolean };
@@ -16,6 +17,7 @@ export type CanvasWorkspaceProps = {
   activeToolId: RootState["interaction"]["activeToolId"];
   actorDrag: ActorDragState | null;
   actorTargetZoneId: string | null;
+  audioDropTarget?: AudioCanvasDropTarget;
   engagementDrag: EngagementDragState | null;
   backgroundGridClip?: BackgroundGridClip;
   backgroundImage: RootState["encounter"]["present"]["backgroundImage"];

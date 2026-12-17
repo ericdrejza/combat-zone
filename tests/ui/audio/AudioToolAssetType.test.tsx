@@ -2,7 +2,9 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { createAudioCueGroup } from "@entities/audio/audioMutations";
-import { setActiveTool, setAudioCueType, setAudioSectionType } from "@interaction/interactionState";
+import { createActor } from "@entities/actor/actorMutations";
+import { createZone } from "@entities/zone/zoneMutations";
+import { clearSelection, selectEntity, setActiveTool, setAudioCueType } from "@interaction/interactionState";
 import { uploadImage } from "@library/librarySlice";
 import { commitEncounterChange, redoEncounterChange, undoEncounterChange } from "@store/encounterSlice";
 import { store } from "@store/store";
@@ -11,26 +13,33 @@ import { renderApp } from "@tests/ui/renderApp";
 describe("asset cue type tool choice", () => {
   it("places the asset choice before Track and Effect, and keeps Zone/Actor effect-only", () => {
     renderApp();
-    act(() => store.dispatch(setActiveTool("audio")));
+    let encounter = createZone(store.getState().encounter.present, {
+      id: "zone", polygon: [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 300 }, { x: 0, y: 300 }]
+    });
+    encounter = createActor(encounter, { id: "actor", currentZoneId: "zone" });
+    act(() => {
+      store.dispatch(commitEncounterChange({ action: { id: "setup", type: "test.setup", payload: {}, timestamp: 1 }, nextEncounter: encounter }));
+      store.dispatch(setActiveTool("audio"));
+    });
     const choices = within(screen.getByRole("radiogroup", { name: "Audio cue type" })).getAllByRole("radio");
     expect(choices.map((choice) => choice.getAttribute("aria-label"))).toEqual(["Use asset cue type", "Use duration threshold", "Track cue", "Effect cue"]);
     expect(choices[0]).toHaveAttribute("title", "Use asset cue type");
     fireEvent.click(choices[1]);
-    expect(store.getState().interaction.audioTool.cueTypeBySection.encounter).toBe("duration");
+    expect(choices[1]).toBeChecked();
     expect(choices[1]).toHaveAttribute("title", "Use duration threshold");
     fireEvent.click(choices[0]);
-    expect(store.getState().interaction.audioTool.cueTypeBySection.encounter).toBe("asset");
     expect(choices[0]).toBeChecked();
+    expect(screen.queryByRole("radiogroup", { name: "Audio section" })).not.toBeInTheDocument();
     for (const section of ["zone", "actor"] as const) {
-      act(() => store.dispatch(setAudioSectionType(section)));
+      act(() => store.dispatch(selectEntity({ entityType: section, ids: [section] })));
       expect(choices[0]).toBeDisabled();
       expect(choices[1]).toBeDisabled();
       expect(choices[2]).toBeDisabled();
       act(() => store.dispatch(setAudioCueType("duration")));
-      expect(store.getState().interaction.audioTool.cueTypeBySection[section]).toBe("effect");
-      act(() => store.dispatch(setAudioCueType("asset")));
-      expect(store.getState().interaction.audioTool.cueTypeBySection[section]).toBe("effect");
+      expect(choices[3]).toBeChecked();
     }
+    act(() => store.dispatch(clearSelection()));
+    expect(choices[0]).toBeChecked();
   });
   it.each([undefined, "music"] as const)("uses an asset marked %s when assigning from the Library", (audioIcon) => {
     renderApp();

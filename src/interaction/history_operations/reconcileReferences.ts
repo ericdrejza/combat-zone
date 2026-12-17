@@ -16,6 +16,8 @@ export function reconcileReferences(state: InteractionState, encounter: Encounte
   selection.selectedIds = selection.selectedEntityType
     ? selection.selectedIds.filter((id) => exists(selection.selectedEntityType!, id)) : [];
   if (!selection.selectedIds.length) selection.selectedEntityType = null;
+  const brush = state.audioPaintBrush;
+  if (brush && (brush.entityType !== selection.selectedEntityType || !exists(brush.entityType, brush.entityId))) state.audioPaintBrush = null;
   selection.overlayTargets = selection.overlayTargets.filter(({ entityType, id }) => exists(entityType, id));
   if (state.contextualActionRequest && !exists(state.contextualActionRequest.entityType, state.contextualActionRequest.entityId)) state.contextualActionRequest = null;
   if (state.actorTool.targetZoneId && !encounter.zones.byId[state.actorTool.targetZoneId]) state.actorTool.targetZoneId = null;

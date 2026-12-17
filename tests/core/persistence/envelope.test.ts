@@ -35,11 +35,11 @@ describe("persistence export envelopes", () => {
     expect(() => validateExportEnvelope(value)).toThrow(/audioCueGroups/);
   });
 
-  it("round trips actor movement, health, and damage trigger selections", () => {
+  it("round trips actor movement, health, damage, and initiative trigger selections", () => {
     const value = validEnvelope();
     value.encounter = createAudioCue(createAudioCueGroup(value.encounter, { id: "actor", section: "actor" }), {
       id: "effect", libraryNodeId: "sound", placement: { type: "group", groupId: "actor" }, type: "effect",
-      triggers: ["actor_changes_zone", "actor_takes_damage", "actor_health_dead", "actor_health_unconscious", "actor_health_injured", "actor_health_healthy"]
+      triggers: ["actor_changes_zone", "actor_takes_damage", "actor_initiative_turn", "actor_health_dead", "actor_health_unconscious", "actor_health_injured", "actor_health_healthy"]
     });
     expect(parseExportEnvelope(JSON.parse(JSON.stringify(value)))).toEqual(value);
     value.encounter.audioCueGroups.byId.actor.section = "zone";

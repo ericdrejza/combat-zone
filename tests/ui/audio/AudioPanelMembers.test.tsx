@@ -5,7 +5,7 @@ import { ZONELESS_ACTOR_ZONE_ID } from "@core/encounter/types";
 import { createActor, moveActor } from "@entities/actor/actorMutations";
 import { createAudioCueGroup, setEntityAudioGroups } from "@entities/audio/audioMutations";
 import { createZone } from "@entities/zone/zoneMutations";
-import { selectEntity, setActiveTool, setAudioSectionType } from "@interaction/interactionState";
+import { selectEntity, setActiveTool } from "@interaction/interactionState";
 import { commitEncounterChange } from "@store/encounterSlice";
 import { store } from "@store/store";
 import { renderApp } from "@tests/ui/renderApp";
@@ -83,16 +83,14 @@ describe("Audio panel group members", () => {
     expect(store.getState().encounter).toBe(before);
   });
 
-  it.each(["actor", "zone"] as const)("selects member %ss while keeping the Audio tool and changing its section", (type) => {
+  it.each(["actor", "zone"] as const)("selects member %ss while keeping the Audio tool active", (type) => {
     const panel = setup();
     act(() => {
       store.dispatch(setActiveTool("audio"));
-      store.dispatch(setAudioSectionType("encounter"));
     });
     const before = store.getState().encounter;
     fireEvent.click(within(panel).getByRole("button", { name: `Select all 2 ${type} members of ${type === "actor" ? "Actor sounds" : "Zone sounds"}` }));
     expect(store.getState().interaction.activeToolId).toBe("audio");
-    expect(store.getState().interaction.audioTool.sectionType).toBe(type);
     expect(store.getState().interaction.selection).toMatchObject({ selectedEntityType: type, selectedIds: type === "actor" ? ["a", "b"] : ["zone-a", "zone-b"] });
     expect(store.getState().encounter).toBe(before);
   });

@@ -79,6 +79,7 @@ export function useCompactCanvasTransfer({
       cancelTransfer?.();
       const { detail } = event as CustomEvent<CompactCanvasTransferDetail>;
       const { payload, pointerId } = detail;
+      if (payload.kind === "audio-node") return;
 
       if (
         ((payload.kind === "library-node" || payload.kind === "new-actor") &&

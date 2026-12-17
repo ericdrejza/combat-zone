@@ -28,8 +28,10 @@ type Props = Pick<ZoneLayerProps, "onZoneMotionComplete"> & {
   zone: Zone;
   encounter?: ZoneLayerProps["encounter"];
   polygon: LayoutPoint[];
+  canMove: boolean;
   selected: boolean;
   actorTargeted: boolean;
+  audioDropTargeted?: boolean;
   directManipulation: boolean;
   previewingOpacity: boolean;
   previewingColor?: boolean;
@@ -39,13 +41,14 @@ type Props = Pick<ZoneLayerProps, "onZoneMotionComplete"> & {
 };
 
 /** Only the Zone whose presentation changes needs to update its Motion tree. */
-export const ZoneVisual = memo(function ZoneVisual({ zone, polygon, selected, actorTargeted,
+export const ZoneVisual = memo(function ZoneVisual({ zone, polygon, canMove, selected, actorTargeted, audioDropTargeted,
   directManipulation, previewingOpacity, previewingColor = false, renderedOpacity, backgroundLuminance, zoneDrag,
   encounter, onZoneMotionComplete }: Props) {
   const { zoneBorderThickness } = useInterfacePreferences();
   const { animationsDisabled } = useMotionPreference();
   const activelyDragged =
     zoneDrag?.phase === "dragging";
+  const cursor = canMove ? (activelyDragged ? "cursor-grabbing" : "cursor-grab") : "cursor-pointer";
   const gesture = useRef(0);
   if (activelyDragged && zoneDrag.gestureId !== undefined) gesture.current = zoneDrag.gestureId;
   const displayedPolygon = displayedZoneDragPolygon(polygon, zoneDrag);
@@ -108,7 +111,7 @@ export const ZoneVisual = memo(function ZoneVisual({ zone, polygon, selected, ac
           fillOpacity: renderedOpacity,
           strokeWidth: zone.showBorder ? zoneBorderThickness : 0
         }}
-        className="cursor-pointer"
+        className={cursor}
         data-entity-id={zone.id}
         data-entity-type="zone"
         initial={false}
@@ -156,6 +159,15 @@ export const ZoneVisual = memo(function ZoneVisual({ zone, polygon, selected, ac
       {selected ? (
         <ZoneSelectionOutline color={zone.colorBorder ? getReadableTextColor(zone.colorBorder) : zoneNameTextColor} points={motionPoints} transition={zoneGeometryTransition} />
       ) : null}
+      {audioDropTargeted ? <motion.polygon
+        aria-hidden="true"
+        className="audio-drop-glow pointer-events-none fill-none stroke-current"
+        data-audio-drop-glow="zone"
+        points={motionPoints}
+        strokeWidth={2}
+        style={{ color: zone.colorBorder }}
+        vectorEffect="non-scaling-stroke"
+      /> : null}
       {actorTargeted ? (
         <motion.polygon
           points={motionPoints}

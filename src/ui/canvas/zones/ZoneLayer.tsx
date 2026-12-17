@@ -2,6 +2,7 @@ import { usePlayerAudience } from '@ui/player_view/PlayerSceneSource';
 import { previewedName } from '@interaction/namePreviewState';
 import { useSelector } from "react-redux";
 import type { RootState } from "@store/store";
+import { usePersistence } from "@ui/persistence/PersistenceProvider";
 import { displayedZoneDragPolygon } from './displayedZoneDragPolygon';
 import { ZoneRotationHandle } from './ZoneRotationHandle';
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -14,6 +15,8 @@ type Handlers = Pick<ZoneLayerProps, "onResizeHandleDrag" | "onResizeHandleDragE
 
 export function ZoneLayer(props: ZoneLayerProps) {
   const player = usePlayerAudience();
+  const { readOnly } = usePersistence();
+  const canMoveZones = !player && !readOnly && props.activeToolId === 'zone';
   const namePreview = useSelector((state: RootState) => state.interaction.namePreview);
   const colorPreviewZoneId = useSelector((state: RootState) => state.interaction.zoneColorPreview?.zoneId);
   // Memoized visuals need stable callbacks that still see the current gesture.
@@ -38,8 +41,10 @@ export function ZoneLayer(props: ZoneLayerProps) {
       encounter={zone.showSectionDividers && zone.layoutStrategy.startsWith("SPLIT") ? props.encounter : undefined}
       polygon={zoneDrag?.phase === "dragging" ? zoneDrag.originalPolygon : props.getDisplayedPolygon(zone)}
       zoneDrag={zoneDrag}
+      canMove={canMoveZones}
       selected={!player && props.selection.selectedEntityType === "zone" && props.selection.selectedIds.includes(zoneId)}
       actorTargeted={!player && props.actorTargetZoneId === zoneId}
+      audioDropTargeted={!player && props.audioDropZoneId === zoneId}
       directManipulation={props.directManipulationZoneId === zoneId}
       previewingColor={colorPreviewZoneId === zoneId}
       previewingOpacity={previewingOpacity}

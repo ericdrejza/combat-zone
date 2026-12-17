@@ -21,8 +21,8 @@ type LibraryPanelNodeProps = {
   node: LibraryNode;
   onClick: () => void;
   onDoubleClick?: () => void;
-  onDragEnd: () => void;
-  onDragStart: (event: DragEvent<HTMLElement>, imageUrl: string | null) => void;
+  onDragStart?: (event: DragEvent<HTMLElement>, imageUrl: string | null) => void;
+  onDragEnd?: () => void;
   onNavigate: () => void;
   onPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void;
   viewMode: LibraryViewMode;
@@ -37,8 +37,8 @@ export function LibraryPanelNode({
   node,
   onClick,
   onDoubleClick,
-  onDragEnd,
   onDragStart,
+  onDragEnd,
   onNavigate,
   onPointerDown,
   viewMode
@@ -83,17 +83,17 @@ export function LibraryPanelNode({
           ? "min-w-0 flex-col items-stretch gap-1"
           : "items-center gap-3"
       } ${
-        isToken
+        isToken || isAudio
           ? "cursor-grab active:cursor-grabbing"
           : isBackground
             ? "cursor-pointer"
             : "cursor-default"
       }`}
-      draggable={isAudio}
+      draggable={false}
       ref={buttonRef}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
-      onDragStart={(event) => onDragStart(event, imageUrl)}
+      onDragStart={onDragStart ? (event) => onDragStart(event, imageUrl) : undefined}
       onDragEnd={onDragEnd}
       onPointerDown={onPointerDown}
       type="button"

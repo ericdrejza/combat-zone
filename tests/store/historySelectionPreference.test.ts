@@ -69,14 +69,14 @@ it('switches to Select when needed and selects a recreated Actor on redo', () =>
   expect(store.getState().interaction.selection.selectedIds).toEqual(['new']);
 });
 
-it('keeps a compatible tool when selecting changed entities', () => {
+it.each(['actor', 'audio'] as const)('keeps the compatible %s tool when selecting changed entities', (tool) => {
   enabled();
   const base = actors();
-  store.dispatch(setActiveTool('actor'));
+  store.dispatch(setActiveTool(tool));
   commit('actor.create', createActor(base, { id: 'new', name: 'New', currentZoneId: 'zoneless' }));
   store.dispatch(undoEncounterChange());
   store.dispatch(redoEncounterChange());
-  expect(store.getState().interaction.activeToolId).toBe('actor');
+  expect(store.getState().interaction.activeToolId).toBe(tool);
   expect(store.getState().interaction.selection.selectedIds).toEqual(['new']);
 });
 

@@ -14,7 +14,8 @@ export type CompactCanvasTransferPayload =
       kind: "zoneless-actors";
     }
   | { actor: NewActorDragData; kind: "new-actor" }
-  | { kind: "library-node"; nodeId: string };
+  | { kind: "library-node"; nodeId: string }
+  | { kind: "audio-node"; nodeId: string };
 
 export type CompactCanvasTransferDetail = {
   clientX: number;

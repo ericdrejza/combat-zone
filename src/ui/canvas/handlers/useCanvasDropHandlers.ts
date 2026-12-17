@@ -31,9 +31,13 @@ import { toSvgPoint } from '../zones/zoneGeometry';
 import { useCanvasViewport } from '../CanvasViewportContext';
 import { resolveLibraryAsset } from '@library/librarySlice';
 import { useAudioCueAssignment } from '@ui/audio/useAudioCueAssignment';
-import type { AudioCuePlacement } from '@entities/audio/types';
+import { getAudioOwner } from '@ui/audio/audioDestinations';
+import { getAudioDropOwner, type AudioDropOwner } from '../audioDropTarget';
 
 type PendingAudioDrop = {
+  encounterId: string;
+  entityId: string;
+  entityType: 'actor' | 'zone';
   groupIds: string[];
   nodeId: string;
 };
@@ -41,7 +45,6 @@ type PendingAudioDrop = {
 type UseCanvasDropHandlersInput = {
   activeToolId: RootState['interaction']['activeToolId'];
   actorTool: RootState['interaction']['actorTool'];
-  audioTool: RootState['interaction']['audioTool'];
   dispatch: AppDispatch;
   encounter: RootState['encounter']['present'];
   library: RootState['library'];
@@ -50,7 +53,6 @@ type UseCanvasDropHandlersInput = {
 export function useCanvasDropHandlers({
   activeToolId,
   actorTool,
-  audioTool,
   dispatch,
   encounter,
   library
@@ -65,17 +67,32 @@ export function useCanvasDropHandlers({
     library
   };
 
-  function commitAudioDrop(nodeId: string, placement: AudioCuePlacement) {
-    const group = encounter.audioCueGroups.byId[placement.groupId];
+  function commitAudioDrop(nodeId: string, groupId: string) {
     const node = library.sections.audio.nodesById[nodeId];
-    if (!group || !node) return;
-    audioAssignment.addToGroup(node, placement, group.section === 'music' ? 'track' : audioTool.cueTypeBySection[group.section === 'ambiance' ? 'encounter' : group.section]);
+    if (node) audioAssignment.addToGroup(node, { type: 'group', groupId }, 'effect');
   }
 
   function choosePendingAudioGroup(groupId: string) {
-    if (!pendingAudioDrop) return;
-    if (pendingAudioDrop.groupIds.includes(groupId)) commitAudioDrop(pendingAudioDrop.nodeId, { type: 'group', groupId });
+    if (pendingAudioDrop?.encounterId === encounter.id && pendingAudioDrop.groupIds.includes(groupId)) {
+      const { entityId, entityType, nodeId } = pendingAudioDrop;
+      if (getAudioOwner(encounter, entityType, entityId)?.audioGroupIds?.includes(groupId)) commitAudioDrop(nodeId, groupId);
+    }
     setPendingAudioDrop(null);
+  }
+
+  function handleAudioDrop(nodeId: string, target: AudioDropOwner | null) {
+    const node = library.sections.audio.nodesById[nodeId];
+    if (!node || !resolveLibraryAsset(library.sections.audio, nodeId)) return;
+    const owner = target && getAudioOwner(encounter, target.sectionType, target.selectedEntityId);
+    if (target && !owner) return;
+    const groupIds = owner ? owner.audioGroupIds ?? [] : [];
+    if (target && groupIds.length > 1) {
+      setPendingAudioDrop({ encounterId: encounter.id, entityId: target.selectedEntityId, entityType: target.sectionType, groupIds, nodeId });
+    } else if (groupIds.length === 1) {
+      commitAudioDrop(nodeId, groupIds[0]);
+    } else {
+      audioAssignment.requestDestination(node, target ?? { sectionType: 'encounter', selectedEntityId: null });
+    }
   }
 
   const { handleActorCreationDropToZoneless, handleActorCreationDragOverZoneless } =
@@ -152,33 +169,8 @@ export function useCanvasDropHandlers({
     if (activeToolId === 'audio') {
       const nodeId = event.dataTransfer.getData(LIBRARY_NODE_DRAG_TYPE);
       if (!nodeId || !resolveLibraryAsset(library.sections.audio, nodeId)) return;
-      const entity = (event.target as Element).closest<SVGElement>('[data-entity-id]');
-      const actorId = entity?.dataset.entityType === 'actor'
-        ? entity.dataset.entityId
-        : undefined;
-      const point = toSvgPoint(event, event.currentTarget);
-      const zoneId = entity?.dataset.entityType === 'zone'
-        ? entity.dataset.entityId
-        : entity?.dataset.entityType === 'actor'
-          ? encounter.actors.byId[entity.dataset.entityId as string]?.currentZoneId
-          : findZoneIdAtPoint(encounter, point);
-      if (audioTool.sectionType === 'encounter') {
-        event.preventDefault();
-        audioAssignment.requestDestination(library.sections.audio.nodesById[nodeId], {
-          sectionType: 'encounter', cueType: audioTool.cueTypeBySection.encounter
-        });
-        return;
-      }
-      const entityId = audioTool.sectionType === 'actor' ? actorId : zoneId && zoneId !== ZONELESS_ACTOR_ZONE_ID ? zoneId : undefined;
-      const groupIds = entityId
-        ? audioTool.sectionType === 'actor'
-          ? encounter.actors.byId[entityId]?.audioGroupIds ?? []
-          : encounter.zones.byId[entityId]?.audioGroupIds ?? []
-        : [];
-      if (!groupIds.length) return;
       event.preventDefault();
-      if (groupIds.length > 1) setPendingAudioDrop({ groupIds, nodeId });
-      else commitAudioDrop(nodeId, { type: 'group', groupId: groupIds[0] });
+      handleAudioDrop(nodeId, getAudioDropOwner(encounter, event.target as Element, toSvgPoint(event, event.currentTarget)));
       return;
     }
 
@@ -265,9 +257,10 @@ export function useCanvasDropHandlers({
     choosePendingAudioGroup,
     handleActorCreationDragOverZoneless,
     handleActorCreationDropToZoneless,
+    handleAudioDrop,
     handleCanvasDragOver,
     handleCanvasDrop,
-    pendingAudioDrop,
+    pendingAudioDrop: pendingAudioDrop?.encounterId === encounter.id ? pendingAudioDrop : null,
     audioDestinationDialog: audioAssignment.dialog
   };
 }

@@ -23,6 +23,7 @@ import { ActorProjection } from './ActorProjection';
 
 type ActorVisualProps = {
   hidden?: boolean;
+  audioDropTargeted?: boolean;
   actor: Actor;
   displayName?: string;
   showResourceBars?: boolean;
@@ -49,6 +50,7 @@ type ActorVisualProps = {
 export const ActorVisual = memo(function ActorVisual({
   actor,
   hidden = false,
+  audioDropTargeted = false,
   displayName = actor.name,
   showResourceBars = false,
   showConditions = false,
@@ -202,6 +204,17 @@ export const ActorVisual = memo(function ActorVisual({
       </g>
       {!selected ? tokenName : null}
       <ActorProjection rotation={projectionRotation} angle={projectionAngle} transition={transition}>
+      {audioDropTargeted ? <g
+        aria-hidden="true"
+        className="audio-drop-glow pointer-events-none fill-none stroke-current"
+        data-audio-drop-glow="actor"
+        strokeWidth={2}
+        style={{ color: actor.shape === "transparent" ? outlineColor : tokenContrastColor }}
+      >
+        {actor.shape === "circle"
+          ? <circle r={radius + 3} vectorEffect="non-scaling-stroke" />
+          : <rect x={-radius - 3} y={-radius - 3} width={radius * 2 + 6} height={radius * 2 + 6} rx={8} vectorEffect="non-scaling-stroke" />}
+      </g> : null}
       {selected ? (
         <ActorSelectionOutline shape={actor.shape} radius={selectionRadius}
           color={selectionColor} width={actorSelectionOutlineWidth} transition={transition} />

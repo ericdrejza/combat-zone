@@ -17,7 +17,7 @@ import type { LibraryNode, LibrarySectionId } from "@library/types";
 import { commitEncounterChange } from "@store/encounterSlice";
 import { logEncounterValidationBlock } from "@store/encounterLogSlice";
 import type { RootState } from "@store/store";
-import { LIBRARY_NODE_DRAG_TYPE } from "../library/libraryDrag";
+import { LIBRARY_NODE_DRAG_TYPE } from "@ui/library/libraryDrag";
 import { getFoldersFirstChildren } from "../library/libraryUi";
 import { LibraryPanelNode } from "./LibraryPanelNode";
 import { commitBackgroundImage } from "@ui/toolbar/background/backgroundCanvasActions";
@@ -59,16 +59,14 @@ export function LibraryPanel({
     (state: RootState) => state.interaction.activeToolId
   );
   const actorTool = useSelector((state: RootState) => state.interaction.actorTool);
-  const dragPreviewCleanupRef = useRef<(() => void) | null>(null);
+  const actorDragCleanup = useRef<(() => void) | null>(null);
   const sectionId = getLibraryPanelSectionId(activeToolId);
   const [currentFolderBySection, setCurrentFolderBySection] = useState<
     Partial<Record<LibrarySectionId, string>>
   >({});
   const assetButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  useEffect(() => {
-    return () => dragPreviewCleanupRef.current?.();
-  }, []);
+  useEffect(() => () => actorDragCleanup.current?.(), []);
 
   useEffect(() => {
     if (!focusRequest || focusRequest.sectionId !== sectionId) {
@@ -155,43 +153,30 @@ export function LibraryPanel({
     }
   }
 
-  function startLibraryDrag(
-    event: DragEvent<HTMLElement>,
-    node: LibraryNode,
-    imageUrl: string | null,
-    mediaType?: string
-  ) {
-    if ((activeSectionId !== "tokens" && activeSectionId !== "audio") || node.type === "folder") {
-      return;
-    }
+  function finishActorDrag() {
+    actorDragCleanup.current?.();
+    actorDragCleanup.current = null;
+  }
 
+  function startActorDrag(event: DragEvent<HTMLElement>, node: LibraryNode, imageUrl: string | null) {
     const asset = resolveLibraryAsset(section, node.id);
+    if (!asset) return;
 
-    if (!asset) {
-      return;
-    }
-
-    if (activeSectionId === "tokens") dispatch(clearSelection());
+    dispatch(clearSelection());
     event.dataTransfer.effectAllowed = "copy";
     event.dataTransfer.setData(LIBRARY_NODE_DRAG_TYPE, node.id);
     event.dataTransfer.setData("text/plain", node.id);
-    if (activeSectionId !== "tokens") return;
-    dragPreviewCleanupRef.current?.();
-    dragPreviewCleanupRef.current = setActorDragImage(event.dataTransfer, {
+    finishActorDrag();
+    actorDragCleanup.current = setActorDragImage(event.dataTransfer, {
       image: asset.source,
       imageFocus: asset.imageFocus,
       imageUrl,
       layoutGroup: actorTool.layoutGroup,
-      mediaType: mediaType ?? asset.mediaType,
+      mediaType: asset.mediaType,
       name: node.name,
       shape: actorTool.shape,
       size: actorTool.size
     });
-  }
-
-  function finishLibraryDrag() {
-    dragPreviewCleanupRef.current?.();
-    dragPreviewCleanupRef.current = null;
   }
 
   function createActorInTargetZone(node: LibraryNode) {
@@ -296,20 +281,13 @@ export function LibraryPanel({
                     : undefined
               }
               onDoubleClick={() => createAudioCueForTarget(node)}
-              onDragEnd={finishLibraryDrag}
-              onDragStart={(event, imageUrl) =>
-                startLibraryDrag(
-                  event,
-                  node,
-                  imageUrl,
-                  resolveLibraryAsset(section, node.id)?.mediaType
-                )
-              }
+              onDragStart={activeSectionId === "tokens" ? (event, imageUrl) => startActorDrag(event, node, imageUrl) : undefined}
+              onDragEnd={activeSectionId === "tokens" ? finishActorDrag : undefined}
               onNavigate={() => navigateTo(node.id)}
               onPointerDown={(event) => {
-                if (activeSectionId === "tokens" && node.type !== "folder") {
+                if (activeSectionId === "tokens" || activeSectionId === "audio") {
                   armCompactCanvasTransfer(event.nativeEvent, {
-                    kind: "library-node",
+                    kind: activeSectionId === "audio" ? "audio-node" : "library-node",
                     nodeId: node.id
                   }, undefined, "all");
                 }

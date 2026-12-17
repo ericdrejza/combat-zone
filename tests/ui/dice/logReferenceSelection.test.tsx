@@ -3,7 +3,7 @@ import { Provider } from "react-redux";
 import { expect, it } from "vitest";
 import { store } from "@store/store";
 import { loadEncounterState } from "@store/encounterSlice";
-import { setActiveTool, setAudioSectionType } from "@interaction/interactionState";
+import { setActiveTool } from "@interaction/interactionState";
 import type { ToolId } from "@interaction/tools/toolRegistry";
 import { scopedReferenceEncounter } from "@tests/core/dice/fixtures";
 import { snapshotReferences } from "@core/dice/referenceSnapshots";
@@ -12,14 +12,13 @@ import { ChatMessageText } from "@ui/dice/ChatMessageText";
 it.each(['select', 'zone', 'grid', 'ruler', 'edge', 'actor', 'annotation', 'background', 'audio'] as ToolId[])(
   'selects individual actors, scoped factions, direct factions, and Zones from the %s tool', tool => {
     const state = scopedReferenceEncounter(); store.dispatch(loadEncounterState(state));
-    store.dispatch(setActiveTool(tool)); if (tool === 'audio') store.dispatch(setAudioSectionType('encounter'));
+    store.dispatch(setActiveTool(tool));
     const history = store.getState().encounter;
     const message = '@Guard @Zone1.heroes @heroes @Zone1';
     render(<Provider store={store}><ChatMessageText message={message} references={snapshotReferences(state, message)} /></Provider>);
     fireEvent.click(screen.getByRole('button', { name: '@Guard' }));
     expect(store.getState().interaction.selection).toMatchObject({ selectedEntityType: 'actor', selectedIds: ['b'] });
     expect(store.getState().interaction.activeToolId).toBe(['select', 'actor', 'grid', 'audio'].includes(tool) ? tool : 'select');
-    if (tool === 'audio') expect(store.getState().interaction.audioTool.sectionType).toBe('actor');
     fireEvent.click(screen.getByRole('button', { name: '@Zone1.heroes' }));
     expect(store.getState().interaction.selection.selectedIds).toEqual(['a', 'd']);
     fireEvent.click(screen.getByRole('button', { name: '@heroes' }));
@@ -27,7 +26,6 @@ it.each(['select', 'zone', 'grid', 'ruler', 'edge', 'actor', 'annotation', 'back
     fireEvent.click(screen.getByRole('button', { name: '@Zone1' }));
     expect(store.getState().interaction.selection).toMatchObject({ selectedEntityType: 'zone', selectedIds: ['z1'] });
     expect(store.getState().interaction.activeToolId).toBe(tool === 'audio' ? 'audio' : 'select');
-    if (tool === 'audio') expect(store.getState().interaction.audioTool.sectionType).toBe('zone');
     expect(store.getState().encounter).toBe(history);
   }
 );
