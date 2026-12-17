@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderApp } from '@tests/ui/renderApp';
 import { INTERFACE_PREFERENCES_STORAGE_KEY } from '@ui/interface_preferences/InterfacePreferenceProvider';
 import { readPreferences } from '@ui/interface_preferences/interfacePreferenceStorage';
@@ -33,6 +34,47 @@ it('switches tools through the dropdown and keeps shortcuts, toggle-off, and sub
   expect(screen.getByRole('button', { name: 'Small actor size' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Actor' }));
   expect(menu).toHaveValue('select');
+});
+
+it.each([
+  { width: 600, tool: 'edge', label: 'Edge' },
+  { width: 1200, tool: 'grid', label: 'Grid' }
+])('reactivates $label after opening the encounter title at $width px', async ({ width, tool, label }) => {
+  setMode('dropdown');
+  const originalWidth = window.innerWidth;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  try {
+    const user = userEvent.setup();
+    renderApp();
+    const menu = screen.getByRole('combobox', { name: 'Choose tool' });
+    await user.selectOptions(menu, tool);
+    const toolButton = screen.getByRole('button', { name: label });
+    expect(toolButton).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: /^(edit encounter name|rename encounter)/i }));
+    expect(menu).toHaveValue(tool);
+    expect(toolButton).toHaveAttribute('aria-pressed', 'false');
+
+    if (width === 1200) {
+      const title = screen.getByRole('textbox', { name: 'Encounter name' });
+      await user.clear(title);
+      await user.type(title, 'Renamed encounter');
+    }
+
+    await user.click(toolButton);
+    expect(menu).toHaveValue(tool);
+    expect(toolButton).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText(`${label} options`)).toBeInTheDocument();
+    if (width === 1200) {
+      expect(store.getState().encounter.present.name).toBe('Renamed encounter');
+    }
+
+    await user.click(toolButton);
+    expect(menu).toHaveValue('select');
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+  }
 });
 
 it('uses the dropdown only below the compact breakpoint and retains the active tool on resize', () => {

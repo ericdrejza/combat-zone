@@ -13,6 +13,7 @@ type EncounterTitleProps = {
   compactOpen?: boolean;
   name: string;
   onCompactToggle?: () => void;
+  onEditingChange?: (editing: boolean) => void;
   onRename?: () => void;
   readOnly?: boolean;
 };
@@ -23,6 +24,7 @@ export function EncounterTitle({
   compactOpen = false,
   name,
   onCompactToggle,
+  onEditingChange,
   onRename,
   readOnly = false
 }: EncounterTitleProps) {
@@ -42,11 +44,13 @@ export function EncounterTitle({
   function startEditing() {
     setDraftName(name);
     setEditing(true);
+    onEditingChange?.(true);
   }
 
   function cancelEditing() {
     setDraftName(name);
     setEditing(false);
+    onEditingChange?.(false);
   }
 
   function commitEditing() {
@@ -67,6 +71,7 @@ export function EncounterTitle({
       })
     );
     setEditing(false);
+    onEditingChange?.(false);
   }
 
   if (compact) {

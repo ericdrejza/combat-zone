@@ -71,7 +71,11 @@ export function Toolbar({
     useState<HTMLDivElement | null>(null);
   const [zoomOptionsHost, setZoomOptionsHost] = useState<HTMLDivElement | null>(null);
   const [compactEncounterOpen, setCompactEncounterOpen] = useState(false);
+  const [editingEncounterTitle, setEditingEncounterTitle] = useState(false);
   const [compactZoomOpen, setCompactZoomOpen] = useState(expandZoomControlsOnStart);
+  useEffect(() => {
+    if (compactLayout) setEditingEncounterTitle(false);
+  }, [compactLayout]);
   useLayoutEffect(() => {
     if (compactLayout && player && !player.preview && player.zoomOptionsOpen) {
       setCompactEncounterOpen(false); setCompactZoomOpen(true);
@@ -86,7 +90,8 @@ export function Toolbar({
     (state: RootState) => state.interaction.zoneShapeMode
   );
   const edgeTool = useSelector((state: RootState) => state.interaction.edgeTool);
-  const visibleActiveToolId = compactEncounterOpen ? null : activeToolId;
+  const inlineTitleActive = dropdownToolMenu && !compactLayout && editingEncounterTitle;
+  const visibleActiveToolId = compactEncounterOpen || inlineTitleActive ? null : activeToolId;
 
   useEffect(() => {
     if (lastToolSelectionRequest.current === encounterToolSelectionRequest) {
@@ -212,6 +217,7 @@ export function Toolbar({
             <h1 className="relative z-50 min-w-0 max-w-[min(28rem,35vw)] shrink-0 font-display font-semibold tracking-tight">
               <EncounterTitle
                 name={encounterName}
+                onEditingChange={setEditingEncounterTitle}
                 onRename={onRenameEncounter}
                 readOnly={persistenceReadOnly}
               />
@@ -230,7 +236,7 @@ export function Toolbar({
           <nav
             aria-label="Tools"
             className="scrollbar-hidden flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto pr-1"
-            onClickCapture={(event) => {
+            onClick={(event) => {
               const target = event.target as Element;
               if (!event.currentTarget.contains(target) || target.closest("[data-toolbar-subtools]")) {
                 return;
@@ -265,6 +271,7 @@ export function Toolbar({
               role="separator"
             /> : null}
             <ToolMenu dropdown={dropdownToolMenu} compactScroller={toolOptionsHost?.parentElement}
+              keepFocusUntilToolClick={inlineTitleActive}
               activeToolId={activeToolId} renderTool={renderTool} onSelect={tool => {
                 dispatch(setActiveTool(tool));
                 if (tool === "actor") onActorToolSelected();
