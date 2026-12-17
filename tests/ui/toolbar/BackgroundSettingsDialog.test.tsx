@@ -65,19 +65,47 @@ it('discards invalid and cancelled drafts and returns focus to the launcher', as
   expect(store.getState().encounter).toBe(before);
 });
 
-it('applies Full using both live viewport dimensions at the current zoom without an image', async () => {
+it.each([
+  { control: 'Full in Background settings', hasImage: false },
+  { control: 'Fill', hasImage: false },
+  { control: 'Fill', hasImage: true }
+])('$control uses both live viewport dimensions at the current zoom (image: $hasImage)', async ({ control, hasImage }) => {
   const { viewport, size } = setup();
+  if (hasImage) {
+    const encounter = store.getState().encounter.present;
+    act(() => store.dispatch(loadEncounterState({ ...encounter, backgroundImage: {
+      source: { kind: 'embedded', dataUrl: 'data:image/png;base64,map' },
+      name: 'Map', mediaType: 'image/png', width: 1000, height: 500
+    } })));
+  }
   const before = store.getState().encounter;
-  const { dialog, user } = await openSettings();
-  await user.selectOptions(dialog.getByRole('combobox', { name: 'Canvas aspect ratio' }), 'full');
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Background' }));
+
+  const sizing = within(screen.getByRole('group', { name: 'Background sizing' }));
+  const fill = sizing.getByRole('button', { name: 'Fill' });
+  expect(sizing.getByRole('radio', { name: 'Fit height' }).compareDocumentPosition(fill) &
+    Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  let apply = fill;
+  if (control !== 'Fill') {
+    await user.click(screen.getByRole('button', { name: 'Background settings' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Background settings' }));
+    await user.selectOptions(dialog.getByRole('combobox', { name: 'Canvas aspect ratio' }), 'full');
+    apply = dialog.getByRole('button', { name: 'Apply' });
+  }
   size.width = 700;
   size.height = 450;
   const zoom = Number(viewport.getAttribute('data-canvas-zoom'));
   expect(zoom).not.toBe(1);
-  await user.click(dialog.getByRole('button', { name: 'Apply' }));
+  await user.click(apply);
   const after = store.getState().encounter;
   expect(getGridCoverage(after.present)).toMatchObject({ width: Math.round(700 / zoom), height: Math.round(450 / zoom) });
   expect(after.past).toHaveLength(before.past.length + 1);
+  expect(after.past.at(-1)?.action.payload.mode).toBe('full');
+  if (hasImage) {
+    const media = getBackgroundMediaFrame(after.present.backgroundImage, after.present.canvasSize);
+    expect(media.width / media.height).toBeCloseTo(2);
+  }
   act(() => { store.dispatch(undoEncounterChange()); });
   expect(store.getState().encounter.present).toEqual(before.present);
   act(() => { store.dispatch(redoEncounterChange()); });
@@ -197,21 +225,28 @@ it('leaves the dialog open when the writer boundary rejects an apply', async () 
   expect(store.getState().encounter).toBe(before);
 });
 
-it.each(['ADVISORY', 'STRICT'] as const)('uses %s validation when applying a canvas aspect resize', async mode => {
+it.each([
+  ['ADVISORY', 'settings'], ['STRICT', 'settings'], ['ADVISORY', 'Fill'], ['STRICT', 'Fill']
+] as const)('uses %s validation when resizing through %s', async (mode, control) => {
   setup();
   const before = store.getState().encounter.present;
   act(() => { store.dispatch(loadEncounterState({ ...before, validationState: { ...before.validationState, mode } })); });
   const snapshot = store.getState().encounter;
-  const { dialog, user } = await openSettings();
+  const { dialog, user } = control === 'settings'
+    ? await openSettings()
+    : { dialog: null, user: userEvent.setup() };
+  if (!dialog) await user.click(screen.getByRole('button', { name: 'Background' }));
+  const resizeMode = dialog ? 'aspect-ratio' : 'full';
   const validate = ZoneSizeValidator.validate;
   const report = vi.spyOn(ZoneSizeValidator, 'validate').mockImplementation((action, context) =>
-    action.type === 'canvas.resize' && action.payload.mode === 'aspect-ratio'
+    action.type === 'canvas.resize' && action.payload.mode === resizeMode
       ? { valid: false, messages: [{ code: 'test.resize', message: 'Invalid resize', severity: 'error' }] }
       : validate(action, context));
   try {
-    await user.click(dialog.getByRole('button', { name: 'Apply' }));
+    await user.click(dialog?.getByRole('button', { name: 'Apply' }) ?? screen.getByRole('button', { name: 'Fill' }));
+    expect(report.mock.calls.some(([action]) => action.type === 'canvas.resize' && action.payload.mode === resizeMode)).toBe(true);
     if (mode === 'STRICT') {
-      expect(await dialog.findByRole('alert')).toBeInTheDocument();
+      if (dialog) expect(await dialog.findByRole('alert')).toBeInTheDocument();
       expect(store.getState().encounter).toBe(snapshot);
     } else {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Background settings' })).not.toBeInTheDocument());

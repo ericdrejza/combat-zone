@@ -3,6 +3,7 @@ import {
   BookOpen,
   Image,
   Link2,
+  Maximize2,
   Minimize2,
   MoveHorizontal,
   MoveVertical,
@@ -22,13 +23,14 @@ import type {
   ToolId
 } from "@interaction/tools/toolRegistry";
 import { WebImageUrlDialog } from "@ui/library/WebImageUrlDialog";
+import { usePersistence } from "@ui/persistence/PersistenceProvider";
+import { logEncounterValidationFailure } from "@store/encounterLogSlice";
 import {
   ToolbarOptionButton,
   ToolbarOptionGroup,
   ToolbarOptionRow,
   ToolbarSubtoolBar
 } from "../ToolbarOption";
-import { TOOL_ICONS } from "../toolbarItems";
 import { TouchTooltip } from "../TouchTooltip";
 import { BackgroundSettingsDialog } from './BackgroundSettingsDialog';
 import { useBackgroundTool } from "./useBackgroundTool";
@@ -51,6 +53,7 @@ export function BackgroundToolButton({
   tool
 }: BackgroundToolButtonProps) {
   const dispatch = useDispatch();
+  const { readOnly } = usePersistence();
   const [webImageDialogOpen, setWebImageDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const backgroundImage = encounter.backgroundImage;
@@ -155,39 +158,49 @@ export function BackgroundToolButton({
   function renderSizingOptions() {
     return (
       <>
-        <ToolbarOptionGroup aria-label="Background size" role="radiogroup">
+        <ToolbarOptionGroup aria-label="Background sizing" role="group">
+          <div aria-label="Background size" className="flex gap-1" role="radiogroup">
+            <ToolbarOptionButton
+              active={activeFitMode === "fit"}
+              aria-checked={activeFitMode === "fit"}
+              aria-label="Fit"
+              onClick={() => resizeBackground("fit")}
+              role="radio"
+              title="Fit"
+              type="button"
+            >
+              <Minimize2 aria-hidden="true" className="h-4 w-4" />
+            </ToolbarOptionButton>
+            <ToolbarOptionButton
+              active={activeFitMode === "fit-width"}
+              aria-checked={activeFitMode === "fit-width"}
+              aria-label="Fit width"
+              onClick={() => resizeBackground("fit-width")}
+              role="radio"
+              title="Fit width"
+              type="button"
+            >
+              <MoveHorizontal aria-hidden="true" className="h-4 w-4" />
+            </ToolbarOptionButton>
+            <ToolbarOptionButton
+              active={activeFitMode === "fit-height"}
+              aria-checked={activeFitMode === "fit-height"}
+              aria-label="Fit height"
+              onClick={() => resizeBackground("fit-height")}
+              role="radio"
+              title="Fit height"
+              type="button"
+            >
+              <MoveVertical aria-hidden="true" className="h-4 w-4" />
+            </ToolbarOptionButton>
+          </div>
           <ToolbarOptionButton
-            active={activeFitMode === "fit"}
-            aria-checked={activeFitMode === "fit"}
-            aria-label="Fit"
-            onClick={() => resizeBackground("fit")}
-            role="radio"
-            title="Fit"
+            aria-label="Fill"
+            disabled={readOnly}
+            onClick={fillCanvas}
             type="button"
           >
-            <Minimize2 aria-hidden="true" className="h-4 w-4" />
-          </ToolbarOptionButton>
-          <ToolbarOptionButton
-            active={activeFitMode === "fit-width"}
-            aria-checked={activeFitMode === "fit-width"}
-            aria-label="Fit width"
-            onClick={() => resizeBackground("fit-width")}
-            role="radio"
-            title="Fit width"
-            type="button"
-          >
-            <MoveHorizontal aria-hidden="true" className="h-4 w-4" />
-          </ToolbarOptionButton>
-          <ToolbarOptionButton
-            active={activeFitMode === "fit-height"}
-            aria-checked={activeFitMode === "fit-height"}
-            aria-label="Fit height"
-            onClick={() => resizeBackground("fit-height")}
-            role="radio"
-            title="Fit height"
-            type="button"
-          >
-            <MoveVertical aria-hidden="true" className="h-4 w-4" />
+            <Maximize2 aria-hidden="true" className="h-4 w-4" />
           </ToolbarOptionButton>
         </ToolbarOptionGroup>
         <ToolbarOptionGroup aria-label="Background scale">
@@ -210,6 +223,19 @@ export function BackgroundToolButton({
         </ToolbarOptionGroup>
       </>
     );
+  }
+
+  async function fillCanvas() {
+    try {
+      await applyAspectRatio("full");
+    } catch {
+      logEncounterValidationFailure(dispatch, encounter, {
+        actionType: "canvas.resize",
+        code: "canvas.resize.failed",
+        message: "Canvas size could not be applied.",
+        payload: { mode: "full" }
+      });
+    }
   }
 
   return (

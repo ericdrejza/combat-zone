@@ -274,6 +274,7 @@ the design as future or nice-to-have work.
 - [x] Add Grid to the Canvas Settings Line thickness controls.
 
 - [x] Add Background Settings for fixed-ratio and Full canvas resizing, with intrinsic image fit and shared validation and history.
+- [x] Add Fill after Fit Height as a shortcut for the Background Settings Full resize (#109).
 - [x] Decouple all background sizing from grid/token scale and spatial placements; use unpadded coverage and an Interface overflow preference, with history and writer safeguards.
 
 ## Shared map sizing and stable actor footprints

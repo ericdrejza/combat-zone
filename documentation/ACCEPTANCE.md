@@ -208,6 +208,8 @@ truth.
       clamps before an existing Zone/actor layout becomes invalid.
 - [x] Background sizing controls remain available without an image, and fit
       commands target the currently zoomed visible viewport.
+- [x] Fill appears in the fit group after Fit Height and applies Full from
+      Background Settings in one action.
 - [x] Canvas-size and background mutations are single undoable/redoable Redux
       history entries; deleting a background retains the current canvas size.
 - [x] Background Settings is available with or without an image. Apply fits the

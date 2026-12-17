@@ -49,8 +49,10 @@ rectangle is derived from that frame and the intrinsic dimensions.
 Adding or replacing a background sizes the canvas so the full image is as
 large as possible within the visible workspace. Deleting a background keeps
 the current canvas bounds. The Background Tool also provides one-time fit,
-fit-width, fit-height, 10% shrink, and 10% expand commands. Sizing retains the
-existing clamp for valid Zone and derived actor layouts.
+fit-width, fit-height, Fill, 10% shrink, and 10% expand commands. Fill appears
+immediately after Fit Height in the same group and applies the same resize as
+Full in Background Settings. Sizing retains the existing clamp for valid Zone
+and derived actor layouts.
 The Canvas preference “When background resizing puts actors outside the
 canvas” defaults to “Move actors to Zoneless”: after edge completion, clear
 only saved spatial positions whose full token footprint exceeds canvas bounds,

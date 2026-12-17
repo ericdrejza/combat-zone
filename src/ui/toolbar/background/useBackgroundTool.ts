@@ -104,7 +104,7 @@ export function useBackgroundTool(encounter: EncounterState) {
     });
   }
 
-  function applyAspectRatio(ratio: BackgroundAspectResize, isCurrent: () => boolean) {
+  function applyAspectRatio(ratio: BackgroundAspectResize, isCurrent?: () => boolean) {
     const available = getAvailableSize(getViewportSize(), coverage);
     const requestedCanvasSize = getCanvasAspectResizeSize(ratio, available, encounter.backgroundImage);
     if (!requestedCanvasSize) return false;
