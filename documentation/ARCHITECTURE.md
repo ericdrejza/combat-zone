@@ -30,10 +30,9 @@ inventing a variant schema.
 
 ## LOCAL PERSISTENCE TOPOLOGY (locked)
 
-The persistence decision record is `documentation/plans/persistence.md`.
-This section defines module boundaries and data flow. Product behavior remains
-in `documentation/DESIGN.md` §11, while detailed persistence workflows and
-entry-point rules remain in the persistence decision record.
+Persistence product behavior and repository contracts are specified in
+`documentation/design/state_and_validation.md` §11. This section defines module
+boundaries and data flow.
 
 - `src/core/persistence/types.ts` owns the `WorkspaceRepository` contract,
   persisted record types, schema versions, and revision errors. Envelope
@@ -113,7 +112,7 @@ entry-point rules remain in the persistence decision record.
 
 - **No simulation logic.** Represent state and relationships only. Do not
   implement RPG rules engines or narrative generation. The approved dice roller
-  and GM-resolved Actor Rollables in `plans/dice_rolling.md` are permitted; they
+  and GM-resolved Actor Rollables in `design/dice_and_chat.md` are permitted; they
   do not infer hits, apply damage automatically, or simulate RPG rules.
 - **GM authority is absolute outside Strict mode except geometric fit.**
   Validation is advisory unless Strict mode is explicitly enabled (see

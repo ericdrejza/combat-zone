@@ -69,10 +69,9 @@ first — this table is a locked decision, not a suggestion.
 
 ## PERSISTENCE RULES
 
-The persistence architecture and operational details live in
-`documentation/plans/persistence.md`; product and domain behavior remains in
-`documentation/DESIGN.md` §11. Keep this file limited to the following
-engineering contracts:
+Persistence product behavior and repository contracts live in
+`documentation/design/state_and_validation.md` §11. Keep this file limited to
+the following engineering contracts:
 
 - Persist through the `WorkspaceRepository` boundary. UI and Redux code must
   not issue IndexedDB requests or depend on an adapter's storage details;
