@@ -137,6 +137,9 @@ function validateEncounterStateShape(state: JsonObject): void {
     }
   }
   record(state.initiativeTracker, "encounter.state.initiativeTracker");
+  if (version >= 39 && !validInitiativeTracker(state.initiativeTracker, Object.keys(actors))) {
+    throw new ApiContractValidationError("Encounter initiative tracker is invalid.");
+  }
   const panelLayout = record(state.panelLayout, "encounter.state.panelLayout");
   const panelIds = ["initiative", "library", "log", "properties", "status", ...(version >= 13 ? ["audio"] : []), ...(version >= 31 ? ["zoneless"] : [])];
   const panels = ["left", "right"].flatMap((side) => {
@@ -377,3 +380,4 @@ export function validateStorageUsageResult(value: unknown): StorageUsageResult {
   };
   return { limitBytes: read("limitBytes"), reservedBytes: read("reservedBytes"), storedBytes: read("storedBytes"), updatedAt: read("updatedAt") };
 }
+import { validInitiativeTracker } from "./initiativeSchema.js";

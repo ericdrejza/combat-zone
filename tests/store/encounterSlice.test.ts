@@ -70,7 +70,7 @@ describe("encounter Redux history", () => {
         musicGroupIds: [],
         initiativeTracker: {
           entries: [],
-          currentActorId: null,
+          currentEntryId: null,
           currentRound: null
         },
         panelLayout: {

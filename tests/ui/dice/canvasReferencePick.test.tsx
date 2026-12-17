@@ -47,7 +47,7 @@ it('respects the active tool selection contract', () => {
 
 it('orders an empty mention by the active combat actor and selected actors, then returns to name matching', () => {
   const state = diceEncounter();
-  state.initiativeTracker = { entries: [{ actorId: 'b' }, { actorId: 'c' }], currentActorId: 'b', currentRound: 1 };
+  state.initiativeTracker = { entries: [{ actorId: 'b' }, { actorId: 'c' }], currentEntryId: 'b', currentRound: 1 };
   store.dispatch(loadEncounterState(state)); store.dispatch(selectEntity({ entityType: 'actor', ids: ['c'] }));
   const input = setup(); fireEvent.change(input, { target: { value: '@' } });
   expect(screen.getAllByRole('option').map(option => option.getAttribute('aria-label'))).toEqual(['Guard (Actor)', 'Scout (Actor)', 'Goblin Chief (Actor)', 'neutrals (Faction)']);

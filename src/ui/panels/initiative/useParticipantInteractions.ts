@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
-import { setCurrentInitiativeActor } from "@core/encounter/initiativeMutations";
-import { getInitiativeActorIds } from "@core/encounter/initiativeMutations";
-import { selectEntity, setActiveTool } from "@interaction/interactionState";
+import { setCurrentInitiativeEntry } from "@core/encounter/initiativeMutations";
+import { getInitiativeActor, getInitiativeActorIds, getInitiativeEntry } from "@core/encounter/initiativeEntries";
+import { selectEntity, selectInitiativeEntry, setActiveTool } from "@interaction/interactionState";
 import { canToolSelectEntityType } from "@interaction/tools/toolRegistry";
 import type { RootState } from "@store/store";
 import type {
@@ -36,7 +36,7 @@ export function useParticipantInteractions(
   );
 
   function executeIntent(
-    actorId: string,
+    entryId: string,
     gesture: "singleClick" | "doubleClick",
     modifiers: InitiativeParticipantSelectionModifiers
   ) {
@@ -45,7 +45,16 @@ export function useParticipantInteractions(
       modifiers
     });
 
+    const entry = getInitiativeEntry(encounter, entryId);
+    if (!entry) return;
+
     if (intent === "selectActor") {
+      const actor = getInitiativeActor(encounter, entry);
+      if (!actor) {
+        dispatch(selectInitiativeEntry(entryId));
+        return;
+      }
+      const actorId = actor.id;
       if (!canToolSelectEntityType(activeToolId, "actor")) {
         dispatch(setActiveTool("select"));
       }
@@ -83,32 +92,32 @@ export function useParticipantInteractions(
     if (intent === "makeCurrent") {
       commitInitiativeChange(
         "initiative.setCurrent",
-        { actorId },
-        setCurrentInitiativeActor(encounter, actorId)
+        "actorId" in entry ? { actorId: entry.actorId } : { entryId },
+        setCurrentInitiativeEntry(encounter, entryId)
       );
     }
   }
 
   function onParticipantClick(
-    actorId: string,
+    entryId: string,
     modifiers: InitiativeParticipantSelectionModifiers
   ) {
     if (pendingSingleClick.current) clearTimeout(pendingSingleClick.current);
     pendingSingleClick.current = setTimeout(() => {
       pendingSingleClick.current = null;
-      executeIntent(actorId, "singleClick", modifiers);
+      executeIntent(entryId, "singleClick", modifiers);
     }, DOUBLE_CLICK_DELAY_MS);
   }
 
   function onParticipantDoubleClick(
-    actorId: string,
+    entryId: string,
     modifiers: InitiativeParticipantSelectionModifiers
   ) {
     if (pendingSingleClick.current) {
       clearTimeout(pendingSingleClick.current);
       pendingSingleClick.current = null;
     }
-    executeIntent(actorId, "doubleClick", modifiers);
+    executeIntent(entryId, "doubleClick", modifiers);
   }
 
   return { onParticipantClick, onParticipantDoubleClick };

@@ -6,6 +6,7 @@ import { stringValue, stringValues, numberValue, objectStringValue, listNames } 
 import { formatActorMovementDestinations } from "./formatActorMovementDestinations";
 import { formatStatusAction } from "./formatStatusAction";
 import { ZONELESS_ACTOR_ZONE_ID } from "@core/encounter/types";
+import { getInitiativeEntry, getInitiativeEntryName } from "@core/encounter/initiativeEntries";
 import type { EncounterState } from "@core/encounter/types";
 import type { EncounterActionRecord } from "@core/history/types";
 import type {
@@ -121,6 +122,16 @@ export function formatCommittedEncounterAction(
   const statusMessage = formatStatusAction(action, snapshots);
   if (statusMessage) return statusMessage;
   const actorNames = () => listNames(namesForActorIds(actorIdsFrom(action), snapshots));
+  const initiativeName = () => {
+    const entryId = stringValue(action.payload.entryId);
+    if (!entryId) return actorNames();
+    for (const state of [snapshots.after, snapshots.before]) {
+      const entry = getInitiativeEntry(state, entryId);
+      const name = entry && getInitiativeEntryName(state, entry);
+      if (name !== undefined) return name;
+    }
+    return "Initiative entry";
+  };
   const spatialMessage = formatSpatialAction(action, snapshots.after, actorNames);
   if (spatialMessage) return spatialMessage;
   const zoneNames = () => listNames(namesForZoneIds(zoneIdsFrom(action), snapshots));
@@ -213,18 +224,26 @@ export function formatCommittedEncounterAction(
       return `${actorNames()} removed from initiative.`;
     case "initiative.removeActors":
       return `${actorNames()} removed from initiative.`;
+    case "initiative.addNamed":
+      return `${initiativeName()} added to initiative.`;
+    case "initiative.addLink":
+      return `Added a linked initiative entry for ${initiativeName()}.`;
+    case "initiative.renameEntry":
+      return `Renamed initiative entry to ${initiativeName()}.`;
+    case "initiative.removeEntry":
+      return `${initiativeName()} removed from initiative.`;
     case "initiative.clear":
-      return `Cleared ${stringValues(action.payload.actorIds).length} initiative entries.`;
+      return `Cleared ${snapshots.before.initiativeTracker.entries.length} initiative entries.`;
     case "initiative.updateValue":
       return action.payload.initiative === null
-        ? `Cleared ${actorNames()}'s initiative.`
-        : `Set ${actorNames()}'s initiative to ${numberValue(action.payload.initiative) ?? "an invalid value"}.`;
+        ? `Cleared ${initiativeName()}'s initiative.`
+        : `Set ${initiativeName()}'s initiative to ${numberValue(action.payload.initiative) ?? "an invalid value"}.`;
     case "initiative.reorder":
-      return `${actorNames()} reordered in initiative.`;
+      return `${initiativeName()} reordered in initiative.`;
     case "initiative.start":
       return "Initiative started.";
     case "initiative.setCurrent":
-      return `${actorNames()} made the current initiative participant.`;
+      return `${initiativeName()} made the current initiative participant.`;
     case "initiative.end":
       return "Combat ended.";
     case "initiative.next":

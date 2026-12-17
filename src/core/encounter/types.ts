@@ -12,22 +12,23 @@ import type { ImageAssetSource } from "@core/assets/imageAssetSource";
 import type { EncounterPanelLayout } from "./panelLayout";
 import type { AudioCue, AudioCueGroup } from "@entities/audio/types";
 
-export const ENCOUNTER_SCHEMA_VERSION = 38;
+export const ENCOUNTER_SCHEMA_VERSION = 39;
 export const ZONELESS_ACTOR_ZONE_ID = "zoneless";
 
 export type EncounterSchemaVersion = typeof ENCOUNTER_SCHEMA_VERSION;
 export type ZonelessActorZoneId = typeof ZONELESS_ACTOR_ZONE_ID;
 export type ActorZoneAssignment = EntityId | ZonelessActorZoneId;
 
-export type InitiativeEntry = {
-  actorId: EntityId;
-  value?: number;
-};
+export type InitiativeActorEntry = { actorId: EntityId; value?: number };
+export type InitiativeNamedEntry = { id: EntityId; name: string; value?: number };
+export type InitiativeLinkedEntry = { id: EntityId; sourceEntryId: EntityId; value?: number };
+
+export type InitiativeEntry = InitiativeActorEntry | InitiativeNamedEntry | InitiativeLinkedEntry;
 
 export type InitiativeTrackerState = {
   movement?: import("@core/measurement/types").MovementAccounting;
   entries: InitiativeEntry[];
-  currentActorId: EntityId | null;
+  currentEntryId: EntityId | null;
   currentRound: number | null;
 };
 

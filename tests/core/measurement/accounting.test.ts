@@ -16,7 +16,7 @@ function fixture() {
   state = createActor(state, { id: 'b', currentZoneId: 'zoneless' });
   state.movementRules = { ...state.movementRules, zoneLocked: false, snapToGrid: true, allowOverlap: true };
   state = placeSpatialActors(state, { a: { x: 160, y: 160 }, b: { x: 352, y: 160 } });
-  state.initiativeTracker = { entries: [{ actorId: 'a' }, { actorId: 'b' }], currentActorId: 'a', currentRound: 1, movement: {} };
+  state.initiativeTracker = { entries: [{ actorId: 'a' }, { actorId: 'b' }], currentEntryId: 'a', currentRound: 1, movement: {} };
   return updateActorProperties(state, 'a', { movementLimit: 1 });
 }
 const prefs = { ...DEFAULT_MOVEMENT_PREFERENCES, trackMovement: true, diagonalCost: 'alternating' as const };

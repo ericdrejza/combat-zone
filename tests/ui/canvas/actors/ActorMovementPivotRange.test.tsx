@@ -50,7 +50,8 @@ it('recenters and reduces the envelope at each pivot, and restores it when pivot
 
 it('subtracts tracked movement and carries alternating-diagonal parity through snapped pivots', () => {
   const { encounter, drag } = fixture(true);
-  encounter.initiativeTracker.currentActorId = 'a';
+  encounter.initiativeTracker.currentEntryId = 'a';
+  encounter.initiativeTracker.entries = [{ actorId: 'a' }];
   encounter.initiativeTracker.currentRound = 1;
   encounter.initiativeTracker.movement = { a: { distance: 5, diagonals: 1 } };
   const pivot = { x: 224, y: 224 };

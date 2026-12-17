@@ -1,6 +1,7 @@
 import { migrateCheckRollModes } from "./migrateCheckRollModes";
 import { migrateRollableEffects } from "./migrateRollableEffects";
-import { validateDiceState } from "@combat-zone/firebase-api";
+import { validInitiativeTracker, validateDiceState } from "@combat-zone/firebase-api";
+import { migrateInitiativeTracker } from "./initiativeSchema";
 import { assertChatMessages } from "./chatSchema";
 import { isImageFocus } from "@core/assets/imageFocus";
 import { migrateZonelessPanel } from "./zonelessPanelSchema";
@@ -132,6 +133,9 @@ export function assertEncounterState(value: unknown, name = "encounter", expecte
     validateEntityCollection(value[collection], `${name}.${collection}`);
   }
   if (!isRecord(value.initiativeTracker) || !Array.isArray(value.initiativeTracker.entries)) {
+    throw new PersistenceValidationError(`${name}.initiativeTracker is invalid.`);
+  }
+  if (expectedVersion >= 39 && !validInitiativeTracker(value.initiativeTracker, (value.actors as { allIds: string[] }).allIds)) {
     throw new PersistenceValidationError(`${name}.initiativeTracker is invalid.`);
   }
   if (!isRecord(value.validationState) || typeof value.validationState.mode !== "string" || !Array.isArray(value.validationState.messages)) {
@@ -594,6 +598,7 @@ export function migrateEncounterState(value: unknown): unknown {
     const normalized = migrateGridScale(migrated as unknown as EncounterState);
     for (const zone of Object.values(normalized.zones.byId)) zone.rotation = 0;
     const upgraded = migrateZonelessPanel(migrateResourceBars(migrateRulerArtifacts(migrateMeasurementSettings(normalized))));
+    migrateInitiativeTracker(upgraded);
     assertEncounterState(upgraded);
     return upgraded;
   }
@@ -619,7 +624,9 @@ export function migrateEncounterState(value: unknown): unknown {
   }
   if (migrated.schemaVersion === 30) {
     assertEncounterState(migrated, "encounter", 30);
-    return migrateZonelessPanel(migrated as unknown as EncounterState);
+    const upgraded = migrateZonelessPanel(migrated as unknown as EncounterState);
+    migrateInitiativeTracker(upgraded);
+    return upgraded;
   }
   if (migrated.schemaVersion === 31) {
     assertEncounterState(migrated, "encounter", 31);
@@ -651,7 +658,11 @@ export function migrateEncounterState(value: unknown): unknown {
   }
   if (migrated.schemaVersion === 37) {
     assertEncounterState(migrated, "encounter", 37);
-    migrated.schemaVersion = 38;
+    (migrated as UnknownRecord).schemaVersion = 38;
+  }
+  if (migrated.schemaVersion === 38) {
+    assertEncounterState(migrated, "encounter", 38);
+    migrateInitiativeTracker(migrated);
   }
   return migrated;
 }

@@ -1,6 +1,7 @@
 import type { Middleware } from "@reduxjs/toolkit";
 
 import type { EncounterState } from "@core/encounter/types";
+import { getCurrentInitiativeActor } from "@core/encounter/initiativeEntries";
 import type { EncounterActionRecord, EncounterHistoryState } from "@core/history/types";
 import { getActorStatus } from "@entities/actor/actorStatus";
 import type { AudioCueTrigger } from "@entities/audio/types";
@@ -89,11 +90,11 @@ function healthRequests(before: EncounterState, after: EncounterState, action: E
 
 /** The same actor can take a new turn when the tracker wraps to a different round. */
 function initiativeTurnRequests(before: EncounterState, after: EncounterState): AudioTriggerRequest[] {
-  const { currentActorId, currentRound } = after.initiativeTracker;
-  const actor = currentActorId === null ? undefined : after.actors.byId[currentActorId];
+  const { currentEntryId, currentRound } = after.initiativeTracker;
+  const actor = getCurrentInitiativeActor(after);
   if (!actor || currentRound === null) return [];
   const previous = before.initiativeTracker;
-  if (previous.currentActorId === currentActorId && previous.currentRound === currentRound) return [];
+  if (previous.currentEntryId === currentEntryId && previous.currentRound === currentRound) return [];
   return requestsForTrigger(after, actor.id, actor.currentZoneId, "actor_initiative_turn");
 }
 

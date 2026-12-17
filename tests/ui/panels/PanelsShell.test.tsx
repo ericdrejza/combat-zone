@@ -94,7 +94,7 @@ describe("PanelsShell", () => {
       screen.getByRole("button", { name: "Collapse Library panel" })
     );
     expect(
-      screen.getByText("Add actors to begin tracking initiative.")
+      screen.getByRole("button", { name: "Add initiative entry" })
     ).toBeInTheDocument();
     expect(
       screen.queryByText("Actor, Background, or Audio tools show library assets here.")

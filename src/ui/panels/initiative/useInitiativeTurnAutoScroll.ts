@@ -67,23 +67,23 @@ function findParticipantRow(
   actorId: string
 ): HTMLElement | undefined {
   return Array.from(
-    list.querySelectorAll<HTMLElement>("[data-initiative-actor-id]")
-  ).find((row) => row.dataset.initiativeActorId === actorId);
+    list.querySelectorAll<HTMLElement>("[data-initiative-entry-id]")
+  ).find((row) => row.dataset.initiativeEntryId === actorId);
 }
 
 /** Scrolls turn navigation to the active participant and its on-deck neighbor. */
 export function useInitiativeTurnAutoScroll(
   listRef: RefObject<HTMLOListElement>,
   actorIds: string[],
-  currentActorId: string | null,
+  currentEntryId: string | null,
   animationsDisabled: boolean
 ) {
   useEffect(() => {
     const list = listRef.current;
-    if (!list || !currentActorId) return;
+    if (!list || !currentEntryId) return;
 
-    const activeIndex = actorIds.indexOf(currentActorId);
-    const activeRow = findParticipantRow(list, currentActorId);
+    const activeIndex = actorIds.indexOf(currentEntryId);
+    const activeRow = findParticipantRow(list, currentEntryId);
     if (activeIndex < 0 || !activeRow) return;
 
     const onDeckId = actorIds[activeIndex + 1];
@@ -120,5 +120,5 @@ export function useInitiativeTurnAutoScroll(
       }
     });
     return () => scrollAnimation.stop();
-  }, [animationsDisabled, currentActorId]);
+  }, [animationsDisabled, currentEntryId]);
 }

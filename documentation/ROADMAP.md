@@ -33,6 +33,10 @@ After completing a numbered section (## X.), move the completed section to the e
       Running for Moves (#112). Verify committed turn changes, silent history
       replay, and persisted trigger selections.
 
+- [x] Add named and linked Initiative entries (#111), with row-level scores,
+      quick-select actions, source removal and undo/redo, shared popout state,
+      and migration of existing initiative trackers.
+
 - [x] Derive Audio Properties and Library cue scope from selection (#114).
       Resolve canvas drops by their target and verify single-owner guidance,
       validation, and atomic undo/redo. Preview Audio drags with the source icon

@@ -1,33 +1,19 @@
 import type { EntityId } from "@core/state/entityCollection";
-import type {
-  EncounterState,
-  InitiativeEntry,
-  InitiativeTrackerState
-} from "./types";
+import type { EncounterState, InitiativeEntry } from "./types";
+import { getInitiativeActorIds, getInitiativeEntry, initiativeEntryId } from "./initiativeEntries";
 
-export const INITIATIVE_MIN = -10;
-export const INITIATIVE_MAX = 99;
+export { INITIATIVE_MAX, INITIATIVE_MIN } from "@combat-zone/firebase-api";
 
 export {
   advanceInitiative,
   endInitiative,
   retreatInitiative,
   setCurrentInitiativeActor,
+  setCurrentInitiativeEntry,
   startInitiative
 } from "./initiativeTurnMutations";
 
-export function getInitiativeActorIds(state: EncounterState): EntityId[] {
-  return state.initiativeTracker.entries.map(({ actorId }) => actorId);
-}
-
-export function getInitiativeEntry(
-  state: EncounterState,
-  actorId: EntityId
-): InitiativeEntry | undefined {
-  return state.initiativeTracker.entries.find(
-    (entry) => entry.actorId === actorId
-  );
-}
+export { getInitiativeActorIds, getInitiativeEntry } from "./initiativeEntries";
 
 /** Keeps values descending while retaining persisted order within ties. */
 export function sortInitiativeEntries(
@@ -65,35 +51,61 @@ export function addActorsToInitiative(
   );
   if (uniqueNewIds.length === 0) return state;
 
-  const entries = sortInitiativeEntries([
-    ...state.initiativeTracker.entries,
-    ...alphabetizeActorIds(state, uniqueNewIds).map((actorId) => ({ actorId }))
-  ]);
+  return appendInitiativeEntries(
+    state,
+    alphabetizeActorIds(state, uniqueNewIds).map((actorId) => ({ actorId }))
+  );
+}
+
+export function addNamedInitiativeEntry(state: EncounterState, id: EntityId, name: string) {
+  const trimmedName = name.trim();
+  if (!trimmedName || getInitiativeEntry(state, id) || state.actors.allIds.includes(id)) return state;
+  return appendInitiativeEntries(state, [{ id, name: trimmedName }]);
+}
+
+export function addLinkedInitiativeEntry(state: EncounterState, id: EntityId, sourceEntryId: EntityId) {
+  const source = getInitiativeEntry(state, sourceEntryId);
+  if (!source || "sourceEntryId" in source || getInitiativeEntry(state, id) || state.actors.allIds.includes(id)) return state;
+  return appendInitiativeEntries(state, [{ id, sourceEntryId }]);
+}
+
+function appendInitiativeEntries(state: EncounterState, additions: InitiativeEntry[]) {
+  const entries = sortInitiativeEntries([...state.initiativeTracker.entries, ...additions]);
   return {
     ...state,
     initiativeTracker: {
       ...state.initiativeTracker,
       entries,
-      currentActorId:
+      currentEntryId:
         state.initiativeTracker.currentRound !== null &&
-        state.initiativeTracker.currentActorId === null
-          ? entries[0]?.actorId ?? null
-          : state.initiativeTracker.currentActorId
+        state.initiativeTracker.currentEntryId === null
+          ? initiativeEntryId(entries[0])
+          : state.initiativeTracker.currentEntryId
     }
   };
 }
 
+export function renameInitiativeEntry(state: EncounterState, entryId: EntityId, name: string) {
+  const entry = getInitiativeEntry(state, entryId);
+  const trimmedName = name.trim();
+  if (!entry || !("name" in entry) || !trimmedName || entry.name === trimmedName) return state;
+  const entries = state.initiativeTracker.entries.map((candidate) =>
+    candidate === entry ? { ...entry, name: trimmedName } : candidate
+  );
+  return { ...state, initiativeTracker: { ...state.initiativeTracker, entries } };
+}
+
 export function updateInitiativeValue(
   state: EncounterState,
-  actorId: EntityId,
+  entryId: EntityId,
   value: number | undefined
 ): EncounterState {
-  const entry = getInitiativeEntry(state, actorId);
+  const entry = getInitiativeEntry(state, entryId);
   if (!entry || entry.value === value) return state;
 
   const entries = sortInitiativeEntries(
     state.initiativeTracker.entries.map((candidate) =>
-      candidate.actorId === actorId ? { actorId, value } : candidate
+      candidate === entry ? { ...entry, value } : candidate
     )
   );
   return {
@@ -103,36 +115,36 @@ export function updateInitiativeValue(
 }
 
 /** Applies a drop order and derives the dragged entry's value from its neighbor. */
-export function reorderInitiativeActor(
+export function reorderInitiativeEntry(
   state: EncounterState,
-  actorId: EntityId,
-  requestedActorIds: EntityId[]
+  entryId: EntityId,
+  requestedEntryIds: EntityId[]
 ): EncounterState {
-  const currentIds = getInitiativeActorIds(state);
+  const currentIds = state.initiativeTracker.entries.map(initiativeEntryId);
   if (
-    requestedActorIds.length !== currentIds.length ||
-    new Set(requestedActorIds).size !== currentIds.length ||
-    requestedActorIds.some((id) => !currentIds.includes(id))
+    requestedEntryIds.length !== currentIds.length ||
+    new Set(requestedEntryIds).size !== currentIds.length ||
+    requestedEntryIds.some((id) => !currentIds.includes(id))
   ) {
     return state;
   }
 
-  const targetIndex = requestedActorIds.indexOf(actorId);
-  const entry = getInitiativeEntry(state, actorId);
+  const targetIndex = requestedEntryIds.indexOf(entryId);
+  const entry = getInitiativeEntry(state, entryId);
   if (!entry || targetIndex < 0) return state;
 
-  const entriesByActorId = new Map(
-    state.initiativeTracker.entries.map((candidate) => [candidate.actorId, candidate])
+  const entriesById = new Map(
+    state.initiativeTracker.entries.map((candidate) => [initiativeEntryId(candidate), candidate])
   );
-  const requestedEntries = requestedActorIds.map(
-    (requestedId) => entriesByActorId.get(requestedId)!
+  const requestedEntries = requestedEntryIds.map(
+    (requestedId) => entriesById.get(requestedId)!
   );
   const neighbor =
     targetIndex > 0 ? requestedEntries[targetIndex - 1] : requestedEntries[1];
   const entries = sortInitiativeEntries(
     requestedEntries.map((candidate) =>
-      candidate.actorId === actorId
-        ? { actorId, value: neighbor ? neighbor.value : entry.value }
+      candidate === entry
+        ? { ...entry, value: neighbor ? neighbor.value : entry.value }
         : candidate
     )
   );
@@ -143,71 +155,54 @@ export function reorderInitiativeActor(
   };
 }
 
-function removeFromTracker(
-  tracker: InitiativeTrackerState,
-  actorId: EntityId
-): InitiativeTrackerState {
-  const removedIndex = tracker.entries.findIndex(
-    (entry) => entry.actorId === actorId
-  );
-  if (removedIndex < 0) return tracker;
+export { reorderInitiativeEntry as reorderInitiativeActor };
 
-  const entries = tracker.entries.filter((entry) => entry.actorId !== actorId);
-  if (tracker.currentActorId !== actorId) return { ...tracker, entries };
-  if (entries.length === 0) {
-    return { ...tracker, entries, currentActorId: null, currentRound: tracker.currentRound };
-  }
+export function placeInitiativeEntry(state: EncounterState, entryId: EntityId, position: "first" | "last") {
+  const ids = state.initiativeTracker.entries.map(initiativeEntryId);
+  const index = ids.indexOf(entryId);
+  if (index < 0 || index === (position === "first" ? 0 : ids.length - 1)) return state;
+  ids.splice(index, 1);
+  if (position === "first") ids.unshift(entryId);
+  else ids.push(entryId);
+  return reorderInitiativeEntry(state, entryId, ids);
+}
 
-  const wrapped = removedIndex >= entries.length;
-  return {
-    ...tracker,
-    entries,
-    currentActorId: entries[wrapped ? 0 : removedIndex]?.actorId ?? null,
-    currentRound:
-      wrapped && tracker.currentRound !== null
-        ? tracker.currentRound + 1
-        : tracker.currentRound
-  };
+export function removeInitiativeEntry(state: EncounterState, entryId: EntityId): EncounterState {
+  return removeInitiativeEntries(state, new Set([entryId]));
 }
 
 export function removeActorFromInitiative(
   state: EncounterState,
   actorId: EntityId
 ): EncounterState {
-  const initiativeTracker = removeFromTracker(state.initiativeTracker, actorId);
-  return initiativeTracker === state.initiativeTracker
-    ? state
-    : { ...state, initiativeTracker };
+  return removeActorsFromInitiative(state, [actorId]);
 }
 
 export function removeActorsFromInitiative(
   state: EncounterState,
   actorIds: EntityId[]
 ): EncounterState {
-  const idsToRemove = new Set(actorIds);
-  const presentIds = getInitiativeActorIds(state).filter((id) =>
-    idsToRemove.has(id)
-  );
-  if (presentIds.length === 0) return state;
+  const requested = new Set(actorIds);
+  return removeInitiativeEntries(state, new Set(getInitiativeActorIds(state).filter((id) => requested.has(id))));
+}
 
-  let nextState = state;
-  for (const actorId of presentIds) {
-    nextState = removeActorFromInitiative(nextState, actorId);
+function removeInitiativeEntries(state: EncounterState, removedIds: Set<EntityId>): EncounterState {
+  const tracker = state.initiativeTracker;
+  const keep = (entry: InitiativeEntry) =>
+    !removedIds.has(initiativeEntryId(entry)) &&
+    !("sourceEntryId" in entry && removedIds.has(entry.sourceEntryId));
+  const entries = tracker.entries.filter(keep);
+  if (entries.length === tracker.entries.length) return state;
+
+  let { currentEntryId, currentRound } = tracker;
+  if (currentEntryId !== null && !entries.some((entry) => initiativeEntryId(entry) === currentEntryId)) {
+    const activeIndex = tracker.entries.findIndex((entry) => initiativeEntryId(entry) === currentEntryId);
+    const following = tracker.entries.slice(activeIndex + 1).find(keep);
+    if (!following && entries.length > 0 && currentRound !== null) currentRound++;
+    const next = following ?? entries[0];
+    currentEntryId = next ? initiativeEntryId(next) : null;
   }
-  if (
-    nextState.initiativeTracker.entries.length === 0 &&
-    state.initiativeTracker.currentRound !== null
-  ) {
-    return {
-      ...nextState,
-      initiativeTracker: {
-        ...nextState.initiativeTracker,
-        currentActorId: null,
-        currentRound: state.initiativeTracker.currentRound
-      }
-    };
-  }
-  return nextState;
+  return { ...state, initiativeTracker: { ...tracker, entries, currentEntryId, currentRound } };
 }
 
 export function clearInitiative(state: EncounterState): EncounterState {
@@ -217,7 +212,7 @@ export function clearInitiative(state: EncounterState): EncounterState {
     initiativeTracker: {
       ...state.initiativeTracker,
       entries: [],
-      currentActorId: null,
+      currentEntryId: null,
       currentRound: state.initiativeTracker.currentRound
     }
   };

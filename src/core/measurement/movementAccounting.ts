@@ -1,4 +1,5 @@
 import type { EncounterState } from '@core/encounter/types';
+import { getCurrentInitiativeActor } from '@core/encounter/initiativeEntries';
 import type { LayoutPoint } from '@core/layout/types';
 import type { EncounterActionRecord } from '@core/history/types';
 import type { MovementPreferences } from './types';
@@ -9,13 +10,13 @@ export function resetMovementAccounting(state: EncounterState): EncounterState {
     ? { ...state, initiativeTracker: { ...state.initiativeTracker, movement: {} } } : state;
 }
 export function movementTrackingActive(state: EncounterState, preferences: MovementPreferences, actorId: string) {
-  return preferences.trackMovement && !state.movementRules.zoneLocked && state.initiativeTracker.currentRound !== null && state.initiativeTracker.currentActorId === actorId;
+  return preferences.trackMovement && !state.movementRules.zoneLocked && getCurrentInitiativeActor(state)?.id === actorId;
 }
 /** Runs inside the accepted candidate: counters never survive a rejected movement alone. */
 export function reconcileMovementAccounting(before: EncounterState, next: EncounterState, action: EncounterActionRecord,
   preferences: MovementPreferences): EncounterState {
   const old = before.initiativeTracker, tracker = next.initiativeTracker;
-  const periodChanged = old.currentRound !== tracker.currentRound || (preferences.resetMovement === 'turn' && old.currentActorId !== tracker.currentActorId);
+  const periodChanged = old.currentRound !== tracker.currentRound || (preferences.resetMovement === 'turn' && old.currentEntryId !== tracker.currentEntryId);
   const scaleChanged = before.grid.distancePerCell !== next.grid.distancePerCell || before.grid.distanceUnit !== next.grid.distanceUnit;
   if (periodChanged || scaleChanged || action.type === 'movement.settings') next = resetMovementAccounting(next);
   let totals = next.initiativeTracker.movement ?? {};

@@ -1,4 +1,5 @@
 import type { EncounterState } from '@core/encounter/types';
+import { getInitiativeEntry } from '@core/encounter/initiativeEntries';
 import type { InteractionState } from '@interaction/interactionState';
 import type { SelectableEntityType } from '@interaction/selection/types';
 
@@ -6,6 +7,9 @@ import type { SelectableEntityType } from '@interaction/selection/types';
 export function reconcileReferences(state: InteractionState, encounter: EncounterState): void {
   state.zoneColorPreview = null;
   state.namePreview = null;
+  if (state.initiativeEntrySelectionId && !getInitiativeEntry(encounter, state.initiativeEntrySelectionId)) {
+    state.initiativeEntrySelectionId = null;
+  }
   const collections = {
     actor: encounter.actors, zone: encounter.zones, edge: encounter.edges,
     engagement: encounter.engagements, annotation: encounter.annotations

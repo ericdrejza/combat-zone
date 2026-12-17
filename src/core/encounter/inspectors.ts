@@ -115,6 +115,6 @@ export function getEngagementParticipants(
 
 export function getInitiativeActors(state: EncounterState): Actor[] {
   return state.initiativeTracker.entries
-    .map(({ actorId }) => getActor(state, actorId))
+    .map((entry) => "actorId" in entry ? getActor(state, entry.actorId) : undefined)
     .filter((actor): actor is Actor => Boolean(actor));
 }

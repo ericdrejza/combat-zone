@@ -75,8 +75,8 @@ function seedActors() {
 
 function displayedInitiativeActorIds(): string[] {
   return Array.from(
-    document.querySelectorAll<HTMLElement>("[data-initiative-actor-id]")
-  ).map((row) => row.dataset.initiativeActorId!);
+    document.querySelectorAll<HTMLElement>("[data-initiative-entry-id]")
+  ).map((row) => row.dataset.initiativeEntryId!);
 }
 
 describe("InitiativePanel", () => {
@@ -161,15 +161,15 @@ describe("InitiativePanel", () => {
     expect(initiative.getByLabelText("Current actor").closest("li")).toHaveTextContent("Charlie");
 
     await user.click(
-      initiative.getByRole("button", { name: "Remove all initiative actors" })
+      initiative.getByRole("button", { name: "Clear initiative" })
     );
     const dialog = initiative.getByRole("dialog", {
-      name: "Confirm remove all initiative actors"
+      name: "Clear initiative?"
     });
     await user.click(within(dialog).getByRole("button", { name: "Clear all" }));
     expect(store.getState().encounter.present.initiativeTracker).toEqual({
       entries: [],
-      currentActorId: null,
+      currentEntryId: null,
       currentRound: 1
     });
     expect(initiative.getByText("Round 1")).toBeInTheDocument();
@@ -180,7 +180,7 @@ describe("InitiativePanel", () => {
 
     await user.click(initiative.getByTitle("Add all actors"));
     expect(
-      store.getState().encounter.present.initiativeTracker.currentActorId
+      store.getState().encounter.present.initiativeTracker.currentEntryId
     ).toBe("alpha");
     expect(
       store.getState().encounter.present.initiativeTracker.entries
@@ -448,7 +448,7 @@ describe("InitiativePanel", () => {
     await user.dblClick(screen.getByText("Charlie").closest("li")!);
     await waitFor(() => {
       expect(
-        store.getState().encounter.present.initiativeTracker.currentActorId
+        store.getState().encounter.present.initiativeTracker.currentEntryId
       ).toBe("charlie");
     });
     expect(store.getState().interaction.selection.selectedIds).toEqual(["bravo"]);
@@ -456,9 +456,9 @@ describe("InitiativePanel", () => {
 
     await user.click(screen.getByRole("button", { name: "End combat" }));
     const historyLength = store.getState().encounter.past.length;
-    await user.dblClick(document.querySelector<HTMLElement>('[data-initiative-actor-id="alpha"]')!);
+    await user.dblClick(document.querySelector<HTMLElement>('[data-initiative-entry-id="alpha"]')!);
     await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(store.getState().encounter.present.initiativeTracker.currentActorId).toBeNull();
+    expect(store.getState().encounter.present.initiativeTracker.currentEntryId).toBeNull();
     expect(store.getState().encounter.past).toHaveLength(historyLength);
     expect(store.getState().interaction.selection.selectedIds).toEqual(["bravo"]);
   });
@@ -492,7 +492,7 @@ describe("InitiativePanel", () => {
       ]);
     });
 
-    fireEvent.click(document.querySelector<HTMLElement>('[data-initiative-actor-id="alpha"]')!, {
+    fireEvent.click(document.querySelector<HTMLElement>('[data-initiative-entry-id="alpha"]')!, {
       ctrlKey: true
     });
     await waitFor(() => {

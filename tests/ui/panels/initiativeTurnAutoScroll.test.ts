@@ -71,9 +71,9 @@ describe("initiative turn auto-scroll", () => {
   it("moves the list when turn navigation changes the active participant", () => {
     const list = document.createElement("ol");
     const activeRow = document.createElement("li");
-    activeRow.dataset.initiativeActorId = "bravo";
+    activeRow.dataset.initiativeEntryId = "bravo";
     const onDeckRow = document.createElement("li");
-    onDeckRow.dataset.initiativeActorId = "charlie";
+    onDeckRow.dataset.initiativeEntryId = "charlie";
     list.append(activeRow, onDeckRow);
     Object.defineProperties(list, {
       clientHeight: { value: 120 },
@@ -94,17 +94,17 @@ describe("initiative turn auto-scroll", () => {
     } as DOMRect);
     const listRef = { current: list } as RefObject<HTMLOListElement>;
     const { rerender } = renderHook(
-      ({ currentActorId }: { currentActorId: string | null }) =>
+      ({ currentEntryId }: { currentEntryId: string | null }) =>
         useInitiativeTurnAutoScroll(
           listRef,
           ["alpha", "bravo", "charlie"],
-          currentActorId,
+          currentEntryId,
           true
         ),
-      { initialProps: { currentActorId: null as string | null } }
+      { initialProps: { currentEntryId: null as string | null } }
     );
 
-    rerender({ currentActorId: "bravo" });
+    rerender({ currentEntryId: "bravo" });
 
     expect(list.scrollTop).toBe(212);
   });

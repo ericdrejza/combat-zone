@@ -2,7 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEncounterState } from "@core/encounter/createEncounterState";
-import { addActorsToInitiative, advanceInitiative, endInitiative, removeActorFromInitiative, retreatInitiative, setCurrentInitiativeActor, startInitiative } from "@core/encounter/initiativeMutations";
+import { addActorsToInitiative, addLinkedInitiativeEntry, addNamedInitiativeEntry, advanceInitiative, endInitiative, removeActorFromInitiative, retreatInitiative, setCurrentInitiativeActor, startInitiative } from "@core/encounter/initiativeMutations";
 import { ZONELESS_ACTOR_ZONE_ID } from "@core/encounter/types";
 import { placeSpatialActors } from "@core/movement/movementStrategies";
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
@@ -61,6 +61,26 @@ describe("audio trigger middleware", () => {
   const listener = (event: Event) => events.push((event as CustomEvent<AudioTriggerRequest[]>).detail);
   afterEach(() => { window.removeEventListener(AUDIO_TRIGGER_EVENT, listener); events.length = 0; });
 
+  it("plays a linked actor's cue on its own turn and keeps named turns silent", () => {
+    window.addEventListener(AUDIO_TRIGGER_EVENT, listener);
+    const store = makeStore();
+    const named = addNamedInitiativeEntry(initiativeEncounter(), "event", "Reinforcements");
+    const roster = addLinkedInitiativeEntry(named, "link", "actor-b");
+    const before = setCurrentInitiativeActor(startInitiative(roster), "actor-b");
+    store.dispatch(loadEncounterState(before));
+    const commit = (nextEncounter: typeof roster) => store.dispatch(commitEncounterChange({
+      action: createEncounterActionRecord("initiative.next"), nextEncounter
+    }));
+    const namedTurn = advanceInitiative(before);
+    commit(namedTurn);
+    expect(events).toEqual([]);
+    commit(advanceInitiative(namedTurn));
+    expect(events.flat().map(({ cueId }) => cueId)).toEqual(["actor-b-turn"]);
+    store.dispatch(undoEncounterChange());
+    store.dispatch(redoEncounterChange());
+    expect(events).toHaveLength(1);
+  });
+
   it("plays cues for the new active turn, including roster handoffs and a solo actor in a new round", () => {
     window.addEventListener(AUDIO_TRIGGER_EVENT, listener);
     const store = makeStore();
@@ -76,7 +96,7 @@ describe("audio trigger middleware", () => {
     commit("initiative.setCurrent", setCurrentInitiativeActor(present(), "actor-b"));
     commit("initiative.removeActors", removeActorFromInitiative(present(), "actor-b"));
     commit("initiative.next", advanceInitiative(present()));
-    expect(present().initiativeTracker).toMatchObject({ currentActorId: "actor-a", currentRound: 3 });
+    expect(present().initiativeTracker).toMatchObject({ currentEntryId: "actor-a", currentRound: 3 });
     expect(played()).toEqual([
       "actor-a-turn", "actor-b-turn", "actor-a-turn", "actor-b-turn", "actor-a-turn", "actor-a-turn"
     ]);

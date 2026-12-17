@@ -26,7 +26,7 @@ describe("initiative status controls", () => {
     seed();
     fireEvent.click(screen.getByRole("button", { name: "Alpha status: Healthy" }));
     const choices = within(screen.getByRole("group", { name: "Alpha status options" })).getAllByRole("button");
-    expect(choices.map((button) => button.title)).toEqual(["Remove from initiative", "Dead", "Unconscious / severely injured", "Injured", "Healthy"]);
+    expect(choices.map((button) => button.title)).toEqual(["Remove Alpha from initiative", "Dead", "Unconscious / severely injured", "Injured", "Healthy"]);
     const before = store.getState().encounter.present;
     fireEvent.click(choices[1]);
     expect(screen.getByRole("button", { name: "Alpha status: Dead" })).toBeInTheDocument();
@@ -54,6 +54,6 @@ describe("initiative status controls", () => {
       expect(button).toBeDisabled();
       expect(button.title).toMatch(/All initiative participants are dead/);
     }
-    if (started) expect(store.getState().encounter.present.initiativeTracker.currentActorId).toBe("Alpha");
+    if (started) expect(store.getState().encounter.present.initiativeTracker.currentEntryId).toBe("Alpha");
   });
 });

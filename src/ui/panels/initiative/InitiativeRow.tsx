@@ -1,20 +1,21 @@
-import { ChevronLeft, ChevronRight, GripVertical } from "lucide-react";
+import { ChevronLeft, ChevronRight, GripVertical, Link } from "lucide-react";
 import { Reorder, motion, useDragControls } from "motion/react";
 import {
   useEffect,
   useRef,
   useState,
   type FocusEvent,
-  type MouseEvent
+  type MouseEvent,
+  type ReactNode
 } from "react";
 
 import { RepeatButton } from "@ui/controls/RepeatButton";
 import { INITIATIVE_MAX, INITIATIVE_MIN } from "@core/encounter/initiativeMutations";
-import type { Actor, ActorStatus } from "@entities/actor/types";
+import type { Actor } from "@entities/actor/types";
 import { getActorStatus } from "@entities/actor/actorStatus";
 import { useInterfacePreferences } from "@ui/interface_preferences/InterfacePreferenceProvider";
 import { InitiativeActorLabel } from "./InitiativeActorLabel";
-import { InitiativeStatusControl } from "./InitiativeStatusControl";
+import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
 
 const activeFactionClasses: Record<Actor["layoutGroup"], string> = {
   ally: "border-green-500 bg-green-50 dark:border-green-400 dark:bg-green-950",
@@ -31,25 +32,30 @@ const activeIndicatorClasses: Record<Actor["layoutGroup"], string> = {
 };
 
 type InitiativeRowProps = {
-  actor: Actor;
-  displayName?: string;
+  actor?: Actor;
+  entryId: string;
+  displayName: string;
+  linked: boolean;
+  disabled: boolean;
   active: boolean;
   initiativeValue: number | undefined;
   selected: boolean;
-  onClick: (actorId: string, event: MouseEvent<HTMLElement>) => void;
-  onDoubleClick: (actorId: string, event: MouseEvent<HTMLElement>) => void;
+  onClick: (event: MouseEvent<HTMLElement>) => void;
+  onDoubleClick: (event: MouseEvent<HTMLElement>) => void;
   onDrag: (pointerClientY: number) => void;
-  onDragEnd: (actorId: string) => void;
-  onInitiativeChange: (actorId: string, initiative: number | undefined) => void;
-  onInvalidInitiative: (actorId: string, input: string) => void;
-  onRemove: (actorId: string) => void;
-  onStatusChange: (actorId: string, status: ActorStatus) => void;
+  onDragEnd: () => void;
+  onInitiativeChange: (initiative: number | undefined) => void;
+  onInvalidInitiative: (input: string) => void;
+  quickSelect: ReactNode;
 };
 
 /** Renders one selectable, reorderable initiative participant. */
 export function InitiativeRow({
   actor,
-  displayName = actor.name,
+  entryId,
+  displayName,
+  linked,
+  disabled,
   active,
   initiativeValue,
   selected,
@@ -59,13 +65,14 @@ export function InitiativeRow({
   onDragEnd,
   onInitiativeChange,
   onInvalidInitiative,
-  onRemove,
-  onStatusChange
+  quickSelect
 }: InitiativeRowProps) {
   const dragControls = useDragControls();
   const { strikethroughDeadInitiativeNames } = useInterfacePreferences();
   const [draftValue, setDraftValue] = useState(initiativeValue?.toString() ?? "");
   const editSourceRef = useRef<"chevron" | "manual" | null>(null);
+  const dead = actor !== undefined && getActorStatus(actor) === 0;
+  const faction = actor?.layoutGroup ?? "neutral";
 
   useEffect(() => {
     if (editSourceRef.current === null) {
@@ -89,11 +96,11 @@ export function InitiativeRow({
     editSourceRef.current = null;
     const value = parseDraft();
     if (value === null) {
-      onInvalidInitiative(actor.id, draftValue);
+      onInvalidInitiative(draftValue);
       setDraftValue(initiativeValue?.toString() ?? "");
       return;
     }
-    onInitiativeChange(actor.id, value);
+    onInitiativeChange(value);
   }
 
   function adjustInitiative(delta: -1 | 1) {
@@ -125,19 +132,19 @@ export function InitiativeRow({
   return (
     <Reorder.Item
       aria-current={active ? "step" : undefined}
-      className={`group/row relative flex items-center gap-2 rounded-xl border px-2 py-2 text-sm ${getActorStatus(actor) === 0 ? "text-canvas-muted" : ""}
+      className={`group/row relative flex items-center gap-2 rounded-xl border px-2 py-2 text-sm ${dead ? "text-canvas-muted" : ""}
         cursor-pointer ${
-        active ? activeFactionClasses[actor.layoutGroup] : "border-canvas-line bg-canvas-surface"
+        active ? activeFactionClasses[faction] : "border-canvas-line bg-canvas-surface"
       }`}
       dragControls={dragControls}
       dragListener={false}
-      data-initiative-actor-id={actor.id}
-      onClick={(event) => onClick(actor.id, event)}
-      onDoubleClick={(event) => onDoubleClick(actor.id, event)}
+      data-initiative-entry-id={entryId}
+      onClick={onClick}
+      onDoubleClick={onDoubleClick}
       onDrag={(event) => {
         if ("clientY" in event) onDrag(event.clientY);
       }}
-      onDragEnd={() => onDragEnd(actor.id)}
+      onDragEnd={onDragEnd}
       onMouseLeave={() => {
         if (editSourceRef.current === "chevron") finalizeInitiativeEdit();
       }}
@@ -149,23 +156,32 @@ export function InitiativeRow({
           event.preventDefault();
         }
       }}
-      value={actor.id}
+      value={entryId}
     >
-      <button
+      <TouchTooltip label={`Reorder ${displayName}`}><button
         aria-label={`Reorder ${displayName}`}
-        className="cursor-grab touch-none text-canvas-muted active:cursor-grabbing"
+        className="rounded touch-none text-canvas-muted enabled:cursor-grab enabled:hover:bg-canvas enabled:hover:text-canvas-ink enabled:active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-canvas-ink disabled:cursor-not-allowed disabled:opacity-40"
+        disabled={disabled}
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => dragControls.start(event)}
+        title={`Reorder ${displayName}`}
         type="button"
       >
         <GripVertical aria-hidden="true" className="h-4 w-4" />
-      </button>
-      <InitiativeActorLabel actor={actor} displayName={displayName} selected={selected} strikethrough={getActorStatus(actor) === 0 && strikethroughDeadInitiativeNames} />
+      </button></TouchTooltip>
+      {linked ? <Link aria-label="Linked entry" className="h-3.5 w-3.5 shrink-0 text-canvas-muted" role="img" /> : null}
+      {actor
+        ? <InitiativeActorLabel actor={actor} displayName={displayName} selected={selected} strikethrough={dead && strikethroughDeadInitiativeNames} />
+        : <button
+          aria-pressed={selected}
+          className={`min-w-0 flex-1 truncate rounded px-1 text-left hover:bg-canvas focus-visible:ring-2 focus-visible:ring-canvas-ink ${selected ? "font-bold" : "font-medium"}`}
+          type="button"
+        >{displayName}</button>}
       {active ? (
         <motion.span
-          aria-label="Current actor"
-          className={`h-2.5 w-2.5 rounded-full ${activeIndicatorClasses[actor.layoutGroup]}`}
+          aria-label={actor ? "Current actor" : "Current participant"}
+          className={`h-2.5 w-2.5 shrink-0 rounded-full ${activeIndicatorClasses[faction]}`}
           layoutId="initiative-current-actor"
         />
       ) : null}
@@ -175,19 +191,21 @@ export function InitiativeRow({
       >
         <RepeatButton
           aria-label={`Decrease ${displayName} initiative`}
-          className={`pointer-events-none opacity-0 text-canvas-muted hover:text-canvas-ink disabled:cursor-not-allowed disabled:opacity-40 ${chevronVisibilityClasses}`}
-          disabled={parsedDraft !== null && parsedDraft !== undefined && parsedDraft <= INITIATIVE_MIN}
+          className={`pointer-events-none rounded opacity-0 text-canvas-muted enabled:hover:text-canvas-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-canvas-ink disabled:cursor-not-allowed ${chevronVisibilityClasses}`}
+          disabled={disabled || (parsedDraft !== null && parsedDraft !== undefined && parsedDraft <= INITIATIVE_MIN)}
           onClick={(event) => {
             event.stopPropagation();
             adjustInitiative(-1);
           }}
           onDoubleClick={(event) => event.stopPropagation()}
+          title={`Decrease ${displayName} initiative`}
           type="button"
         >
           <ChevronLeft aria-hidden="true" className="h-4 w-4" />
         </RepeatButton>
         <input
           aria-label={`${displayName} initiative`}
+          disabled={disabled}
           className="w-9 border-0 bg-transparent px-0 py-1 text-center outline-none focus:ring-1 focus:ring-canvas-line"
           onChange={(event) => {
             editSourceRef.current = "manual";
@@ -211,19 +229,20 @@ export function InitiativeRow({
         />
         <RepeatButton
           aria-label={`Increase ${displayName} initiative`}
-          className={`pointer-events-none opacity-0 text-canvas-muted hover:text-canvas-ink disabled:cursor-not-allowed disabled:opacity-40 ${chevronVisibilityClasses}`}
-          disabled={parsedDraft !== null && parsedDraft !== undefined && parsedDraft >= INITIATIVE_MAX}
+          className={`pointer-events-none rounded opacity-0 text-canvas-muted enabled:hover:text-canvas-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-canvas-ink disabled:cursor-not-allowed ${chevronVisibilityClasses}`}
+          disabled={disabled || (parsedDraft !== null && parsedDraft !== undefined && parsedDraft >= INITIATIVE_MAX)}
           onClick={(event) => {
             event.stopPropagation();
             adjustInitiative(1);
           }}
           onDoubleClick={(event) => event.stopPropagation()}
+          title={`Increase ${displayName} initiative`}
           type="button"
         >
           <ChevronRight aria-hidden="true" className="h-4 w-4" />
         </RepeatButton>
       </span>
-      <InitiativeStatusControl actor={actor} displayName={displayName} onRemove={onRemove} onStatusChange={onStatusChange} />
+      {quickSelect}
     </Reorder.Item>
   );
 }

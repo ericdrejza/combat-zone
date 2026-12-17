@@ -1,4 +1,5 @@
 import type { EncounterState } from "@core/encounter/types";
+import { getInitiativeActorIds, getInitiativeSource, initiativeEntryId } from "@core/encounter/initiativeEntries";
 import {
   INITIATIVE_MAX,
   INITIATIVE_MIN,
@@ -12,8 +13,9 @@ export const InitiativeValidator: Validator<EncounterState> = {
   id: "InitiativeValidator",
   validate(_action, { state, nextState }) {
     const candidate = nextState ?? state;
-    const { entries, currentActorId, currentRound } = candidate.initiativeTracker;
-    const actorIds = entries.map(({ actorId }) => actorId);
+    const { entries, currentEntryId, currentRound } = candidate.initiativeTracker;
+    const actorIds = getInitiativeActorIds(candidate);
+    const entryIds = entries.map(initiativeEntryId);
     const messages: ValidationMessage[] = [];
 
     if (new Set(actorIds).size !== actorIds.length) {
@@ -30,9 +32,30 @@ export const InitiativeValidator: Validator<EncounterState> = {
         severity: "error"
       });
     }
+    if (new Set(entryIds).size !== entryIds.length && new Set(actorIds).size === actorIds.length) {
+      messages.push({
+        code: "initiative.duplicateEntry",
+        message: "Initiative entries must have unique IDs.",
+        severity: "error"
+      });
+    }
+    if (entries.some((entry) => "name" in entry && !entry.name.trim())) {
+      messages.push({
+        code: "initiative.nameRequired",
+        message: "Named initiative entries require a name.",
+        severity: "error"
+      });
+    }
+    if (entries.some((entry) => "sourceEntryId" in entry && !getInitiativeSource(candidate, entry))) {
+      messages.push({
+        code: "initiative.linkSourceInvalid",
+        message: "Linked initiative entries require an existing actor or named entry as their source.",
+        severity: "error"
+      });
+    }
     if (
       sortInitiativeEntries(entries).some(
-        (entry, index) => entry.actorId !== entries[index]?.actorId
+        (entry, index) => entry !== entries[index]
       )
     ) {
       messages.push({
@@ -57,15 +80,15 @@ export const InitiativeValidator: Validator<EncounterState> = {
       });
     }
 
-    const inactiveIsConsistent = currentRound === null && currentActorId === null;
+    const inactiveIsConsistent = currentRound === null && currentEntryId === null;
     const activeRoundIsValid =
       currentRound !== null && Number.isInteger(currentRound) && currentRound > 0;
     const activeParticipantIsConsistent =
       activeRoundIsValid &&
-      ((entries.length === 0 && currentActorId === null) ||
+      ((entries.length === 0 && currentEntryId === null) ||
         (entries.length > 0 &&
-          currentActorId !== null &&
-          actorIds.includes(currentActorId)));
+          currentEntryId !== null &&
+          entryIds.includes(currentEntryId)));
     if (!inactiveIsConsistent && !activeParticipantIsConsistent) {
       messages.push({
         code: "initiative.turnInvalid",

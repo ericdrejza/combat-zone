@@ -369,10 +369,20 @@ presentation. Schema 25 adds this shape while preserving older geometry.
 Engagement membership is owned by Engagement `participants[]`; Actors do not
 store a duplicate engagement reference.
 
-Initiative membership and values are owned by ordered Initiative Tracker
-entries. Each entry is the composite relationship between the tracker, an
-Actor ID, and that participant's optional initiative value. Removing an entry
-discards its value; adding that Actor again creates a blank entry.
+The Initiative Tracker owns an ordered list of entries and records the current
+entry ID and round. An Actor entry uses its Actor ID as its entry ID. A named
+entry owns an ID and name. A linked entry owns an ID and references one Actor
+or named entry in the tracker. A link derives its name and Actor details from
+its source. Its source is fixed, and links cannot reference other links.
+Each entry owns its optional initiative score. New rows enter at the end of
+the unscored entries. Bulk Actor adds create only missing Actor entries.
+
+Removing a source removes its linked rows in the same history action. Removing
+a link leaves the source in place. Removing any row discards its score. If the
+active row is among those removed, the turn passes to the next remaining row
+and increments the round if it wraps. Clearing the tracker leaves any active
+round in progress. Schema 39 stores the active entry ID and preserves the
+round, scores, and movement totals from existing Actor-only trackers.
 
 The initiative row's status control opens a row-width choice strip ordered:
 remove from initiative, dead, unconscious / severely injured, injured, healthy.
@@ -382,8 +392,11 @@ choices in both Status and Initiative quick select, including their popouts;
 Initiative removal stays first. Status keyboard navigation follows the displayed
 order. This durable interface preference does not enter encounter history.
 Removing an entry preserves Actor status.
-Dead participants have muted row text and are skipped when starting combat or
-stepping forward/backward. Their names also have a strikethrough by default;
+Dead Actor participants, including links to them, have muted row text and are
+skipped when starting combat or stepping forward/backward. Named entries and
+their links take turns normally. An Actor-linked turn uses its source Actor
+for auto-selection, audio triggers, dice references, and movement tracking.
+Dead Actor names also have a strikethrough by default;
 the standard switch in Interface settings > Initiative toggles this
 decoration. This durable interface preference applies in the docked list and
 popout and does not change Actor status or encounter history.

@@ -6,13 +6,19 @@ import { diceEncounter } from "./fixtures";
 
 it('prioritizes the current combat actor, then selected actors, only for a bare reference', () => {
   const state = diceEncounter();
-  state.initiativeTracker = { entries: [{ actorId: 'b' }, { actorId: 'c' }], currentActorId: 'b', currentRound: 1 };
+  state.initiativeTracker = { entries: [{ actorId: 'b' }, { actorId: 'c' }], currentEntryId: 'b', currentRound: 1 };
   const names = (draft: string) => chatSuggestions(state, draft, draft.length, undefined, ['c']).map(c => c.name);
   expect(names('@')).toEqual(['Guard', 'Scout', 'Goblin Chief', 'neutrals']);
   expect(names('Hello @')).toEqual(['Guard', 'Scout', 'Goblin Chief', 'neutrals']);
   expect(names('@G')).toEqual(['Goblin Chief', 'Guard']);
   expect(names('@o')).toEqual(['Goblin Chief', 'Scout']);
+  state.initiativeTracker.entries.push({ id: 'link', sourceEntryId: 'b' }, { id: 'event', name: 'Reinforcements' });
+  state.initiativeTracker.currentEntryId = 'link';
+  expect(names('@')).toEqual(['Guard', 'Scout', 'Goblin Chief', 'neutrals']);
+  state.initiativeTracker.currentEntryId = 'event';
+  expect(names('@')).toEqual(['Scout', 'Goblin Chief', 'Guard', 'neutrals']);
   state.initiativeTracker.currentRound = null;
+  state.initiativeTracker.currentEntryId = null;
   expect(names('@')).toEqual(['Scout', 'Goblin Chief', 'Guard', 'neutrals']);
 });
 it('fills a bare reference while preserving the surrounding prompt', () => {

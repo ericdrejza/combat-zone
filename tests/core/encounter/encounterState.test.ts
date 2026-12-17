@@ -153,7 +153,7 @@ function createPopulatedEncounterState(): EncounterState {
         { actorId: 'actor-hero', value: 15 },
         { actorId: 'actor-goblin', value: 11 }
       ],
-      currentActorId: 'actor-hero',
+      currentEntryId: 'actor-hero',
       currentRound: 1
     },
     validationState: {
@@ -199,7 +199,7 @@ describe('EncounterState foundation', () => {
       musicGroupIds: [],
       initiativeTracker: {
         entries: [],
-        currentActorId: null,
+        currentEntryId: null,
         currentRound: null
       },
       panelLayout: {

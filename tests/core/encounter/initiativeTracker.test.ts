@@ -175,7 +175,7 @@ describe("initiative tracker mutations", () => {
     const started = startInitiative(listed);
 
     expect(started.initiativeTracker).toMatchObject({
-      currentActorId: "alpha",
+      currentEntryId: "alpha",
       currentRound: 1
     });
     expect(retreatInitiative(started)).toBe(started);
@@ -183,13 +183,13 @@ describe("initiative tracker mutations", () => {
     const second = advanceInitiative(started);
     const wrapped = advanceInitiative(second);
     const retreated = retreatInitiative(wrapped);
-    expect(second.initiativeTracker.currentActorId).toBe("bravo");
+    expect(second.initiativeTracker.currentEntryId).toBe("bravo");
     expect(wrapped.initiativeTracker).toMatchObject({
-      currentActorId: "alpha",
+      currentEntryId: "alpha",
       currentRound: 2
     });
     expect(retreated.initiativeTracker).toMatchObject({
-      currentActorId: "bravo",
+      currentEntryId: "bravo",
       currentRound: 1
     });
   });
@@ -202,7 +202,7 @@ describe("initiative tracker mutations", () => {
 
     expect(ended.initiativeTracker).toEqual({
       entries: [{ actorId: "alpha" }, { actorId: "bravo" }],
-      currentActorId: null,
+      currentEntryId: null,
       currentRound: null
     });
     expect(ended.actors).toBe(started.actors);
@@ -222,7 +222,7 @@ describe("initiative tracker mutations", () => {
     expect(started.initiativeTracker.currentRound).toBe(2);
     expect(changed.initiativeTracker).toEqual({
       entries: [{ actorId: "alpha" }, { actorId: "bravo" }],
-      currentActorId: "bravo",
+      currentEntryId: "bravo",
       currentRound: 2
     });
     expect(
@@ -238,19 +238,19 @@ describe("initiative tracker mutations", () => {
 
     expect(firstRemoved.initiativeTracker).toEqual({
       entries: [{ actorId: "bravo" }],
-      currentActorId: "bravo",
+      currentEntryId: "bravo",
       currentRound: 1
     });
     expect(lastRemoved.initiativeTracker).toEqual({
       entries: [],
-      currentActorId: null,
+      currentEntryId: null,
       currentRound: 1
     });
 
     const currentLast = advanceInitiative(startInitiative(listed));
     expect(removeActorFromInitiative(currentLast, "bravo").initiativeTracker).toEqual({
       entries: [{ actorId: "alpha" }],
-      currentActorId: "alpha",
+      currentEntryId: "alpha",
       currentRound: 2
     });
   });
@@ -264,7 +264,7 @@ describe("initiative tracker mutations", () => {
     expect(deleted.actors.byId.alpha).toBeUndefined();
     expect(deleted.initiativeTracker).toEqual({
       entries: [{ actorId: "bravo" }],
-      currentActorId: "bravo",
+      currentEntryId: "bravo",
       currentRound: 1
     });
     assertExactHistory("actor.delete", listed, deleted);
@@ -280,7 +280,7 @@ describe("initiative tracker mutations", () => {
 
     expect(cleared.initiativeTracker).toEqual({
       entries: [],
-      currentActorId: null,
+      currentEntryId: null,
       currentRound: 1
     });
     expect(advanceInitiative(cleared).initiativeTracker.currentRound).toBe(2);
@@ -288,7 +288,7 @@ describe("initiative tracker mutations", () => {
     const readdedDuringCombat = addActorsToInitiative(cleared, ["bravo", "alpha"]);
     expect(readdedDuringCombat.initiativeTracker).toEqual({
       entries: [{ actorId: "alpha" }, { actorId: "bravo" }],
-      currentActorId: "alpha",
+      currentEntryId: "alpha",
       currentRound: 1
     });
 

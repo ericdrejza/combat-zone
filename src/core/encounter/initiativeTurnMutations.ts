@@ -1,41 +1,40 @@
 import type { EntityId } from "@core/state/entityCollection";
-import { getActorStatus } from "@entities/actor/actorStatus";
+import { canTakeInitiativeTurn, initiativeEntryId } from "./initiativeEntries";
 import type { EncounterState } from "./types";
 
 export function startInitiative(state: EncounterState): EncounterState {
-  const firstActorId = state.initiativeTracker.entries.find(({ actorId }) => {
-    const actor = state.actors.byId[actorId];
-    return actor && getActorStatus(actor) !== 0;
-  })?.actorId;
-  if (!firstActorId || state.initiativeTracker.currentActorId) return state;
+  const firstEntry = state.initiativeTracker.entries.find((entry) => canTakeInitiativeTurn(state, entry));
+  if (!firstEntry || state.initiativeTracker.currentEntryId) return state;
   return {
     ...state,
     initiativeTracker: {
       ...state.initiativeTracker,
-      currentActorId: firstActorId,
+      currentEntryId: initiativeEntryId(firstEntry),
       currentRound: 1
     }
   };
 }
 
-export function setCurrentInitiativeActor(
+export function setCurrentInitiativeEntry(
   state: EncounterState,
-  actorId: EntityId
+  entryId: EntityId
 ): EncounterState {
-  const { currentActorId, currentRound, entries } = state.initiativeTracker;
+  const { currentEntryId, currentRound, entries } = state.initiativeTracker;
   if (
     currentRound === null ||
-    currentActorId === null ||
-    !entries.some((entry) => entry.actorId === actorId) ||
-    currentActorId === actorId
+    currentEntryId === null ||
+    !entries.some((entry) => initiativeEntryId(entry) === entryId) ||
+    currentEntryId === entryId
   ) {
     return state;
   }
   return {
     ...state,
-    initiativeTracker: { ...state.initiativeTracker, currentActorId: actorId }
+    initiativeTracker: { ...state.initiativeTracker, currentEntryId: entryId }
   };
 }
+
+export { setCurrentInitiativeEntry as setCurrentInitiativeActor };
 
 export function endInitiative(state: EncounterState): EncounterState {
   if (state.initiativeTracker.currentRound === null) return state;
@@ -43,7 +42,7 @@ export function endInitiative(state: EncounterState): EncounterState {
     ...state,
     initiativeTracker: {
       ...state.initiativeTracker,
-      currentActorId: null,
+      currentEntryId: null,
       currentRound: null
     }
   };
@@ -57,7 +56,7 @@ export function advanceInitiative(state: EncounterState): EncounterState {
       initiativeTracker: {
         ...state.initiativeTracker,
         entries,
-        currentActorId: null,
+        currentEntryId: null,
         currentRound: currentRound + 1
       }
     };
@@ -74,7 +73,7 @@ export function retreatInitiative(state: EncounterState): EncounterState {
       initiativeTracker: {
         ...state.initiativeTracker,
         entries,
-        currentActorId: null,
+        currentEntryId: null,
         currentRound: currentRound - 1
       }
     };
@@ -84,20 +83,19 @@ export function retreatInitiative(state: EncounterState): EncounterState {
 
 /** Walks at most one round, retaining dead entries and respecting round one's start. */
 function stepInitiative(state: EncounterState, direction: -1 | 1): EncounterState {
-  const { entries, currentActorId, currentRound } = state.initiativeTracker;
-  const currentIndex = entries.findIndex(({ actorId }) => actorId === currentActorId);
+  const { entries, currentEntryId, currentRound } = state.initiativeTracker;
+  const currentIndex = entries.findIndex((entry) => initiativeEntryId(entry) === currentEntryId);
   if (currentIndex < 0 || currentRound === null) return state;
   for (let distance = 1; distance <= entries.length; distance++) {
     const rawIndex = currentIndex + direction * distance;
     const round = currentRound + Math.floor(rawIndex / entries.length);
     if (round < 1) return state;
     const index = (rawIndex + entries.length) % entries.length;
-    const actorId = entries[index].actorId;
-    const actor = state.actors.byId[actorId];
-    if (!actor || getActorStatus(actor) === 0) continue;
+    const entry = entries[index];
+    if (!canTakeInitiativeTurn(state, entry)) continue;
     return {
       ...state,
-      initiativeTracker: { ...state.initiativeTracker, entries, currentActorId: actorId, currentRound: round }
+      initiativeTracker: { ...state.initiativeTracker, entries, currentEntryId: initiativeEntryId(entry), currentRound: round }
     };
   }
   return state;

@@ -46,7 +46,7 @@ export function createEncounterState({
     musicGroupIds: [],
     initiativeTracker: {
       entries: [],
-      currentActorId: null,
+      currentEntryId: null,
       currentRound: null
     },
     panelLayout: createPanelLayoutFromOrder(panelOrder),

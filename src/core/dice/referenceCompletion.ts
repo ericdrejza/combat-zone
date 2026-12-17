@@ -1,4 +1,5 @@
 import type { EncounterState } from "@core/encounter/types";
+import { getCurrentInitiativeActor } from "@core/encounter/initiativeEntries";
 import type { ChatSuggestion } from "./chatSuggestions";
 import { formatReferenceName, referenceName, referenceQuote, REFERENCE_COMPONENT, splitReference } from "./referenceSyntax";
 import { referenceBindingKey, referenceItemKey, referenceTokens } from "./referencePath";
@@ -54,7 +55,7 @@ export function referenceSuggestions(state: EncounterState, draft: string, caret
   }
   const matches = ranked(Array.from(merged.values()), fragmentName(fragment), !quote);
   if (fragment || segmentIndex || list) return matches;
-  const activeId = state.initiativeTracker.currentRound !== null ? state.initiativeTracker.currentActorId : null;
+  const activeId = getCurrentInitiativeActor(state)?.id;
   const priority = (choice: ChatSuggestion) => choice.kind !== "actor" ? 2 : choice.binding?.id === activeId ? 0 : selectedActorIds.includes(choice.binding!.id) ? 1 : 2;
   return matches.sort((a, b) => priority(a) - priority(b));
 }

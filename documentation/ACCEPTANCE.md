@@ -424,6 +424,13 @@ truth.
 
 ## Initiative tracker
 
+- [x] The docked list and popout support named entries and links to a single
+      selected Actor or named entry already in initiative. Each row has its own
+      score and turn. Links share their source's appearance and applicable
+      controls. Named rows can be renamed, and their quick-select placement
+      controls follow drag scoring. Removing a source removes all its links in
+      the same undoable action. Schema 39 preserves existing turns and scores.
+
 - [x] Active condition icons follow Actor names with name tooltips. If all icons
       cannot fit, Activity shows an icon/name list on hover or keyboard focus.
       Resize and condition/name changes re-evaluate fit in docked and popout views.

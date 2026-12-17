@@ -8,6 +8,7 @@ import { FirebaseApiService } from "../../functions/src/api/service";
 import { FirebaseAssetStore } from "../../functions/src/api/assetStore";
 import { CLOUD_RECORD_SCHEMA_VERSION, FIREBASE_API_VERSION } from "@combat-zone/firebase-api";
 import { Timestamp } from "firebase-admin/firestore";
+import { createEncounterState } from "@core/encounter/createEncounterState";
 
 const projectId = "demo-combat-zone";
 let environment: RulesTestEnvironment;
@@ -67,6 +68,25 @@ afterAll(async () => {
 });
 
 describe("Firebase API service", () => {
+  it("persists the active linked initiative row and rejects a dangling source without replacing it", async () => {
+    const command = encounterCommand("initiative");
+    const state = createEncounterState({ id: command.payload.encounterId, name: "Initiative" });
+    state.initiativeTracker = {
+      entries: [{ id: "event", name: "Reinforcements", value: 12 }, { id: "link", sourceEntryId: "event" }],
+      currentEntryId: "link",
+      currentRound: 2
+    };
+    await service.commitEncounter("alice", { ...command, payload: { ...command.payload, state } });
+    const document = getFirestore().doc("users/alice/encounters/encounter-1");
+    expect((await document.get()).get("state.initiativeTracker")).toEqual(state.initiativeTracker);
+    const invalid = structuredClone(state);
+    invalid.initiativeTracker.entries.shift();
+    expect(() => service.commitEncounter("alice", {
+      ...command, expectedRevision: 1, mutationId: "orphan", payload: { ...command.payload, state: invalid }
+    })).toThrow(/initiative/i);
+    expect((await document.get()).get("state.initiativeTracker")).toEqual(state.initiativeTracker);
+  });
+
   it("persists schema 32 actor focus and Library defaults, rejecting invalid replacements", async () => {
     const focus = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
     const image = { kind: "url", url: "https://example.com/token.png" };

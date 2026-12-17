@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderApp } from "@tests/ui/renderApp";
 import { createActor } from "@entities/actor/actorMutations";
-import { addActorsToInitiative } from "@core/encounter/initiativeMutations";
+import { addActorsToInitiative, addNamedInitiativeEntry } from "@core/encounter/initiativeMutations";
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
 import { commitEncounterChange, undoEncounterChange } from "@store/encounterSlice";
 import { store } from "@store/store";
@@ -21,6 +21,34 @@ function mockPopup() {
 afterEach(() => { setPersistenceWritable(true); vi.restoreAllMocks(); localStorage.removeItem(KEYBIND_STORAGE_KEY); document.querySelectorAll("iframe").forEach((frame) => frame.remove()); });
 
 describe("Initiative popout", () => {
+  it("shares named selection, linked additions and history with the docked panel", async () => {
+    const { popup } = mockPopup();
+    renderApp();
+    const initial = store.getState().encounter.present;
+    act(() => store.dispatch(commitEncounterChange({
+      action: createEncounterActionRecord("test.seed"),
+      nextEncounter: addNamedInitiativeEntry(initial, "event", "Reinforcements")
+    })));
+    const dock = within(screen.getByLabelText("Initiative panel"));
+    fireEvent.click(dock.getByRole("button", { name: "Reinforcements" }));
+    await waitFor(() => expect(dock.getByRole("button", { name: "Reinforcements" })).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.click(screen.getByRole("button", { name: "Open Initiative window" }));
+    const openPanel = within(popup.document.getElementById("initiative-root")!);
+    const add = openPanel.getByRole("button", { name: "Add initiative entry" });
+
+    setPersistenceWritable(false);
+    fireEvent.click(add);
+    fireEvent.click(openPanel.getByRole("button", { name: "Link to Reinforcements" }));
+    expect(dock.getAllByRole("textbox", { name: "Reinforcements initiative" })).toHaveLength(1);
+
+    setPersistenceWritable(true);
+    fireEvent.click(add);
+    fireEvent.click(openPanel.getByRole("button", { name: "Link to Reinforcements" }));
+    expect(dock.getByRole("img", { name: "Linked entry" })).toBeInTheDocument();
+    act(() => store.dispatch(undoEncounterChange()));
+    expect(openPanel.queryByRole("img", { name: "Linked entry" })).not.toBeInTheDocument();
+  });
+
   it("focuses the active window from the launcher and closes from the popout", () => {
     const { popup, close, open, focus } = mockPopup();
     renderApp();

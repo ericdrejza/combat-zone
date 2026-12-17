@@ -1,5 +1,6 @@
 import { namePreviewReducers, type NamePreview } from './namePreviewState';
-import { loadEncounterState, resetEncounterState } from '@store/encounterSlice';
+import { commitEncounterChange, loadEncounterState, resetEncounterState } from '@store/encounterSlice';
+import { getInitiativeEntry } from '@core/encounter/initiativeEntries';
 import { rulerReducers } from './rulerState';
 import { DEFAULT_RULER_OPTIONS, type RulerOptions, type RulerDraft, type LockedRuler } from '@core/measurement/types';
 import type { EncounterState } from "@core/encounter/types";
@@ -103,6 +104,7 @@ export type InteractionState = {
   dragActionPreview: 'engage' | 'disengage' | null;
   edgeTool: EdgePreset;
   selection: SelectionState;
+  initiativeEntrySelectionId: string | null;
   draft: InteractionDraftState;
   contextualActionRequest: ContextualActionRequest | null;
   zoneOpacityPreview: ZoneOpacityPreview | null;
@@ -151,6 +153,7 @@ const initialState: InteractionState = {
   dragActionPreview: null,
   edgeTool: DEFAULT_EDGE_PRESET,
   selection: initialSelection,
+  initiativeEntrySelectionId: null,
   draft: initialDraft,
   contextualActionRequest: null,
   zoneOpacityPreview: null,
@@ -170,6 +173,7 @@ function replaceSelectedIds(
   ids: string[]
 ) {
   const selectedEntityType = ids.length > 0 ? entityType : null;
+  state.initiativeEntrySelectionId = null;
   state.selection.selectedEntityType = selectedEntityType;
   state.selection.selectedIds = ids;
   if (state.audioPaintBrush && state.audioPaintBrush.entityType !== selectedEntityType) {
@@ -366,10 +370,22 @@ export const interactionSlice = createSlice({
     clearSelection(state) {
       state.namePreview = null; state.rulerPropertiesId = null; state.rulerAppearancePreview = null;
       state.selection = initialSelection;
+      state.initiativeEntrySelectionId = null;
       state.audioPaintBrush = null;
       state.contextualActionRequest = null;
       state.zoneOpacityPreview = null;
       state.zoneColorPreview = null;
+    },
+    selectInitiativeEntry(state, { payload }: PayloadAction<string>) {
+      state.selection = initialSelection;
+      state.namePreview = null;
+      state.rulerPropertiesId = null;
+      state.rulerAppearancePreview = null;
+      state.audioPaintBrush = null;
+      state.contextualActionRequest = null;
+      state.zoneOpacityPreview = null;
+      state.zoneColorPreview = null;
+      state.initiativeEntrySelectionId = payload;
     },
     setDragActionPreview(
       state,
@@ -434,8 +450,13 @@ export const interactionSlice = createSlice({
     }
   },
   extraReducers: builder => {
-    builder.addCase(loadEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; });
-    builder.addCase(resetEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; });
+    builder.addCase(commitEncounterChange, (state, { payload }) => {
+      if (state.initiativeEntrySelectionId && !getInitiativeEntry(payload.nextEncounter, state.initiativeEntrySelectionId)) {
+        state.initiativeEntrySelectionId = null;
+      }
+    });
+    builder.addCase(loadEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; });
+    builder.addCase(resetEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; });
   }
 });
 
@@ -462,6 +483,7 @@ export const {
   requestContextualAction,
   resetInteractionState,
   selectEntity,
+  selectInitiativeEntry,
   setActiveTool,
   setTouchMultiSelect,
   setDragActionPreview,

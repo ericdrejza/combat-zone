@@ -41,13 +41,13 @@ describe("initiative health statuses", () => {
   it("skips dead entries on Start and in both directions, including round boundaries", () => {
     let state = updateActorStatus(updateActorStatus(encounter(), "a", 0), "c", 0);
     state = startInitiative(state);
-    expect(state.initiativeTracker.currentActorId).toBe("b");
+    expect(state.initiativeTracker.currentEntryId).toBe("b");
     expect(retreatInitiative(state)).toBe(state);
     const next = advanceInitiative(state);
-    expect(next.initiativeTracker.currentActorId).toBe("d");
+    expect(next.initiativeTracker.currentEntryId).toBe("d");
     exactHistory(state, next);
     const wrapped = advanceInitiative(next);
-    expect(wrapped.initiativeTracker).toMatchObject({ currentActorId: "b", currentRound: 2 });
+    expect(wrapped.initiativeTracker).toMatchObject({ currentEntryId: "b", currentRound: 2 });
     expect(retreatInitiative(wrapped).initiativeTracker).toEqual(next.initiativeTracker);
     exactHistory(next, wrapped);
     exactHistory(wrapped, retreatInitiative(wrapped));
@@ -57,7 +57,7 @@ describe("initiative health statuses", () => {
     const started = startInitiative(encounter());
     const dead = updateActorStatus(started, "a", 0);
     expect(dead.initiativeTracker).toBe(started.initiativeTracker);
-    expect(advanceInitiative(dead).initiativeTracker.currentActorId).toBe("b");
+    expect(advanceInitiative(dead).initiativeTracker.currentEntryId).toBe("b");
     exactHistory(started, dead);
   });
 
@@ -66,10 +66,10 @@ describe("initiative health statuses", () => {
     for (const id of state.actors.allIds) state = updateActorStatus(state, id, 0);
     expect(advanceInitiative(state)).toBe(state);
     expect(retreatInitiative(state)).toBe(state);
-    const inactive = { ...state, initiativeTracker: { ...state.initiativeTracker, currentActorId: null, currentRound: null } };
+    const inactive = { ...state, initiativeTracker: { ...state.initiativeTracker, currentEntryId: null, currentRound: null } };
     expect(startInitiative(inactive)).toBe(inactive);
     state = updateActorStatus(state, "a", 1);
-    expect(advanceInitiative(state).initiativeTracker).toMatchObject({ currentActorId: "a", currentRound: 2 });
+    expect(advanceInitiative(state).initiativeTracker).toMatchObject({ currentEntryId: "a", currentRound: 2 });
     expect(retreatInitiative(advanceInitiative(state)).initiativeTracker).toEqual(state.initiativeTracker);
   });
 

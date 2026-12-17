@@ -24,7 +24,8 @@ export function useInitiativeActions() {
   function commitInitiativeChange(
     actionType: string,
     payload: JsonObject,
-    nextEncounter: EncounterState
+    nextEncounter: EncounterState,
+    onCommit?: (committed: EncounterState) => void
   ) {
     if (nextEncounter === encounter) return;
 
@@ -42,20 +43,21 @@ export function useInitiativeActions() {
             nextEncounter: resolved.nextEncounter
           })
         );
+        onCommit?.(resolved.nextEncounter);
       }
     };
 
     void consumeEncounterChange(prepared, encounter, dispatch, handlePrepared);
   }
 
-  function logInvalidInitiativeValue(actorId: string, input: string) {
+  function logInvalidInitiativeValue(target: JsonObject, input: string) {
     const numericInput = Number(input);
     logEncounterValidationFailure(dispatch, encounter, {
       actionType: "initiative.updateValue",
       code: "initiative.valueInvalid",
       message: `Initiative must be a whole number from ${INITIATIVE_MIN} through ${INITIATIVE_MAX}.`,
       payload: {
-        actorId,
+        ...target,
         initiative: Number.isFinite(numericInput) ? numericInput : input
       }
     });
