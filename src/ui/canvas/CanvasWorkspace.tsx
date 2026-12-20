@@ -92,6 +92,12 @@ export function CanvasWorkspace({
 }: CanvasWorkspaceProps) {
   const readBackground = useActorBackgroundPixel();
   const appearanceEncounter = useZoneColorPreview(encounter);
+  // Snapped polygons can differ from stored geometry for the entire drag.
+  // Keep those references stable while only the actor pointer changes.
+  const surfaceZones = useMemo(
+    () => actorSurfaceZones(appearanceEncounter.zones, getDisplayedPolygon, zoneDrag, zoneOpacityPreview),
+    [appearanceEncounter.zones, getDisplayedPolygon, zoneDrag, zoneOpacityPreview]
+  );
   const paintCursorClass = useCanvasPaintCursor();
   const colorSampler = useCanvasColorSampler(encounter, backgroundGridClip?.mediaPath);
   const dispatch = useDispatch();
@@ -233,7 +239,7 @@ export function CanvasWorkspace({
                 <EditorSceneOnly><g ref={setRulerHitTarget} aria-label="Ruler hit targets" className="outline-none" /></EditorSceneOnly>
                 <ActorLayer namePreview={namePreview}
                   audioDropActorId={audioDropTarget && audioDropTarget !== "encounter" && audioDropTarget.sectionType === "actor" ? audioDropTarget.selectedEntityId : undefined}
-                  surfaceZones={actorSurfaceZones(appearanceEncounter.zones, getDisplayedPolygon, zoneDrag, zoneOpacityPreview)}
+                  surfaceZones={surfaceZones}
                   activeToolId={calibrating ? "background" : activeToolId}
                   actorDrag={actorDrag}
                   placements={actorRenderPlacements}

@@ -1,7 +1,7 @@
 import { usePlayerAudience, useSceneId } from '@ui/player_view/PlayerSceneSource';
 import { useCanvasPreferences } from "@ui/canvas_preferences/useCanvasPreferences";
 import { useEdgeRoutes } from "./useEdgeRoutes";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { snapZonePolygon } from "@core/movement/zoneVertexSnapping";
 import { pendingEdgeRoute, temporaryEdgeRoute } from "./temporaryEdgeRoute";
 import { useEdgeFreePreview } from "./useEdgeFreePreview";
@@ -44,7 +44,7 @@ function pairKey(edge: Pick<Edge, "fromZoneId" | "toZoneId">) {
   return [edge.fromZoneId, edge.toZoneId].sort().join("<->");
 }
 
-export function EdgeLayer({ activeToolId, directManipulationZoneId = null, zoneEditPending = false, edgeDrag, edgeTool, encounter, canvasBackgroundLuminance, getDisplayedPolygon, selection }: Props) {
+export const EdgeLayer = memo(function EdgeLayer({ activeToolId, directManipulationZoneId = null, zoneEditPending = false, edgeDrag, edgeTool, encounter, canvasBackgroundLuminance, getDisplayedPolygon, selection }: Props) {
   const player = usePlayerAudience();
   const markerPrefix = useSceneId('');
   const { edgeThickness } = useInterfacePreferences();
@@ -174,4 +174,4 @@ export function EdgeLayer({ activeToolId, directManipulationZoneId = null, zoneE
     {!player && activeToolId === "edge" && previewEdge ? renderEdge(previewEdge, true) : null}
     {!player && freePreview ? <g className="pointer-events-none opacity-60"><defs><marker id="edge-preview-arrow" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" markerHeight={8 * edgeThickness} markerWidth={8 * edgeThickness} orient="auto-start-reverse" refX="7" refY="4"><path d="M 0 0 L 8 4 L 0 8 z" fill={edgeColor} /></marker></defs><motion.path className="fill-none" d={freePreview} data-edge-free-preview="true" initial={false} markerEnd="url(#edge-preview-arrow)" markerStart={edgeTool.directionality === "bilateral" ? "url(#edge-preview-arrow)" : undefined} stroke={edgeColor} strokeDasharray="6 5" strokeWidth={edgeThickness + 1} /></g> : null}
   </>;
-}
+});

@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { motion } from "motion/react";
+import { cancelFrame, frame, motion } from "motion/react";
 
 import type { EncounterState } from "@core/encounter/types";
 import { ACTOR_LAYOUT_GROUP_COLORS } from "@entities/actor/actorVisuals";
@@ -7,6 +7,7 @@ import { useCanvasPreferences } from "@ui/canvas_preferences/useCanvasPreference
 import type { ActorDragState } from "./canvasInteractionTypes";
 import type { ActorRenderPlacement } from "./actors/actorCanvasLayout";
 import { getTextColorForLuminance, getZoneNameTextColor } from "./canvasLuminance";
+import { DIRECT_MANIPULATION_TRANSITION } from "./canvasMotion";
 import { ActorVisual } from "./actors/ActorVisual";
 import { ActorTrim } from "./actors/ActorTrim";
 import { getDraggedPoint } from "./actors/actorDragPoint";
@@ -14,16 +15,43 @@ import { useActorBackgroundPixel } from './actors/ActorSurfaceProvider';
 import { createActorSurfaceContrast } from './actors/actorSurfaceContrast';
 import { useRegisteredSceneMotion } from '@ui/player_view/LiveSceneMotion';
 import type { LayoutPoint } from '@core/layout/types';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 
 /** The portal must follow the original token's live track, including its first drag frame. */
 function ActorDragPosition({ actorId, target, children }: { actorId: string; target: LayoutPoint; children: ReactNode }) {
   const x = useRegisteredSceneMotion<number>(`actor-${actorId}-x`);
   const y = useRegisteredSceneMotion<number>(`actor-${actorId}-y`);
   const position = x && y ? { x, y } : undefined;
-  return <motion.g initial={false} style={position} animate={position ? undefined : target} transition={{ duration: 0 }}>
+  return <motion.g initial={false} style={position} animate={position ? undefined : target} transition={DIRECT_MANIPULATION_TRANSITION}>
     {children}
   </motion.g>;
+}
+
+/** Read layout before Motion writes transforms. Doing this inside every React
+ * pointer render can force layout of the entire newly selected panel tree. */
+function DragViewport({ canvas, children }: { canvas: SVGSVGElement; children: ReactNode }) {
+  const [bounds, setBounds] = useState(() => canvas.getBoundingClientRect());
+  useLayoutEffect(() => {
+    const measure = () => {
+      const next = canvas.getBoundingClientRect();
+      if (next.left !== bounds.left || next.top !== bounds.top ||
+          next.width !== bounds.width || next.height !== bounds.height) setBounds(next);
+    };
+    frame.read(measure, true);
+    return () => cancelFrame(measure);
+  }, [canvas, bounds]);
+
+  return (
+    <svg
+      aria-hidden="true"
+      data-actor-drag-visual
+      className="pointer-events-none [&_*]:pointer-events-none fixed z-[90] overflow-visible"
+      style={{ left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height }}
+      viewBox={canvas.getAttribute("viewBox") ?? undefined}
+    >
+      {children}
+    </svg>
+  );
 }
 
 type Props = {
@@ -43,16 +71,8 @@ export function CanvasActorDragVisual({
   const { preferences } = useCanvasPreferences();
   const readBackground = useActorBackgroundPixel();
   if (!drag?.hasMoved || drag.phase === "returning" || !canvas) return null;
-  const bounds = canvas.getBoundingClientRect();
-
   return createPortal(
-    <svg
-      aria-hidden="true"
-      data-actor-drag-visual
-      className="pointer-events-none [&_*]:pointer-events-none fixed z-[90] overflow-visible"
-      style={{ left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height }}
-      viewBox={canvas.getAttribute("viewBox") ?? undefined}
-    >
+    <DragViewport canvas={canvas}>
       {placements.filter(p => drag.actorIds.includes(p.actor.id)).map(({ actor, point, radius }) => {
         const target = getDraggedPoint(actor.id, point, drag);
         const colors = ACTOR_LAYOUT_GROUP_COLORS[actor.layoutGroup];
@@ -70,6 +90,7 @@ export function CanvasActorDragVisual({
               {artworkClipId => (
                 <ActorVisual
                   actor={actor}
+                  floating
                   artworkClipId={artworkClipId}
                   clipId={`drag-visual-${actor.id}`}
                   fillColor={colors.fill}
@@ -81,7 +102,7 @@ export function CanvasActorDragVisual({
                   showFactionOutline={showFactionOutlines}
                   showResourceBars
                   showConditions
-                  transition={{ duration: 0 }}
+                  transition={DIRECT_MANIPULATION_TRANSITION}
                   projectionRotation={encounter.grid.type === "isometric" && preferences.projectIsometricTokens
                     ? encounter.grid.rotation : undefined}
                   projectionAngle={encounter.grid.isometricAngle}
@@ -91,7 +112,7 @@ export function CanvasActorDragVisual({
           </ActorDragPosition>
         );
       })}
-    </svg>,
+    </DragViewport>,
     canvas.ownerDocument.body
   );
 }

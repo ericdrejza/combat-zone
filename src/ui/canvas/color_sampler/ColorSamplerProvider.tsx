@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@store/store';
 
@@ -33,11 +33,12 @@ export function ColorSamplerProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', escape, true);
     return () => window.removeEventListener('keydown', escape, true);
   }, [session, cancel]);
-  return <Context.Provider value={{ session, error, cancel,
+  const value = useMemo<Sampler>(() => ({ session, error, cancel,
     toggle: next => { setError(null); const value = current.current?.key === next.key ? null : next; current.current = value; setSession(value); },
     choose: (expected, value) => { if (current.current !== expected) return; cancel(); expected.pick(value); },
     fail: expected => { if (current.current !== expected) return; cancel(); setError('This background does not allow reading its pixels.'); }
-  }}>{children}</Context.Provider>;
+  }), [session, error, cancel]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
 export const useColorSampler = () => useContext(Context);

@@ -10,13 +10,16 @@ export function actorSurfaceZones(
   drag: ZoneDragState | null,
   opacityPreview: { zoneId: string; opacity: number } | null
 ): EncounterState['zones'] {
-  return { ...zones, byId: Object.fromEntries(zones.allIds.map(id => {
+  let changed = false;
+  const byId = Object.fromEntries(zones.allIds.map(id => {
     const zone = zones.byId[id];
     const zoneDrag = drag?.zoneId === id ? drag : null;
     const polygon = zoneDrag?.phase === 'dragging' ? zoneDrag.originalPolygon : getDisplayedPolygon(zone);
-    return [id, { ...zone,
-      polygon: displayedZoneDragPolygon(polygon, zoneDrag),
-      opacity: opacityPreview?.zoneId === id ? opacityPreview.opacity : zone.opacity
-    }];
-  })) };
+    const displayedPolygon = displayedZoneDragPolygon(polygon, zoneDrag);
+    const opacity = opacityPreview?.zoneId === id ? opacityPreview.opacity : zone.opacity;
+    if (displayedPolygon === zone.polygon && opacity === zone.opacity) return [id, zone];
+    changed = true;
+    return [id, { ...zone, polygon: displayedPolygon, opacity }];
+  }));
+  return changed ? { ...zones, byId } : zones;
 }

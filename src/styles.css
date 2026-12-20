@@ -85,8 +85,10 @@ body {
   display: none;
 }
 
-/* Descendant cursor utilities must not replace active drag feedback. */
-html.actor-drag-grabbing, html.actor-drag-grabbing * {
+/* Every hit target must already have the drag cursor before the pointer enters
+   it. Hover state can lag behind the browser's cursor hit test. */
+html[data-drag-grabbing],
+html[data-drag-grabbing] * {
   cursor: grabbing !important;
 }
 

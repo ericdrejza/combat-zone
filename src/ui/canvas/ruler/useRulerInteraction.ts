@@ -2,7 +2,8 @@ import { coneAngleHandle, draggedConeAngle, type ConeAngleHandleGeometry } from 
 import type { RootState } from '@store/store';
 import { selectRulerDraft } from '@interaction/rulerState';
 import { useRulerDragFrame } from './useRulerDragFrame';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useGrabbingCursor } from '@hooks/useGrabbingCursor';
 import { useDispatch, useStore } from 'react-redux';
 import type { PointerEvent } from 'react';
 import type { EncounterState } from '@core/encounter/types';
@@ -30,6 +31,12 @@ export function useRulerInteraction(input: Input) {
   const store = useStore<RootState>();
   const { schedule, flush, cancel } = useRulerDragFrame();
   const [directManipulation, setDirectManipulation] = useState(false);
+  const [pointGrabbed, setPointGrabbed] = useState(false);
+  useGrabbingCursor(pointGrabbed);
+  const endPointManipulation = useCallback(() => {
+    setDirectManipulation(false);
+    setPointGrabbed(false);
+  }, []);
   const dispatch = useDispatch(), current = useRef(input); current.current = input;
   const [hover, setHover] = useState<LayoutPoint | null>(null), hoverRef = useRef<LayoutPoint | null>(null);
   const edit = useRef<PointEdit | null>(null);
@@ -44,7 +51,7 @@ export function useRulerInteraction(input: Input) {
   }
   function preview(point: LayoutPoint | null) { hoverRef.current = point; setHover(point); }
   function pickUpLastPoint(point?: LayoutPoint) {
-    cancel(); setDirectManipulation(false);
+    cancel(); endPointManipulation();
     const draft = current.current.draft;
     if (!draft?.points.length) return;
     const remaining = draft.points.slice(0, -1), last = draft.points.at(-1)!;
@@ -60,10 +67,10 @@ export function useRulerInteraction(input: Input) {
     flush();
     const { active } = current.current, draft = selectRulerDraft(store.getState());
     if (!active || !draft || draft.points.length < 2 || !draft.points.every(canPlace)) return;
-    dispatch(lockRulerDraft([...draft.points])); preview(null); edit.current = null; setDirectManipulation(false);
+    dispatch(lockRulerDraft([...draft.points])); preview(null); edit.current = null; endPointManipulation();
   }
   useEffect(() => {
-    function clear() { cancel(); setDirectManipulation(false); edit.current = null; hoverRef.current = null; setHover(null); dispatch(setRulerDraft(null)); }
+    function clear() { cancel(); endPointManipulation(); edit.current = null; hoverRef.current = null; setHover(null); dispatch(setRulerDraft(null)); }
     const key = (event: KeyboardEvent) => {
       if (!current.current.active || ignoreShortcut(event)) return;
       if (event.key === 'Escape') { event.preventDefault(); clear(); }
@@ -76,8 +83,8 @@ export function useRulerInteraction(input: Input) {
     window.addEventListener(LOCK_RULER_EVENT, lock);
     window.addEventListener(TOUCH_NAVIGATION_START_EVENT, clear);
     return () => { window.removeEventListener(REMOVE_RULER_POINT_EVENT, remove); window.removeEventListener(CLEAR_RULER_POINTS_EVENT, clear); window.removeEventListener('keydown', key, true); window.removeEventListener(LOCK_RULER_EVENT, lock); window.removeEventListener(TOUCH_NAVIGATION_START_EVENT, clear); };
-  }, [dispatch, cancel, flush, store]);
-  useEffect(() => { cancel(); setDirectManipulation(false); preview(null); edit.current = null; }, [input.active, input.encounter.id, input.options.shape, input.editingId, input.draft === null, cancel]);
+  }, [dispatch, cancel, flush, store, endPointManipulation]);
+  useEffect(() => { cancel(); endPointManipulation(); preview(null); edit.current = null; }, [input.active, input.encounter.id, input.options.shape, input.editingId, input.draft === null, cancel, endPointManipulation]);
   const canvas = {
     onPointerDown(event: PointerEvent<SVGElement>) {
       if (event.button !== 0) return;
@@ -108,7 +115,7 @@ export function useRulerInteraction(input: Input) {
     },
     onPointerLeave() { preview(null); },
     onContextMenu,
-    onPointerCancel() { cancel(); setDirectManipulation(false); edit.current = null; preview(null); dispatch(setRulerDraft(null)); }
+    onPointerCancel() { cancel(); endPointManipulation(); edit.current = null; preview(null); dispatch(setRulerDraft(null)); }
   };
   function pointHandlers(id: string | null, index: number) {
     function move(event: PointerEvent<SVGCircleElement>) {
@@ -169,18 +176,19 @@ export function useRulerInteraction(input: Input) {
         edit.current = { id, index, cone, pointerId: event.pointerId, history: store.getState().encounter, lastPoint: current.current.draft?.points[index] ?? anchor,
           start: { x: event.clientX, y: event.clientY }, anchor, moved: false,
           points: current.current.draft?.points.map(p => ({ ...p })) ?? [] };
+        setPointGrabbed(true);
         preview(null); event.currentTarget.setPointerCapture?.(event.pointerId);
       },
       onPointerMove: move,
       onPointerUp(event: PointerEvent<SVGCircleElement>) {
         if (event.button !== 0 || edit.current?.pointerId !== event.pointerId) return;
         if (edit.current.moved) move(event);
-        flush(); setDirectManipulation(false);
+        flush(); endPointManipulation();
         event.stopPropagation(); const clicked = edit.current && !edit.current.moved; edit.current = null; event.currentTarget.releasePointerCapture?.(event.pointerId);
         const draft = current.current.draft;
         if (clicked && (draft?.points.length ?? 0) >= 2) lock();
       },
-      onPointerCancel() { cancel(); setDirectManipulation(false); edit.current = null; },
+      onPointerCancel() { cancel(); endPointManipulation(); edit.current = null; },
       onContextMenu
     };
   }

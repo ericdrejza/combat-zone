@@ -93,7 +93,8 @@ export function PanelsShell({
           side={side}
         />
       ) : null}
-      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+      {/* Keep sibling panels at the same width when selection adds a scrollbar. */}
+      <div ref={scrollRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto pr-1 ${panels.length > 1 ? "[scrollbar-gutter:stable]" : ""}`}>
       {panels.map((panel, index) => {
         const stretch = panels.length === 1 && !panel.collapsed;
         const definition = getDockablePanelDefinition(panel.id);

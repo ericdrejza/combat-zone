@@ -2,8 +2,8 @@ import { gridStrokeStyle, regularGridEdgePath } from '@core/measurement/gridLine
 import { isometricSlope, isSquareTopology } from '@core/movement/gridProjection';
 import { resolveGridGeometry } from '@core/movement/gridScale';
 import { CompletedGridClip } from './CompletedGridClip';
-import { useId } from 'react';
-import { useSelector } from 'react-redux';
+import { memo, useId } from 'react';
+import { shallowEqual, useSelector } from 'react-redux';
 import type { RootState } from '@store/store';
 import type { EncounterState } from '@core/encounter/types';
 import { gridAngle } from '@core/movement/gridGeometry';
@@ -12,10 +12,19 @@ import { useInterfacePreferences } from '@ui/interface_preferences/InterfacePref
 import { WarpedGridLayer } from './WarpedGridLayer';
 
 /** A repeating SVG pattern avoids creating one DOM element per grid cell. */
-export function GridLayer({ encounter }: { encounter: EncounterState }) {
+export const GridLayer = memo(function GridLayer({ encounter }: { encounter: EncounterState }) {
   const { gridLineThickness } = useInterfacePreferences();
   const id = useId().replace(/:/g, '');
-  const { gridAppearancePreview, gridPreview, gridCalibrationActive, gridCalibrationPoints, gridCalibrationMode, gridCalibrationType } = useSelector((state: RootState) => state.interaction);
+  const { gridAppearancePreview, gridPreview, gridCalibrationActive, gridCalibrationPoints, gridCalibrationMode, gridCalibrationType } = useSelector(
+    ({ interaction }: RootState) => ({
+      gridAppearancePreview: interaction.gridAppearancePreview,
+      gridPreview: interaction.gridPreview,
+      gridCalibrationActive: interaction.gridCalibrationActive,
+      gridCalibrationPoints: interaction.gridCalibrationPoints,
+      gridCalibrationMode: interaction.gridCalibrationMode,
+      gridCalibrationType: interaction.gridCalibrationType
+    }), shallowEqual
+  );
   const draftGrid = gridCalibrationActive ? { ...encounter.grid, type: gridCalibrationType } : encounter.grid;
   const alignmentPreview = gridCalibrationActive ? gridPreview : null;
   const geometry = alignmentPreview ?? (gridCalibrationActive && gridCalibrationMode === 'simple' ? calibrateGrid(draftGrid, gridCalibrationPoints) : null) ?? resolveGridGeometry(draftGrid);
@@ -39,4 +48,4 @@ export function GridLayer({ encounter }: { encounter: EncounterState }) {
     </pattern></defs>
     <rect width={encounter.canvasSize.width} height={encounter.canvasSize.height} fill={`url(#${id})`} opacity={grid.opacity} />
   </g>;
-}
+});

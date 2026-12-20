@@ -32,9 +32,6 @@ export function useAudioCueAssignment() {
   const generation = useRef(0);
   const encounter = useSelector((state: RootState) => state.encounter.present);
   const audioLibrary = useSelector((state: RootState) => state.library.sections.audio);
-  const activeToolId = useSelector((state: RootState) => state.interaction.activeToolId);
-  const encounterCueType = useSelector((state: RootState) => state.interaction.audioTool.encounterCueType);
-  const selection = useSelector((state: RootState) => state.interaction.selection);
   const createCues = useAudioCueCreation();
   const playback = useAudioPlayback();
   const [pending, setPending] = useState<Pending | null>(null);
@@ -42,6 +39,9 @@ export function useAudioCueAssignment() {
   useEffect(() => { generation.current += 1; return () => { generation.current += 1; }; }, [encounter.id]);
 
   function requestDestination(node: LibraryNode, target?: Pick<DestinationRequest, "sectionType" | "selectedEntityId">) {
+    // Selection is needed only when assigning audio. Reading it here avoids
+    // rerendering the application shell during unrelated canvas gestures.
+    const { activeToolId, audioTool: { encounterCueType }, selection } = store.getState().interaction;
     const sectionType = target?.sectionType ?? getAudioScope(selection);
     const cueType = sectionType !== "encounter" ? "effect" : activeToolId === "audio" ? encounterCueType : "track";
     const selectedEntityId = target ? target.selectedEntityId

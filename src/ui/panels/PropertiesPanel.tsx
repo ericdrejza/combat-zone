@@ -1,5 +1,6 @@
 import { RulerPropertiesPanel } from './RulerPropertiesPanel';
 import { selectRulerPropertiesArtifact } from '@interaction/rulerState';
+import { usePanelSelectionType } from "./usePanelSelectionType";
 import { useSelector } from "react-redux";
 
 import type { LibrarySectionId } from "@library/types";
@@ -32,6 +33,7 @@ export function PropertiesPanel({
 }: PropertiesPanelProps) {
   const ruler = useSelector(selectRulerPropertiesArtifact);
   const selection = useSelector((state: RootState) => state.interaction.selection);
+  const type = usePanelSelectionType(selection.selectedEntityType);
   const activeToolId = useSelector(
     (state: RootState) => state.interaction.activeToolId
   );
@@ -58,7 +60,7 @@ export function PropertiesPanel({
     );
   }
 
-  if (selection.selectedEntityType === "actor") {
+  if (type === "actor") {
     return (
       <ActorPropertiesPanel
         onOpenTokenLibrary={(location) =>
@@ -71,11 +73,11 @@ export function PropertiesPanel({
     );
   }
 
-  if (selection.selectedEntityType === "engagement") {
+  if (type === "engagement") {
     return <EngagementPropertiesPanel />;
   }
 
-  if (selection.selectedEntityType === "edge") {
+  if (type === "edge") {
     return <EdgePropertiesPanel />;
   }
 

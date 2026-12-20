@@ -9,7 +9,7 @@ import { snapZonePolygon, translateSnappedZone } from '@core/movement/zoneVertex
 import { nearestGridVertex } from '@core/movement/gridTopology';
 import { handleSpatialActorMouseUp } from './spatialActorMouseUp';
 import type { MouseEvent, PointerEvent } from 'react';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import type { LayoutPoint } from '@core/layout/types';
 import type { Zone } from '@entities/zone/types';
@@ -113,7 +113,7 @@ export function useCanvasPointerHandlers(input: PointerHandlerInput) {
     if (!encounter.movementRules.zoneLocked && actorDrag?.phase === 'dragging') setActorDrag(null);
   }, [encounter]);
 
-  const getDisplayedPolygon = (zone: Zone) => {
+  const getDisplayedPolygon = useCallback((zone: Zone) => {
     if (zoneDrag?.zoneId === zone.id && zoneDrag.phase === 'dragging') {
       return translateSnappedZone(encounter, { ...zone, polygon: zoneDrag.originalPolygon }, {
         x: zoneDrag.current.x - zoneDrag.start.x, y: zoneDrag.current.y - zoneDrag.start.y
@@ -126,7 +126,7 @@ export function useCanvasPointerHandlers(input: PointerHandlerInput) {
     return vertexDrag?.zoneId === zone.id && vertexDrag.rotation === undefined
       ? snapZoneResizePolygon(encounter, displayed, vertexDrag.vertexIndex)
       : snapZonePolygon(encounter, displayed);
-  };
+  }, [encounter, zoneDrag, vertexDrag]);
   const finishCanvasInteraction = useCanvasMouseUpHandler({
     ...input,
     getDisplayedPolygon

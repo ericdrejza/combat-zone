@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useCallback, type ReactNode } from 'react';
 import { useTheme } from '@ui/theme/ThemeProvider';
 import { CANVAS_BACKGROUND_COLORS } from '@ui/canvas/canvasConstants';
 import type { BackgroundPixelReader } from './actorSurfaceContrast';
@@ -11,7 +11,8 @@ export function ActorSurfaceProvider({ readBackground, children }: {
   children: ReactNode;
 }) {
   const { theme } = useTheme();
-  return <Context.Provider value={readBackground ?? (() => CANVAS_BACKGROUND_COLORS[theme])}>
+  const fallback = useCallback(() => CANVAS_BACKGROUND_COLORS[theme], [theme]);
+  return <Context.Provider value={readBackground ?? fallback}>
     {children}
   </Context.Provider>;
 }

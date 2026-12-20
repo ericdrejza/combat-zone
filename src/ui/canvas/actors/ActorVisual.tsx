@@ -9,7 +9,7 @@ import { ActorSelectionOutline } from './ActorSelectionOutline';
 import { actorSelectionSampleOffsets, type ActorSurfaceContrast } from './actorSurfaceContrast';
 import { actorLabelOffset } from './actorLabelGeometry';
 import { motion, type Transition } from "motion/react";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 
 import type { Actor } from "@entities/actor/types";
 import { getReadableTextColor } from "../canvasLuminance";
@@ -23,6 +23,7 @@ import { ActorProjection } from './ActorProjection';
 
 type ActorVisualProps = {
   hidden?: boolean;
+  floating?: boolean;
   audioDropTargeted?: boolean;
   actor: Actor;
   displayName?: string;
@@ -50,6 +51,7 @@ type ActorVisualProps = {
 export const ActorVisual = memo(function ActorVisual({
   actor,
   hidden = false,
+  floating = false,
   audioDropTargeted = false,
   displayName = actor.name,
   showResourceBars = false,
@@ -66,9 +68,6 @@ export const ActorVisual = memo(function ActorVisual({
   transition,
   projectionRotation, projectionAngle
 }: ActorVisualProps) {
-  const innerRadius = Math.max(radius - (actor.shape === 'transparent' ? 0 : 3), 1);
-  const focus = actor.shape === "transparent" ? undefined : actor.imageFocus;
-  const imageBox = focus ? focusImageBox(focus) : { x: 0, y: 0, width: 1, height: 1 };
   const tokenContrastColor = getReadableTextColor(fillColor);
   const selectionRadius = radius + 5;
   const factionRadius = radius + 9;
@@ -108,13 +107,15 @@ export const ActorVisual = memo(function ActorVisual({
       transition={transition} />
   ) : null;
 
-  return (
-    <g visibility={hidden ? "hidden" : undefined}>
-      {projectionRotation !== undefined || actor.shape === 'transparent' ? actor.shape !== 'circle'
-        ? <rect x={-radius} y={-radius} width={radius * 2} height={radius * 2} fill="transparent" pointerEvents="all" data-actor-logical-hit-area />
-        : <circle r={radius} fill="transparent" pointerEvents="all" data-actor-logical-hit-area /> : null}
+  // Contrast changes along a drag affect labels and outlines. Keep the
+  // underlying image, clip and projected shape out of those updates.
+  const artwork = useMemo(() => {
+    const innerRadius = Math.max(radius - (actor.shape === 'transparent' ? 0 : 3), 1);
+    const focus = actor.shape === "transparent" ? undefined : actor.imageFocus;
+    const imageBox = focus ? focusImageBox(focus) : { x: 0, y: 0, width: 1, height: 1 };
+    return (
       <g clipPath={artworkClipId ? `url(#${artworkClipId})` : undefined}>
-      <ActorProjection rotation={projectionRotation} angle={projectionAngle} transition={transition}>
+      <ActorProjection rotation={projectionRotation} angle={projectionAngle} transition={transition} floating={floating}>
       {actor.shape === "transparent" ? null : actor.shape === "rectangle" ? (
         <motion.rect
           fill={fillColor}
@@ -202,8 +203,19 @@ export const ActorVisual = memo(function ActorVisual({
       ) : null}
       </ActorProjection>
       </g>
+    );
+  }, [actor, actorBorderThickness, artworkClipId, clipId, enableAssetAnimation, floating,
+    fillColor, imageUrl, isVideo, projectionAngle, projectionRotation, radius,
+    renderedImageUrl, selected, tokenContrastColor, transition]);
+
+  return (
+    <g visibility={hidden ? "hidden" : undefined}>
+      {projectionRotation !== undefined || actor.shape === 'transparent' ? actor.shape !== 'circle'
+        ? <rect x={-radius} y={-radius} width={radius * 2} height={radius * 2} fill="transparent" pointerEvents="all" data-actor-logical-hit-area />
+        : <circle r={radius} fill="transparent" pointerEvents="all" data-actor-logical-hit-area /> : null}
+      {artwork}
       {!selected ? tokenName : null}
-      <ActorProjection rotation={projectionRotation} angle={projectionAngle} transition={transition}>
+      <ActorProjection rotation={projectionRotation} angle={projectionAngle} transition={transition} floating={floating}>
       {audioDropTargeted ? <g
         aria-hidden="true"
         className="audio-drop-glow pointer-events-none fill-none stroke-current"

@@ -10,6 +10,7 @@ import type { Edge, EdgeRoutePreferences } from "@entities/edge/types";
 import type { RootState } from "@store/store";
 import { usePersistence } from "@ui/persistence/PersistenceProvider";
 import { useStatusActions } from "@ui/status/useStatusActions";
+import { useGrabbingCursor } from "@hooks/useGrabbingCursor";
 
 const DEFAULT = { flipped: false, curvature: 1 };
 const same = (a: EdgeRoutePreferences, b: EdgeRoutePreferences) => a.flipped === b.flipped && Math.abs(a.curvature - b.curvature) < 1e-6;
@@ -29,6 +30,8 @@ export function useEdgeRouteEditing({ edge, enabled, getPath, baselineData, curv
   const commit = useStatusActions();
   const store = useStore<RootState>();
   const [draft, setDraft] = useState<{ preferences: EdgeRoutePreferences; data: string }>();
+  const [grabbing, setGrabbing] = useState(false);
+  useGrabbingCursor(grabbing);
   const pendingMove = useRef<() => void>();
   const flushMove = useCallback(() => {
     const pending = pendingMove.current;
@@ -52,11 +55,11 @@ export function useEdgeRouteEditing({ edge, enabled, getPath, baselineData, curv
     return { ...handle, point: { x: handle.point.x + handle.normal.x * handle.offset * (factor - 1), y: handle.point.y + handle.normal.y * handle.offset * (factor - 1) } };
   });
   useEffect(() => {
-    if (!editable) { clearMove(); gesture.current = undefined; setDraft(undefined); }
+    if (!editable) { clearMove(); gesture.current = undefined; setDraft(undefined); setGrabbing(false); }
   }, [editable, clearMove]);
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && gesture.current) { event.stopPropagation(); clearMove(); gesture.current = undefined; setDraft(undefined); }
+      if (event.key === "Escape" && gesture.current) { event.stopPropagation(); clearMove(); gesture.current = undefined; setDraft(undefined); setGrabbing(false); }
     };
     window.addEventListener("keydown", cancel);
     return () => { clearMove(); window.removeEventListener("keydown", cancel); };
@@ -68,6 +71,7 @@ export function useEdgeRouteEditing({ edge, enabled, getPath, baselineData, curv
     suppressClick.current = Boolean(handle);
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = { pointerId: event.pointerId, handle, baseline: baselineData, space: curveSpace, maxima, initial: preferences, latest: preferences, snapshot: store.getState().encounter.present };
+    setGrabbing(true);
   }
   function move(event: ReactPointerEvent<SVGElement>) {
     const current = gesture.current;
@@ -126,6 +130,7 @@ export function useEdgeRouteEditing({ edge, enabled, getPath, baselineData, curv
     if (!cancel) flushMove();
     clearMove();
     gesture.current = undefined;
+    setGrabbing(false);
     if (cancel || same(current.initial, current.latest)) { setDraft(undefined); return; }
     void commit("edge.adjustRoute", { edgeIds: [edge.id], routePreferences: current.latest }, state => {
       const target = state.edges.byId[edge.id];

@@ -19,7 +19,7 @@ import { StatusLauncherButton } from "@ui/panels/status_panel/StatusLauncherButt
 import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-import { useSelector } from "react-redux";
+import { useSelector, useStore } from "react-redux";
 
 import { selectRulerPropertiesArtifact } from "@interaction/rulerState";
 import { setActiveTool } from "@interaction/interactionState";
@@ -130,8 +130,7 @@ function AppContent() {
   );
   const encounter = useSelector((state: RootState) => state.encounter.present);
   const library = useSelector((state: RootState) => state.library);
-  const selection = useSelector((state: RootState) => state.interaction.selection);
-  const hasRulerRenameTarget = useSelector((state: RootState) => Boolean(selectRulerPropertiesArtifact(state)));
+  const store = useStore<RootState>();
   const compactLayout = useCompactLayout();
   const visualViewport = useVisualViewportRect();
   const panelLayout = encounter.panelLayout;
@@ -211,6 +210,9 @@ function AppContent() {
         return;
       }
 
+      const state = store.getState();
+      const selection = state.interaction.selection;
+      const hasRulerRenameTarget = Boolean(selectRulerPropertiesArtifact(state));
       if (
         matchesKeybind(event, bindings["actor.rename"]) &&
         (hasRulerRenameTarget ||
@@ -239,7 +241,7 @@ function AppContent() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [bindings, dispatch, selection, hasRulerRenameTarget, persistenceUi]);
+  }, [bindings, dispatch, store, persistenceUi]);
 
   function mapLibraryPanel(
     layout: PanelLayout,

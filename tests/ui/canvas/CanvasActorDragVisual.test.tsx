@@ -64,3 +64,16 @@ it("maps the floating token to the same SVG coordinates as the cropped workspace
     "viewBox", input.canvas.getAttribute("viewBox")
   );
 });
+
+it("does not force a new viewport measurement for every pointer update", () => {
+  const input = props();
+  const measure = vi.spyOn(input.canvas, "getBoundingClientRect");
+  const view = render(<CanvasActorDragVisual {...input} />);
+  measure.mockClear();
+  for (const x of [168, 306, 495, 723]) {
+    const drag = { ...input.drag, current: { x, y: 120 } };
+    view.rerender(<CanvasActorDragVisual {...input} drag={drag} />);
+    expect(tracks.at(-1)?.animate).toEqual(drag.current);
+  }
+  expect(measure).not.toHaveBeenCalled();
+});

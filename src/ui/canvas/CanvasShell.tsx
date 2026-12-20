@@ -299,7 +299,11 @@ export function CanvasShell({
     onDrop: handleAudioDrop
   });
 
-  useGrabbingCursor(actorDrag?.phase === "dragging" || Boolean(compactTransferPreview || audioTransfer.preview), canvasShellElement?.ownerDocument);
+  useGrabbingCursor(
+    actorDrag?.phase === "dragging" || zoneDrag?.phase === "dragging" ||
+      engagementDrag?.phase === "dragging" || Boolean(compactTransferPreview || audioTransfer.preview),
+    canvasShellElement?.ownerDocument
+  );
   useEncounterOperation(Boolean(actorDrag?.phase === "dragging" || actorDrag?.phase === "validating" || edgeDrag || zoneDrag?.phase === "dragging" || vertexDrag || shapeDraft || boxSelection || zoneDraftPoints.length || engagementDrag?.phase === "dragging" || compactTransferPreview || gridCalibrationActive || pendingAudioDrop));
 
   const polygonDraftColor = getTextColorForLuminance(

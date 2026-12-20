@@ -110,7 +110,10 @@ vi.mock("motion/react", async (importOriginal) => {
             if (typeof targetY === "number") {
               lastTarget.current.y = targetY;
             }
-            if (Array.isArray(animated.x) || Array.isArray(animated.y)) {
+            // A null first keyframe starts at the current position, rather than
+            // replaying a path from an explicitly supplied coordinate.
+            if ((Array.isArray(animated.x) && animated.x[0] !== null) ||
+                (Array.isArray(animated.y) && animated.y[0] !== null)) {
               lastMotionPath.current = JSON.stringify({
                 x: animated.x,
                 y: animated.y

@@ -60,6 +60,7 @@ function acquireResolvedSource(
   entry.refs += 1;
   const acquired = entry;
   return {
+    url: acquired.url,
     promise: acquired.promise,
     release: () => {
       acquired.refs = Math.max(0, acquired.refs - 1);
@@ -98,14 +99,22 @@ export function useResolvedImageSource(source: ImageAssetSource | null | undefin
   const resolutionKey = source ? sourceKey(source) : null;
   const sourceRef = useRef(source);
   sourceRef.current = source;
-  const [resolved, setResolved] = useState<string | null>(direct);
+  // A drag portal mounts while the canvas token still owns its image. Use
+  // that URL on the first paint instead of briefly mounting a fallback label.
+  const [resolved, setResolved] = useState<string | null>(() =>
+    resolver && resolutionKey ? resolvedByProvider.get(resolver)?.get(resolutionKey)?.url ?? direct : direct
+  );
 
   useEffect(() => {
     let cancelled = false;
-    setResolved(direct);
     const currentSource = sourceRef.current;
-    if (!currentSource || direct || !resolver) return;
+    if (!currentSource || direct || !resolver) {
+      setResolved(direct);
+      return;
+    }
     const acquired = acquireResolvedSource(resolver, currentSource);
+    setResolved(acquired.url);
+    if (acquired.url) return acquired.release;
     void acquired.promise.then((value) => {
       if (cancelled) return;
       setResolved(value);

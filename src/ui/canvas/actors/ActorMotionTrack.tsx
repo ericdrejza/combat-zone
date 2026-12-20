@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState
 } from "react";
@@ -8,8 +9,8 @@ import {
 import type { LayoutPoint } from "@core/layout/types";
 
 type MotionCoordinates = {
-  x: number | number[];
-  y: number | number[];
+  x: number | (number | null)[];
+  y: number | (number | null)[];
 };
 
 type ActorMotionTrackProps = {
@@ -65,16 +66,17 @@ export function ActorMotionTrack({
   if (leavingDirectManipulation) {
     pendingDirectReturnRef.current = true;
   }
-  directRef.current = direct;
+  // Strict Mode can render twice before the release is committed.
+  useLayoutEffect(() => { directRef.current = direct; }, [direct]);
 
   useEffect(() => {
     if (direct) {
       processedIncomingPoint.current = incomingPoint;
-      setTrack((current) =>
-        pointsMatch(current.target, target) && !current.pathStart
-          ? current
-          : { revision: current.revision + 1, target }
-      );
+      // Motion owns every pointer sample. Only retire an interrupted packing
+      // path here. The release branch records the next animation target.
+      if (track.pathStart) {
+        setTrack({ revision: track.revision + 1, target });
+      }
       return;
     }
 
@@ -113,12 +115,14 @@ export function ActorMotionTrack({
     target
   ]);
 
+  // A null first keyframe starts at the current MotionValue, even when the
+  // target equals the pre-drag animation target (for example, a snap-back).
   const coordinates = direct
     ? target
     : hasNewIncomingPoint && incomingPoint
       ? incomingPoint
       : pendingDirectReturnRef.current
-        ? target
+        ? { x: [null, target.x], y: [null, target.y] }
       : track.pathStart
         ? {
             x: [track.pathStart.x, track.target.x],

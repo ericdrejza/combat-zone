@@ -1,6 +1,6 @@
 import { useLiveSceneMotion } from '@ui/player_view/LiveSceneMotion';
 import { usePlayerAudience } from '@ui/player_view/PlayerSceneSource';
-import { createContext, useContext, useState, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { motion, useMotionValue, type MotionValue } from "motion/react";
 
@@ -12,7 +12,8 @@ const PositionContext = createContext<{ x: MotionValue<number>; y: MotionValue<n
 export function ActorOverlayLayers({ children }: { children: ReactNode }) {
   const [below, setBelow] = useState<SVGGElement | null>(null);
   const [above, setAbove] = useState<SVGGElement | null>(null);
-  return <LayerContext.Provider value={{ below, above }}>
+  const targets = useMemo(() => ({ below, above }), [below, above]);
+  return <LayerContext.Provider value={targets}>
     <g ref={setBelow} aria-label="Unselected actor overlays" />
     {children}
     <g ref={setAbove} aria-label="Selected actor overlays" />
@@ -26,7 +27,8 @@ export function ActorMotionGroup({ children, sceneMotionKey, ...props }: Compone
   const x = useLiveSceneMotion(`${key}-x`, localX);
   const y = useLiveSceneMotion(`${key}-y`, localY);
   const player = usePlayerAudience();
-  return <PositionContext.Provider value={{ x, y }}>
+  const position = useMemo(() => ({ x, y }), [x, y]);
+  return <PositionContext.Provider value={position}>
     <motion.g {...props} animate={player ? undefined : props.animate} style={{ ...props.style, x, y }}>{children}</motion.g>
   </PositionContext.Provider>;
 }

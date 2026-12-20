@@ -29,12 +29,17 @@ describe("ImageAssetResolver", () => {
 
     await waitFor(() => expect(first.result.current).toBe("blob:shared"));
     await waitFor(() => expect(second.result.current).toBe("blob:shared"));
+    // The floating drag token should see the artwork on its first render.
+    const preview = renderHook(() => useResolvedImageSource(source), { wrapper });
+    expect(preview.result.current).toBe("blob:shared");
     expect(resolver).toHaveBeenCalledTimes(1);
     expect(createObjectURL).toHaveBeenCalledTimes(1);
 
     first.unmount();
     expect(revokeObjectURL).not.toHaveBeenCalled();
     second.unmount();
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    preview.unmount();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:shared");
   });
 

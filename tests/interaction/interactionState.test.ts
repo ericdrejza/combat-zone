@@ -13,6 +13,12 @@ import reducer, {
 import { MVP_TOOLS } from "@interaction/tools/toolRegistry";
 
 describe("interaction engine", () => {
+  it("keeps selection subscribers idle when a drag reselects the same actor", () => {
+    const select = selectEntity({ entityType: "actor", ids: ["actor-1"] });
+    const state = reducer(reducer(undefined, setActiveTool("actor")), select);
+    expect(reducer(state, select).selection).toBe(state.selection);
+  });
+
   it("keeps touch multi-select as a session-only interaction modifier", () => {
     let state = reducer(undefined, setTouchMultiSelect(true));
     expect(state.touchMultiSelect).toBe(true);

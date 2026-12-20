@@ -175,7 +175,11 @@ function replaceSelectedIds(
   const selectedEntityType = ids.length > 0 ? entityType : null;
   state.initiativeEntrySelectionId = null;
   state.selection.selectedEntityType = selectedEntityType;
-  state.selection.selectedIds = ids;
+  const previous = state.selection.selectedIds;
+  // A drag can reselect the current actor. Keep selection subscribers idle.
+  if (previous.length !== ids.length || ids.some((id, index) => previous[index] !== id)) {
+    state.selection.selectedIds = ids;
+  }
   if (state.audioPaintBrush && state.audioPaintBrush.entityType !== selectedEntityType) {
     state.audioPaintBrush = null;
   }
