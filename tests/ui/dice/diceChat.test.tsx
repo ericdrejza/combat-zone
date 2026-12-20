@@ -163,9 +163,47 @@ it.each(["", "d20"])("None effects roll normally and never offer log application
   }
   await screen.findByRole("region", { name: "Roll result: 13" });
   const effectDialog = await screen.findByRole("dialog", { name: "Effect result: 13" });
+  expect(within(effectDialog).queryByRole("button", { name: /Apply (Damage|Healing)/ })).not.toBeInTheDocument();
   fireEvent.click(within(effectDialog).getByRole("button", { name: "Close dialog" }));
   expect(lastMessage().rolls?.at(-1)?.node.value).toBe(13);
   expect(screen.queryByRole("button", { name: "Apply Healing" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Apply Damage" })).not.toBeInTheDocument();
   expect(store.getState().encounter.present.rollApplications.allIds).toEqual([]);
+});
+
+it.each(["damage", "healing"] as const)("applies %s to a selected target from the effect result", async kind => {
+  const state = diceEncounter();
+  state.actors.byId.a.rollables!.byId.slash.effectKind = kind;
+  state.actors.byId.b.layoutGroup = "enemy";
+  store.dispatch(loadEncounterState(state));
+  setup(); send('@"Goblin Chief"/Slash');
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Check result: 16" })).getByRole("button", { name: "Success" }));
+  const label = kind === "damage" ? "Apply Damage" : "Apply Healing";
+  const effect = await screen.findByRole("dialog", { name: "Effect result: 11" });
+  fireEvent.click(within(effect).getByRole("button", { name: label }));
+  const picker = screen.getByRole("dialog", { name: label });
+  expect(screen.queryByRole("dialog", { name: "Effect result: 11" })).not.toBeInTheDocument();
+  expect(within(picker).getByRole("checkbox", { name: "Guard" })).not.toBeChecked();
+  fireEvent.click(within(picker).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Effect result: 11" })).getByRole("button", { name: label }));
+  const targetPicker = screen.getByRole("dialog", { name: label });
+  fireEvent.click(within(targetPicker).getByRole("checkbox", { name: "Guard" }));
+  fireEvent.click(within(targetPicker).getByRole("button", { name: label }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  const encounter = store.getState().encounter.present;
+  expect(encounter.actors.byId.b.hitPoints?.current).toBe(kind === "damage" ? 9 : 30);
+  expect(encounter.rollApplications.byId[encounter.rollApplications.allIds[0]]).toMatchObject({ resultId: lastMessage().rolls?.at(-1)?.id, actorId: "b", kind, amount: 11 });
+});
+
+it("defers an effect for later application from its log card", async () => {
+  setup(); send('@"Goblin Chief"/Slash');
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Check result: 16" })).getByRole("button", { name: "Success" }));
+  const effect = await screen.findByRole("dialog", { name: "Effect result: 11" });
+  const message = lastMessage();
+  fireEvent.click(within(effect).getByRole("button", { name: "Defer" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(lastMessage()).toEqual(message);
+  expect(store.getState().encounter.present.rollApplications.allIds).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Apply Damage" }));
+  expect(screen.getByRole("dialog", { name: "Apply Damage" })).toBeInTheDocument();
 });

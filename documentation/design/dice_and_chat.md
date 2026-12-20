@@ -127,9 +127,12 @@ checks resolve in a main-window host; pending results can also resume from chat
 cards. Successful checks and Rollables without a check open an Effect result
 dialog after the effect is rolled. Failed checks close without an effect result.
 The final dialog shows the effect total, result details, and header Reroll and
-Close controls. Reroll replaces only the effect roll using its actual formula,
-including one-use edits, and is unavailable once the result has an HP application
-in the current encounter or its undo/redo history.
+Close controls. Damage and healing effects also offer Defer and their matching
+Apply action. Defer retains the rolled effect in the Log for later application;
+Apply opens the existing target selection dialog. Reroll replaces only the
+effect roll using its actual formula, including one-use edits, and is unavailable
+once the result has an HP application in the current encounter or its undo/redo
+history.
 
 ### Chat completion and references
 

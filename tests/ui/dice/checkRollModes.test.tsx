@@ -64,8 +64,7 @@ it('rolls per target, resumes partial decisions, and applies a single effect to 
   await waitFor(() => expect(last().invocation?.phase).toBe('resolved'));
   expect(last().rolls?.map(result => result.role)).toEqual(['check', 'check', 'effect']);
   expect(screen.getByText('· Success')).toBeInTheDocument(); expect(screen.getByText('· Failure')).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Effect result: 11' })).getByRole('button', { name: 'Close dialog' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Apply Damage' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Effect result: 11' })).getByRole('button', { name: 'Apply Damage' }));
   const apply = screen.getByRole('dialog', { name: 'Apply Damage' });
   expect(within(apply).getByRole('checkbox', { name: 'Guard' })).toBeChecked();
   expect(within(apply).getByRole('checkbox', { name: 'Scout' })).not.toBeChecked();

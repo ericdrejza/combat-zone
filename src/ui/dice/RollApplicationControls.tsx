@@ -2,7 +2,7 @@ import { ApplyRollActorPicker, APPLY_FACTIONS } from "./ApplyRollActorPicker";
 import { RollApplicationAmount } from "./RollApplicationAmount";
 import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
 import { HeartMinus, HeartPlus, UsersRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector, useStore } from "react-redux";
 import type { RootState } from "@store/store";
 import type { ChatMessage } from "@core/chat/types";
@@ -23,10 +23,10 @@ export function RollApplicationControls({ message, result }: { message: ChatMess
   return <div className="flex flex-wrap items-center gap-2">
     {(!effectKind || effectKind === "damage") ? <DiceIconButton label="Apply Damage" disabled={readOnly} onClick={() => setKind("damage")}><HeartMinus className="h-4 w-4" /></DiceIconButton> : null}
     {(!effectKind || effectKind === "healing") ? <DiceIconButton label="Apply Healing" disabled={readOnly} onClick={() => setKind("healing")}><HeartPlus className="h-4 w-4" /></DiceIconButton> : null}
-    {kind ? <ApplyRollDialog key={kind} kind={kind} message={message} result={result} onClose={() => { previewDiceTarget(null); setKind(null); }} /> : null}
+    {kind ? <ApplyRollDialog key={kind} kind={kind} message={message} result={result} onClose={() => setKind(null)} /> : null}
   </div>;
 }
-function ApplyRollDialog({ kind, message, result, onClose }: { kind: "healing" | "damage"; message: ChatMessage; result: DiceResult; onClose: () => void }) {
+export function ApplyRollDialog({ kind, message, result, onClose, onApplied = onClose }: { kind: "healing" | "damage"; message: ChatMessage; result: DiceResult; onClose: () => void; onApplied?: () => void }) {
   const encounter = useSelector((s: RootState) => s.encounter.present);
   const session = useSelector((s: RootState) => s.encounterLog.encounterSession);
   const store = useStore<RootState>();
@@ -38,6 +38,7 @@ function ApplyRollDialog({ kind, message, result, onClose }: { kind: "healing" |
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => () => previewDiceTarget(null), []);
   const { readOnly } = usePersistence();
   const { rules } = useCombatPreferences();
   const commit = useStatusActions();
@@ -54,8 +55,8 @@ function ApplyRollDialog({ kind, message, result, onClose }: { kind: "healing" |
     setBusy(true); setError(""); setConfirm(false);
     const applications = eligible.map(a => ({ id: crypto.randomUUID(), resultId: result.id, actorId: a.id, kind, amount: Number(value(a.id)) }));
     try {
-      const applied = await commit("actor.adjustRollHitPoints", { applications, rules }, state => applyRollResult(state, applications, rules), () => store.getState().encounterLog.encounterSession === initialSession && !!store.getState().encounter.present.chatMessages.byId[message.id]);
-      if (applied) onClose(); else setError("No hit points changed. Check the current limits, targets, and validation messages.");
+      const applied = await commit("actor.adjustRollHitPoints", { applications, rules }, state => applyRollResult(state, applications, rules), () => store.getState().encounterLog.encounterSession === initialSession && !!store.getState().encounter.present.chatMessages.byId[message.id]?.rolls?.some(roll => roll.id === result.id));
+      if (applied) onApplied(); else setError("No hit points changed. Check the current limits, targets, and validation messages.");
     } catch (error) { setError(error instanceof Error ? error.message : "Could not apply result."); }
     finally { setBusy(false); }
   }

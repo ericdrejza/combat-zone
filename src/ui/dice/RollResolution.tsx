@@ -13,10 +13,9 @@ import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
 import { RollResultValue } from "./RollResultValue";
 import { readResultDetailsView } from "./dicePreferences";
 import { EffectResultDialog } from "./EffectResultDialog";
-import { DICE_BUTTON, DICE_INPUT, DiceIconButton } from "./DiceIconButton";
+import { DICE_BUTTON, DICE_DEFER_COLOR, DICE_INPUT, DiceIconButton } from "./DiceIconButton";
 import { rollWithPresentation } from "./rollWithPresentation";
 
-const DEFER_COLOR = "!border-blue-300 bg-blue-50 enabled:text-blue-700 enabled:hover:!bg-blue-100 dark:!border-blue-800 dark:bg-blue-950 dark:enabled:text-blue-300 dark:enabled:hover:!bg-blue-900";
 const FAILURE_COLOR = "!border-red-300 bg-red-50 enabled:text-red-700 enabled:hover:!bg-red-100 dark:!border-red-800 dark:bg-red-950 dark:enabled:text-red-300 dark:enabled:hover:!bg-red-900";
 const SUCCESS_COLOR = "!border-green-300 bg-green-50 enabled:text-green-700 enabled:hover:!bg-green-100 dark:!border-green-800 dark:bg-green-950 dark:enabled:text-green-300 dark:enabled:hover:!bg-green-900";
 
@@ -38,7 +37,7 @@ export function RollResolution({ message }: { message: ChatMessage }) {
 export function ActiveRollDialog({ message, onClose, onNextCheck }: { message: ChatMessage; onClose: () => void; onNextCheck: (id: string) => void }) {
   if (message.invocation?.phase === "pending") return <ResolutionDialog message={message} onClose={onClose} onNextCheck={onNextCheck} />;
   const effect = message.rolls?.find(result => result.role === "effect");
-  return effect ? <EffectResultDialog messageId={message.id} result={effect} onClose={onClose} /> : null;
+  return effect ? <EffectResultDialog message={message} result={effect} onClose={onClose} /> : null;
 }
 export function ResolutionDialog({ message, onClose, onNextCheck }: { message: ChatMessage; onClose: () => void; onNextCheck: (id: string) => void }) {
   const invocation = message.invocation!;
@@ -120,8 +119,8 @@ export function ResolutionDialog({ message, onClose, onNextCheck }: { message: C
         </> : null}
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           {t.id === "untargeted" ? <div className="flex items-stretch" role="group" aria-label="Defer">
-            <button type="button" className={`${DICE_BUTTON} ${DEFER_COLOR} !rounded-r-none`} disabled={disabled} onClick={onClose}>Defer</button>
-            <DiceIconButton className={`${DEFER_COLOR} !rounded-l-none !border-l-0`} label="Defer and roll again" disabled={disabled} onClick={() => void rerollCheck(true)}><Dices className="h-4 w-4" /></DiceIconButton>
+            <button type="button" className={`${DICE_BUTTON} ${DICE_DEFER_COLOR} !rounded-r-none`} disabled={disabled} onClick={onClose}>Defer</button>
+            <DiceIconButton className={`${DICE_DEFER_COLOR} !rounded-l-none !border-l-0`} label="Defer and roll again" disabled={disabled} onClick={() => void rerollCheck(true)}><Dices className="h-4 w-4" /></DiceIconButton>
           </div> : null}
           <TouchTooltip label="Do not roll effect dice"><button type="button" title="Do not roll effect dice" className={`${DICE_BUTTON} ${FAILURE_COLOR} ${decisions[t.id] === "miss" ? "enabled:ring-2 enabled:ring-red-500" : ""}`} disabled={disabled} aria-pressed={decisions[t.id] === "miss"} onClick={() => decide(t.id, "miss")}>Failure</button></TouchTooltip>
           <div className="flex items-stretch" role="group" aria-label={`Success ${t.name}`}>
