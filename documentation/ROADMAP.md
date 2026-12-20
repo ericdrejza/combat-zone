@@ -575,6 +575,7 @@ Implementation plan: [Focus light](plans/focus_light.md).
 
 - [x] Add `/rr` batches and current-reference Roll again cards; simplify repeat
       examples and align right-justified Damage/Healing controls with totals.
+- [x] #118: Roll again resolves the saved source Actor ID after renaming.
 
 - [x] Replace application-list checkboxes with wrapping Actor token tiles,
       faction grouping/color markers, overlaid checks, and missing-HP tooltips.

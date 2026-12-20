@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { store } from "@store/store";
 import { loadEncounterState } from "@store/encounterSlice";
 import { setPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
-import { diceEncounter } from "@tests/core/dice/fixtures";
+import { diceEncounter, scopedReferenceEncounter } from "@tests/core/dice/fixtures";
 import { evaluateDice } from "@core/dice/evaluate";
 import { rollFormulas } from "@core/dice/workerClient";
 import { LogPanel } from "@ui/panels/LogPanel";
@@ -59,6 +59,38 @@ it('uses current referenced definitions without changing prior results or applic
   expect(messages()[0]).toEqual(first);
   expect(store.getState().encounter.present.rollApplications).toEqual(current.rollApplications);
   expect(store.getState().encounter.present.actors.byId.b.hitPoints!.current).toBe(17);
+});
+it.each(['@"Goblin Chief"', '@Zone1.heroes."Goblin Chief"'])('rolls again from %s using the actor ID after renaming', async source => {
+  const state = scopedReferenceEncounter(); state.actors.byId.a.rollables!.byId.slash.checkFormula = '';
+  store.dispatch(loadEncounterState(state)); setup(); send(`${source}/Slash -> @Guard`);
+  await waitFor(() => expect(messages()).toHaveLength(1));
+  const first = structuredClone(messages()[0]);
+  const current = structuredClone(store.getState().encounter.present);
+  current.actors.byId.a.name = 'Chief / Captain';
+  current.actors.byId.c.name = 'Goblin Chief';
+  current.actors.byId.c.rollables = structuredClone(current.actors.byId.a.rollables);
+  current.actors.byId.d.name = 'Chief / Captain';
+  act(() => store.dispatch(loadEncounterState(current)));
+  fireEvent.click(screen.getByRole('button', { name: 'Roll again' }));
+  await waitFor(() => expect(messages()).toHaveLength(2));
+  expect(messages()[1].invocation).toMatchObject({ actorId: 'a', actorName: 'Chief / Captain', targets: [{ id: 'b' }] });
+  expect(messages()[1].references).toEqual(expect.arrayContaining([expect.objectContaining({ entityId: 'a', kind: 'actor' })]));
+  expect(messages()[0]).toEqual(first);
+});
+it('reports a deleted source actor even if another actor has the original name', async () => {
+  const state = diceEncounter(); state.actors.byId.a.rollables!.byId.slash.checkFormula = '';
+  store.dispatch(loadEncounterState(state)); setup(); send('@"Goblin Chief"/Slash -> @Guard');
+  await waitFor(() => expect(messages()).toHaveLength(1));
+  const first = structuredClone(messages()[0]);
+  const current = structuredClone(store.getState().encounter.present);
+  current.actors.byId.c.name = 'Goblin Chief';
+  current.actors.byId.c.rollables = current.actors.byId.a.rollables;
+  delete current.actors.byId.a; current.actors.allIds = current.actors.allIds.filter(id => id !== 'a');
+  act(() => store.dispatch(loadEncounterState(current)));
+  fireEvent.click(screen.getByRole('button', { name: 'Roll again' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No matching actor');
+  expect(messages()).toEqual([first]);
+  expect(roll).toHaveBeenCalledTimes(1);
 });
 it('places Damage before Healing and offers roll-again only for rolled messages', async () => {
   setup(); send('Hello'); expect(screen.queryByRole('button', { name: 'Roll again' })).not.toBeInTheDocument();

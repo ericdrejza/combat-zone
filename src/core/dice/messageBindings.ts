@@ -1,6 +1,8 @@
 import type { ChatMessage, ChatReference } from "@core/chat/types";
+import type { EncounterState } from "@core/encounter/types";
 import { parseReferencePath, referenceBindingKey, referenceItemKey, referenceTokens } from "./referencePath";
 import { FACTION_REFERENCES } from "./referenceChoices";
+import { splitReference } from "./referenceSyntax";
 
 /** Restore each list item's saved identity without choosing duplicate names arbitrarily. */
 export function referenceTextBindings(text: string, references: readonly ChatReference[] = []): Record<string, string> {
@@ -31,4 +33,21 @@ export function messageBindings(message: ChatMessage): Record<string, string> {
   return { ...referenceTextBindings(message.message, message.references), ...(message.invocation ? {
     source: message.invocation.actorId, rollable: message.invocation.rollable.id
   } : {}) };
+}
+
+/** A Rollable replay belongs to its original Actor even if their name has changed. */
+export function replayMessage(state: EncounterState, message: ChatMessage) {
+  const bindings = messageBindings(message);
+  if (!message.invocation) return { text: message.message, bindings };
+
+  const actor = state.actors.byId[message.invocation.actorId];
+  if (!actor) throw new Error(`No matching actor: ${message.invocation.actorName}`);
+
+  const [, ...rest] = splitReference(message.message, "/");
+  // Replace the source scope with its current identity, preserving the original target selectors.
+  const text = `@${JSON.stringify(actor.name)}/${rest.join("/")}`;
+  for (const key of Object.keys(bindings)) {
+    if (key.startsWith("source:")) delete bindings[key];
+  }
+  return { text, bindings };
 }

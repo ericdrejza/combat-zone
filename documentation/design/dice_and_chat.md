@@ -290,7 +290,9 @@ Rolled chat cards show a clockwise Roll again icon immediately left of Delete,
 under the same card hover/focus visibility rule. Roll again creates a new message
 by resolving the original command and references against the current encounter,
 including the current Rollable definition and current Zone/faction membership.
-Explicit duplicate-name choices are reused only while their names still match.
+For a Rollable, the source Actor is identified by its saved Actor ID and the
+new card uses its current name, even after renaming. Other explicit duplicate-name
+choices are reused only while their names still match.
 Missing references report an error without modifying the original card. Old
 results, pending decisions, and applications remain intact. Roll again respects
 writer access and disables duplicate clicks while its request is pending.

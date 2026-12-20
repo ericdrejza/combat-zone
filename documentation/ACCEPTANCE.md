@@ -1219,7 +1219,9 @@ these back into `AGENT.md` or `DESIGN.md`.
       formulas, and rejects invalid batches atomically. Rolled cards expose a
       clockwise Roll again action before Delete under the same visibility rule;
       it creates a new card using current references/definitions and preserves
-      old results and applications. Damage precedes Healing, and Apply controls
+      old results and applications. Rollable replays retain the source Actor ID
+      after renaming, including when another Actor uses the former name.
+      Damage precedes Healing, and Apply controls
       justify opposite totals. Basic guide examples omit caps; Extra roll limits
       retains the cap explanation and examples.
 
