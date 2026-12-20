@@ -73,6 +73,15 @@ it("preserves partial decisions when resolution is dismissed and resumed", async
   expect(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Success" })[0]).toHaveAttribute("aria-pressed", "true");
   expect(mockRoll).toHaveBeenCalledTimes(1);
 });
+it("returns from the effect editor without selecting Success", async () => {
+  setup(); send('@"Goblin Chief"/Slash');
+  const dialog = await screen.findByRole("dialog", { name: "Check result: 16" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Edit effect roll for Check" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(within(dialog).getByRole("button", { name: "Success" })).toHaveAttribute("aria-pressed", "false");
+  expect(lastMessage().invocation?.decisions).toEqual({});
+  expect(mockRoll).toHaveBeenCalledTimes(1);
+});
 it("edits application amounts independently, halves with integer division, and undoes HP and receipts", async () => {
   setup(); send("/r 13"); await screen.findByRole("region", { name: "Roll result: 13" });
   fireEvent.click(screen.getByRole("button", { name: "Apply Damage" }));
@@ -153,6 +162,8 @@ it.each(["", "d20"])("None effects roll normally and never offer log application
     fireEvent.click(within(dialog).getByRole("button", { name: "Success" }));
   }
   await screen.findByRole("region", { name: "Roll result: 13" });
+  const effectDialog = await screen.findByRole("dialog", { name: "Effect result: 13" });
+  fireEvent.click(within(effectDialog).getByRole("button", { name: "Close dialog" }));
   expect(lastMessage().rolls?.at(-1)?.node.value).toBe(13);
   expect(screen.queryByRole("button", { name: "Apply Healing" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Apply Damage" })).not.toBeInTheDocument();

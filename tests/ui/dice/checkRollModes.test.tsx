@@ -10,19 +10,22 @@ import { store } from "@store/store";
 import { loadEncounterState } from "@store/encounterSlice";
 import { setPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import { LogPanel } from "@ui/panels/LogPanel";
+import { RollResolutionHost } from "@ui/dice/RollResolutionHost";
+import { DICE_RESULT_DETAILS_KEY, saveResultDetailsView } from "@ui/dice/dicePreferences";
 import type { CheckRollSetting } from "@core/dice/types";
 vi.mock("@core/dice/workerClient", () => ({ rollFormulas: vi.fn() }));
 const mockRoll = vi.mocked(rollFormulas);
 const message = '@"Goblin Chief"/Slash -> [@Guard, @Scout]';
 function last() { const messages = store.getState().encounter.present.chatMessages; return messages.byId[messages.allIds.at(-1)!]; }
-function setup(mode: CheckRollSetting, text = message, targetCount = 0) {
+function setup(mode: CheckRollSetting, text = message, targetCount = 0, host = false) {
   let state = diceEncounter();
   for (let index = 0; index < targetCount; index++) state = createActor(state, { id: `target${index}`, name: `Target${index}`, currentZoneId: "zoneless" }); state.actors.byId.a.rollables!.byId.slash.checkRollMode = mode;
-  store.dispatch(loadEncounterState(state)); render(<Provider store={store}><LogPanel /></Provider>);
+  store.dispatch(loadEncounterState(state)); render(<Provider store={store}>{host ? <RollResolutionHost /> : null}<LogPanel /></Provider>);
   fireEvent.change(screen.getByRole('textbox', { name: 'Chat message' }), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 }
 beforeEach(() => {
+  localStorage.removeItem(DICE_RESULT_DETAILS_KEY);
   setPersistenceWritable(true); mockRoll.mockReset();
   mockRoll.mockImplementation(async formulas => formulas.map((formula, index) => evaluateDice(formula, () => index ? .1 : .5)));
 });
@@ -61,6 +64,7 @@ it('rolls per target, resumes partial decisions, and applies a single effect to 
   await waitFor(() => expect(last().invocation?.phase).toBe('resolved'));
   expect(last().rolls?.map(result => result.role)).toEqual(['check', 'check', 'effect']);
   expect(screen.getByText('· Success')).toBeInTheDocument(); expect(screen.getByText('· Failure')).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Effect result: 11' })).getByRole('button', { name: 'Close dialog' }));
   fireEvent.click(screen.getByRole('button', { name: 'Apply Damage' }));
   const apply = screen.getByRole('dialog', { name: 'Apply Damage' });
   expect(within(apply).getByRole('checkbox', { name: 'Guard' })).toBeChecked();
@@ -140,4 +144,94 @@ it('rejects 21 per-target checks before rolling, retaining the entire draft', as
   expect(await screen.findByRole('alert')).toHaveTextContent('20 targets');
   expect(mockRoll).not.toHaveBeenCalled(); expect(last()).toBeUndefined();
   expect(screen.getByRole('textbox', { name: 'Chat message' })).toHaveValue(text);
+});
+
+it.each([false, true])('rerolls the current check in place without adding a chat message (host: %s)', async host => {
+  setup('shared', '@"Goblin Chief"/Slash', 0, host);
+  const dialog = await screen.findByRole('dialog', { name: 'Check result: 16' });
+  const original = last();
+  mockRoll.mockImplementationOnce(async formulas => formulas.map(formula => evaluateDice(formula, () => .1)));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Reroll' }));
+  await waitFor(() => expect(last().rolls?.[0].node.value).toBe(8));
+  expect(last().id).toBe(original.id);
+  expect(store.getState().encounter.present.chatMessages.allIds).toHaveLength(1);
+  expect(screen.getByRole('dialog', { name: 'Check result: 8' })).toBe(dialog);
+});
+
+it('switches between the check formula and its rolled terms without rolling again', async () => {
+  saveResultDetailsView('formula');
+  setup('shared', '@"Goblin Chief"/Slash');
+  const dialog = await screen.findByRole('dialog', { name: 'Check result: 16' });
+  const view = within(dialog);
+  const toggle = view.getByRole('switch', { name: 'Empirical view' });
+  expect(view.getByText('d20+5')).toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(view.getByTitle('d20: 11, kept')).toBeInTheDocument();
+  expect(view.getByText('5', { exact: true })).toBeInTheDocument();
+  fireEvent.click(view.getByRole('button', { name: 'Formula view' }));
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(view.getByText('d20+5')).toBeInTheDocument();
+  fireEvent.click(view.getByRole('button', { name: 'Empirical view' }));
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(view.getByTitle('d20: 11, kept')).toBeInTheDocument();
+  expect(mockRoll).toHaveBeenCalledTimes(1);
+});
+
+it.each([false, true])('defers the original check and resolves the new check in the same dialog (host: %s)', async host => {
+  setup('shared', '@"Goblin Chief"/Slash', 0, host);
+  const dialog = await screen.findByRole('dialog', { name: 'Check result: 16' });
+  const original = last();
+  mockRoll.mockImplementationOnce(async formulas => formulas.map(formula => evaluateDice(formula, () => .1)));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Defer and roll again' }));
+  await waitFor(() => expect(last().id).not.toBe(original.id));
+  expect(screen.getByRole('dialog', { name: 'Check result: 8' })).toBe(dialog);
+  expect(store.getState().encounter.present.chatMessages.byId[original.id]).toEqual(original);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Failure' }));
+  await waitFor(() => expect(last().invocation?.phase).toBe('resolved'));
+  expect(store.getState().encounter.present.chatMessages.byId[original.id]).toEqual(original);
+});
+
+it.each([false, true])('shows the effect result and rerolls only the effect (host: %s)', async host => {
+  setup('shared', '@"Goblin Chief"/Slash', 0, host);
+  const check = await screen.findByRole('dialog', { name: 'Check result: 16' });
+  expect(within(check).getByRole('switch', { name: 'Empirical view' })).toHaveAttribute('aria-checked', 'true');
+  const checkRoll = last().rolls![0];
+  fireEvent.click(within(check).getByRole('button', { name: 'Success' }));
+  const effect = await screen.findByRole('dialog', { name: 'Effect result: 11' });
+  expect(within(effect).getByRole('switch', { name: 'Empirical view' })).toHaveAttribute('aria-checked', 'true');
+  expect(within(effect).queryByRole('button', { name: 'Success' })).not.toBeInTheDocument();
+  mockRoll.mockImplementationOnce(async formulas => formulas.map(formula => evaluateDice(formula, () => .1)));
+  fireEvent.click(within(effect).getByRole('button', { name: 'Reroll' }));
+  await waitFor(() => expect(last().rolls?.[1].node.value).toBe(5));
+  expect(screen.getByRole('dialog', { name: 'Effect result: 5' })).toBe(effect);
+  expect(last().rolls?.[0]).toEqual(checkRoll);
+  expect(last().invocation?.decisions).toEqual({ untargeted: 'hit' });
+  fireEvent.click(within(effect).getByRole('button', { name: 'Close dialog' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('uses the saved Formula preference for an edited effect result', async () => {
+  saveResultDetailsView('formula');
+  setup('shared', '@"Goblin Chief"/Slash');
+  const check = await screen.findByRole('dialog', { name: 'Check result: 16' });
+  expect(within(check).getByText('d20+5')).toBeInTheDocument();
+  fireEvent.click(within(check).getByRole('button', { name: 'Edit effect roll for Check' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Effect roll' }), { target: { value: 'd4' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+  const effect = await screen.findByRole('dialog', { name: 'Effect result: 3' });
+  expect(within(effect).getByText('d4')).toBeInTheDocument();
+  expect(within(effect).getByRole('switch', { name: 'Empirical view' })).toHaveAttribute('aria-checked', 'false');
+  fireEvent.click(within(effect).getByRole('button', { name: 'Reroll' }));
+  await waitFor(() => expect(mockRoll).toHaveBeenCalledTimes(3));
+  expect(mockRoll.mock.calls[2][0]).toEqual(['d4']);
+});
+
+it('does not show an effect result for a failed check', async () => {
+  setup('shared', '@"Goblin Chief"/Slash');
+  const check = await screen.findByRole('dialog', { name: 'Check result: 16' });
+  fireEvent.click(within(check).getByRole('button', { name: 'Failure' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(last().rolls).toHaveLength(1);
+  expect(mockRoll).toHaveBeenCalledTimes(1);
 });

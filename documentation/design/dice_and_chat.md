@@ -124,7 +124,12 @@ Resolve controls. Reopening resumes that result and never rerolls the original
 check. An edited effect formula applies only to that invocation and does not
 change the saved Rollable definition. When the Log is hidden, Status-launched
 checks resolve in a main-window host; pending results can also resume from chat
-cards.
+cards. Successful checks and Rollables without a check open an Effect result
+dialog after the effect is rolled. Failed checks close without an effect result.
+The final dialog shows the effect total, result details, and header Reroll and
+Close controls. Reroll replaces only the effect roll using its actual formula,
+including one-use edits, and is unavailable once the result has an HP application
+in the current encounter or its undo/redo history.
 
 ### Chat completion and references
 
@@ -333,7 +338,11 @@ Hovering or focusing a Rollable reveals its configured check and effect rolls,
 separated by a middle dot when a check exists. A non-None effect kind follows
 another dot in italics. Touch-hold exposes the same setup as text.
 
-Success/Failure adjudication is labeled “Check result:” followed by the check total.
+Success/Failure adjudication is headed “Check result” with a prominent centered
+check total. The shared check and effect result dialogs have a details switch
+between Formula (the rolled formula) and Empirical (the evaluated dice and
+terms). Settings → Dice configures the default result details view, initially
+Empirical. Switching views only changes the display.
 Opening or reopening the dialog focuses the first target's Success button so
 Enter can confirm success immediately, including for shared and per-target checks.
 Success and its edit control form a joined button group. The effect editor spaces
@@ -352,7 +361,7 @@ Shared checks append · Success, · Failure, or · Mixed beside the total after 
 decisions resolve. Mixed means target decisions differ. Per-target check cards
 identify each saved target and show its individual outcome; pending checks have
 no outcome suffix, and no aggregate total is added. The shared-check dialog is
-headed Check result: <total>; independent checks use Check results with each
+headed Check result with a separate total; independent checks use Check results with each
 target's total beside its decision controls. Resolve targets aligns right.
 One shared effect roll follows when any target succeeds; only successful targets
 are initially selected for application. Roll again uses current definitions and

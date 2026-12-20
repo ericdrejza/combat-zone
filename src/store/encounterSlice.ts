@@ -1,4 +1,6 @@
 import type { ChatMessage } from "@core/chat/types";
+import type { DiceResult } from "@core/dice/types";
+import { hasEffectApplication } from "@core/dice/effectReroll";
 import { rulersEqual } from '@core/measurement/rulerEquality';
 import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice, original } from "@reduxjs/toolkit";
@@ -38,6 +40,19 @@ const encounterSlice = createSlice({
     setChatRollDecisions(state, { payload }: PayloadAction<{ id: string; decisions: Record<string, "hit" | "miss"> }>) {
       const invocation = state.present.chatMessages.byId[payload.id]?.invocation;
       if (invocation?.phase === "pending") invocation.decisions = payload.decisions;
+    },
+    rerollChatCheck(state, { payload }: PayloadAction<{ id: string; rolls: NonNullable<ChatMessage["rolls"]> }>) {
+      const message = state.present.chatMessages.byId[payload.id];
+      if (!message || message.invocation?.phase !== "pending") return;
+      message.invocation.decisions = {};
+      message.rolls = [...(message.rolls ?? []).filter(roll => roll.role !== "check"), ...payload.rolls];
+    },
+    rerollChatEffect(state, { payload }: PayloadAction<{ id: string; resultId: string; roll: DiceResult }>) {
+      const message = state.present.chatMessages.byId[payload.id];
+      if (message?.invocation?.phase !== "resolved" || hasEffectApplication(original(state)!, payload.resultId)) return;
+      const index = message.rolls?.findIndex(roll => roll.id === payload.resultId && roll.role === "effect") ?? -1;
+      if (index < 0 || payload.roll.role !== "effect") return;
+      message.rolls![index] = payload.roll;
     },
     resolveChatRoll(state, { payload }: PayloadAction<{ id: string; invocation: NonNullable<ChatMessage["invocation"]>; rolls: NonNullable<ChatMessage["rolls"]> }>) {
       const message = state.present.chatMessages.byId[payload.id];
@@ -123,6 +138,8 @@ export const {
   sendChatMessage,
   resolveChatRoll,
   setChatRollDecisions,
+  rerollChatCheck,
+  rerollChatEffect,
   deleteChatMessage,
   clearChatMessages,
   clearEncounterHistory,

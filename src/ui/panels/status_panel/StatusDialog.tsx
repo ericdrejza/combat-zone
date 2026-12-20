@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 /** Contains keyboard focus and restores it when a resource dialog closes. */
-export function StatusDialog({ title, onClose, children, cancelOnBackdrop = false, showClose = false, titleContent, compact = false, closeAboveTitle = false, headerActions }: { title: string; onClose: () => void; children: ReactNode; cancelOnBackdrop?: boolean; showClose?: boolean; titleContent?: ReactNode; compact?: boolean; closeAboveTitle?: boolean; headerActions?: ReactNode }) {
+export function StatusDialog({ title, onClose, children, cancelOnBackdrop = false, showClose = false, titleContent, compact = false, closeAboveTitle = false, headerActions, headerClassName = "", compactWidth = "20rem" }: { title: string; onClose: () => void; children: ReactNode; cancelOnBackdrop?: boolean; showClose?: boolean; titleContent?: ReactNode; compact?: boolean; closeAboveTitle?: boolean; headerActions?: ReactNode; headerClassName?: string; compactWidth?: "20rem" | "24rem" }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -14,7 +14,7 @@ export function StatusDialog({ title, onClose, children, cancelOnBackdrop = fals
     event.stopPropagation();
     if (cancelOnBackdrop && event.target === event.currentTarget) onClose();
   }}>
-    <div aria-label={title} aria-modal="true" className={`max-h-[90vh] ${compact ? "w-fit max-w-[min(20rem,100%)]" : "w-full max-w-md"} overflow-y-auto rounded-2xl border border-canvas-line bg-canvas-panel p-5 shadow-xl`} ref={ref} role="dialog" onKeyDown={(event) => {
+    <div aria-label={title} aria-modal="true" className={`max-h-[90vh] ${compact ? compactWidth === "24rem" ? "w-full max-w-[min(24rem,100%)]" : "w-fit max-w-[min(20rem,100%)]" : "w-full max-w-md"} overflow-y-auto rounded-2xl border border-canvas-line bg-canvas-panel p-5 shadow-xl`} ref={ref} role="dialog" onKeyDown={(event) => {
       event.stopPropagation();
       if (event.key === "Escape") { event.stopPropagation(); onClose(); }
       if (event.key !== "Tab") return;
@@ -23,7 +23,7 @@ export function StatusDialog({ title, onClose, children, cancelOnBackdrop = fals
       if (event.shiftKey && event.currentTarget.ownerDocument.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && event.currentTarget.ownerDocument.activeElement === last) { event.preventDefault(); first?.focus(); }
     }}>
-      <div className={`mb-3 flex ${closeAboveTitle ? "flex-col" : "items-start"} gap-2`}>
+      <div className={`mb-3 flex ${closeAboveTitle ? "flex-col" : "items-start"} gap-2 ${headerClassName}`}>
       <h3 className={`min-w-0 font-display text-lg font-semibold ${closeAboveTitle ? "w-full" : "flex-1"}`}>{titleContent ?? title}</h3>
       {headerActions}
       {showClose ? <button aria-label="Close dialog" className={`shrink-0 rounded p-1 hover:bg-canvas-surface focus-visible:ring-2 focus-visible:ring-canvas-ink ${closeAboveTitle ? "order-first self-end" : ""}`} onClick={onClose} type="button"><X aria-hidden="true" className="h-4 w-4" /></button> : null}

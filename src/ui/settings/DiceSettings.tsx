@@ -1,14 +1,16 @@
 import { NOTATION_GUIDE } from "@core/dice/notationGuide";
-import { saveDicePresentation, useDicePresentation, type DicePresentation } from "@ui/dice/dicePreferences";
+import { saveDicePresentation, useDicePresentation, saveResultDetailsView, useResultDetailsView, type DicePresentation, type ResultDetailsView } from "@ui/dice/dicePreferences";
 import { SettingsCategory, SettingsSection, SettingsField, SETTINGS_CONTROL } from "./SettingsLayout";
 import { DICE_BUTTON } from "@ui/dice/DiceIconButton";
 import { NotationExampleCard } from "./NotationExampleCard";
 export function DiceSettings() {
   const mode = useDicePresentation();
+  const detailsView = useResultDetailsView();
   return <SettingsCategory title="Dice" description="Roll notation, presentations, and safety limits.">
     <SettingsSection title="Presentation"><SettingsField label="Dice presentation"><select aria-label="Dice presentation" className={SETTINGS_CONTROL} value={mode} onChange={e => saveDicePresentation(e.target.value as DicePresentation)}><option value="text">Text</option><option value="images">Dice images</option><option value="3d">3D dice</option></select></SettingsField>
       <p className="text-sm text-canvas-muted">Text results are always saved. 3D uses a temporary tray on the encounter canvas; unsupported dice, complex formulas, reduced motion, or unavailable graphics use text.</p>
-      <button type="button" className={DICE_BUTTON} onClick={() => saveDicePresentation("text")}>Reset dice preferences</button>
+      <SettingsField label="Default result details view"><select aria-label="Default result details view" className={SETTINGS_CONTROL} value={detailsView} onChange={e => saveResultDetailsView(e.target.value as ResultDetailsView)}><option value="formula">Formula</option><option value="empirical">Empirical</option></select></SettingsField>
+      <button type="button" className={DICE_BUTTON} onClick={() => { saveDicePresentation("text"); saveResultDetailsView("empirical"); }}>Reset dice preferences</button>
     </SettingsSection>
     <SettingsSection title="Rolling in chat"><p className="break-words text-sm">Send /roll 2d6+3 or /r d20. Repeat a formula with /rr 2d6+4 3 or /rr (2d6 + 4) 3; the count must be 1–20. Embed multiple rolls with Attack [[1d20+5]] and damage [[2d6+3]]. Invalid formulas keep your draft and send nothing. Use arrow keys to focus suggestions and Tab, Enter, or Space to accept them. Plain @Actor, @Zone, and direct faction references such as @heroes or @enemies can be sent without rolling. Up on the first draft line recalls your unique single-line messages; Down returns to the draft. Suggestions stay hidden during recall until you type or delete text.</p></SettingsSection>
     <div data-settings-anchor="dice-notation" tabIndex={-1}><SettingsSection title="Notation guide"><div className="space-y-3">{NOTATION_GUIDE.map(([title, example, description]) => <NotationExampleCard key={title} title={title} example={example} description={description} />)}</div></SettingsSection></div>

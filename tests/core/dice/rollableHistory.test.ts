@@ -5,7 +5,7 @@ import { applyRollResult, saveRollables } from "@entities/actor/rollableMutation
 import { DEFAULT_COMBAT_RULES } from "@entities/actor/actorResources";
 import { deleteAudioCueGroup, moveAudioCueGroup } from "@entities/audio/audioMutations";
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
-import reducer, { commitEncounterChange, loadEncounterState, sendChatMessage, resolveChatRoll, undoEncounterChange, redoEncounterChange, setChatRollDecisions } from "@store/encounterSlice";
+import reducer, { commitEncounterChange, loadEncounterState, sendChatMessage, resolveChatRoll, rerollChatEffect, undoEncounterChange, redoEncounterChange, setChatRollDecisions } from "@store/encounterSlice";
 import { setPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import { store } from "@store/store";
 import { evaluateDice } from "@core/dice/evaluate";
@@ -53,6 +53,20 @@ describe("Rollables and application history", () => {
     expect(reducer(undone, redoEncounterChange()).present).toEqual(next);
     expect(applyRollResult(next, applications, DEFAULT_COMBAT_RULES)).toBe(next);
     expect(() => applyRollResult(initial.present, [{ ...applications[0], amount: .5 }], DEFAULT_COMBAT_RULES)).toThrow();
+  });
+  it("allows effect rerolls until an application exists in current or recoverable history", () => {
+    const initial = reducer(undefined, loadEncounterState(diceEncounter()));
+    const invocation = resolveInvocation(initial.present, '@"Goblin Chief"/Slash -> @Guard');
+    const effect = { ...evaluateDice("d6", () => .5), role: "effect" as const };
+    const sent = reducer(initial, sendChatMessage({ id: "m", timestamp: 1, message: "attack", sender: { id: "gm", name: "GM", color: null }, invocation: { ...invocation, phase: "resolved", decisions: { b: "hit" } }, rolls: [effect] }));
+    const replacement = { ...evaluateDice("d6", () => .1), role: "effect" as const };
+    const reroll = rerollChatEffect({ id: "m", resultId: effect.id, roll: replacement });
+    expect(reducer(sent, reroll).present.chatMessages.byId.m.rolls).toEqual([replacement]);
+    const applied = commit(sent, applyRollResult(sent.present, [{ id: "receipt", resultId: effect.id, actorId: "b", kind: "damage", amount: 3 }], DEFAULT_COMBAT_RULES));
+    expect(reducer(applied, reroll)).toBe(applied);
+    const undone = reducer(applied, undoEncounterChange());
+    expect(reducer(undone, reroll)).toBe(undone);
+    expect(reducer(undone, redoEncounterChange()).present).toEqual(applied.present);
   });
   it("clears audio links on group deletion or section move and restores them on undo", () => {
     const state = diceEncounter();

@@ -22,5 +22,5 @@ export function DiceMessageResults({ message }: { message: ChatMessage }) {
     </div>
     {result.presentationNote ? <p className="text-xs text-canvas-muted">{result.presentationNote}</p> : null}
     {result.capped ? <p className="text-xs text-amber-700 dark:text-amber-400">Extra-roll limit reached; keeping the results so far. Use ~m after a repeating modifier to change its maximum extra rolls, for example d6!~5. See Settings → Dice.</p> : null}
-  </section>)}{message.invocation?.phase === "pending" ? <RollResolution message={message} /> : null}{applied ? <p className="pt-2 text-center text-xs text-canvas-muted">Applied to {applied} target{applied === 1 ? "" : "s"}</p> : null}</div>;
+  </section>)}{message.invocation ? <RollResolution message={message} /> : null}{applied ? <p className="pt-2 text-center text-xs text-canvas-muted">Applied to {applied} target{applied === 1 ? "" : "s"}</p> : null}</div>;
 }

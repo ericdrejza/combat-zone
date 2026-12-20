@@ -53,7 +53,7 @@ export function useSendDiceMessage() {
       });
       const entry = { id: messageId, timestamp: Date.now(), message: message.trim(), sender: { id: LOCAL_CHAT_SENDER_ID, name: "Game Master", color: chatNameColor },
         ...(references.length ? { references } : {}), ...(rolls.length ? { rolls } : {}), ...(invocation ? { invocation } : {}) };
-      if (invocation?.phase === "pending") requestRollResolution(entry.id);
+      if (invocation) requestRollResolution(entry.id);
       store.dispatch(sendChatMessage(entry));
       return true;
     }
