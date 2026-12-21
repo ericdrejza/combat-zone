@@ -7,6 +7,8 @@ export type ValidationMessage = {
   code: string;
   message: string;
   severity: ValidationSeverity;
+  /** Entity identities named by this message, retained for system-log rendering. */
+  references?: { entityId: string; kind: "actor" | "zone"; start: number; end: number }[];
 };
 
 export type ValidationResult = {

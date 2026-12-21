@@ -1,6 +1,6 @@
 import { Profiler } from "react";
 import { Provider } from "react-redux";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 import { store } from "@store/store";
@@ -36,7 +36,7 @@ it('retains compact-name completion through spaces and accepts the actual quoted
 it('keeps the chosen actor through typing and deletion until its prefix stops matching', async () => {
   const user = userEvent.setup(); const input = setup();
   await user.type(input, '@');
-  await user.keyboard('{ArrowDown}'); selected(/Guard/);
+  await user.keyboard('{ArrowUp}'); selected(/Guard/);
   await user.keyboard('G'); selected(/Guard/);
   expect(screen.getByText('uard')).toBeInTheDocument();
   await user.keyboard('u{Backspace}'); selected(/Guard/);
@@ -66,7 +66,7 @@ it('keeps a chosen rollable when editing a shared prefix', async () => {
   const user = userEvent.setup(); const input = setup();
   fireEvent.change(input, { target: { value: '@"Goblin Chief"/Sl' } });
   input.focus(); input.setSelectionRange(input.value.length, input.value.length); fireEvent.select(input);
-  await user.keyboard('{ArrowDown}'); selected('Slam attack');
+  await user.keyboard('{ArrowUp}'); selected('Slam attack');
   await user.keyboard('a{Backspace}'); selected('Slam attack');
   expect(screen.getByText('am attack')).toBeInTheDocument();
   await user.keyboard('as'); selected('Slash');
@@ -79,13 +79,13 @@ it('commits the typed prefix and remaining completion together on every edit', a
   const snapshots: string[] = [];
   render(<Profiler id="completion" onRender={() => {
     const input = container.querySelector('textarea');
-    const preview = input?.parentElement?.querySelector(':scope > [aria-hidden="true"]');
+    const preview = input?.parentElement?.querySelector(':scope > [data-chat-draft-preview]');
     if (input?.value.startsWith('@Gu') && preview) snapshots.push(preview.textContent ?? '');
   }}><Provider store={store}><LogPanel /></Provider></Profiler>, { container });
   const input = screen.getByRole('textbox', { name: 'Chat message' });
   const user = userEvent.setup();
+  act(() => input.focus());
   fireEvent.change(input, { target: { value: '@Gu' } });
-  input.focus();
   await user.keyboard('ar{Backspace}{Backspace}');
   expect(snapshots.length).toBeGreaterThan(4);
   expect(new Set(snapshots)).toEqual(new Set(['@Guard']));

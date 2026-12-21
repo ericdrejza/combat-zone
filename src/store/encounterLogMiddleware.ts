@@ -7,6 +7,7 @@ import {
   formatCommittedEncounterAction
 } from "@core/logging/formatEncounterLogEntry";
 import type { EncounterLogEntry } from "@core/logging/types";
+import { formatWithLogReferences } from "@core/logging/logReferences";
 import {
   sendChatMessage, deleteChatMessage, clearChatMessages,
   commitEncounterChange,
@@ -63,19 +64,16 @@ export const encounterLogMiddleware: Middleware<unknown, StateWithEncounter> =
     if (historicalAction) {
       const operation = isUndo ? "undo" : "redo";
       const timestamp = Date.now();
-      const originalMessage = formatCommittedEncounterAction(
-        historicalAction,
-        isUndo
-          ? { before: after, after: before }
-          : { before, after }
-      );
+      const formatted = formatWithLogReferences((render) => `${isUndo ? "Undid" : "Redid"}: ${formatCommittedEncounterAction(historicalAction, isUndo ? { before: after, after: before } : { before, after }, render)}`,
+        isUndo ? { before: after, after: before } : { before, after });
       const logEntry: EncounterLogEntry = {
         actionId: historicalAction.id,
         actionType: `history.${operation}`,
         category: "encounter",
         id: `${historicalAction.id}:${operation}:${timestamp}`,
         kind: "history",
-        message: `${isUndo ? "Undid" : "Redid"}: ${originalMessage}`,
+        message: formatted.message,
+        ...(formatted.references.length ? { references: formatted.references } : {}),
         timestamp
       };
       storeApi.dispatch(appendEncounterLogEntry(logEntry));

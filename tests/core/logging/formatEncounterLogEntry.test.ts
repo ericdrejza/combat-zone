@@ -5,6 +5,7 @@ import type { EncounterState } from "@core/encounter/types";
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
 import type { JsonObject } from "@core/history/types";
 import {
+  createCommittedEncounterLogEntry,
   createValidationBlockLogEntry,
   formatCommittedEncounterAction
 } from "@core/logging/formatEncounterLogEntry";
@@ -75,6 +76,21 @@ describe("encounter log message formatting", () => {
     after.actors.byId["actor-wizard"].currentZoneId = "zoneless";
     const action = createEncounterActionRecord("actor.moveMany", { actorIds: ["actor-goblin", "actor-wizard"], destinations: { "actor-goblin": "zone-target", "actor-wizard": "zoneless" } });
     expect(formatCommittedEncounterAction(action, { before, after })).toBe("Goblin moved to the Great Hall. Wizard moved to the zoneless area.");
+  });
+
+  it("stores exact historical actor and zone spans for system entries", () => {
+    const before = encounter();
+    const after = encounter("zone-target");
+    const action = createEncounterActionRecord("actor.move", {
+      actorId: "actor-goblin",
+      destinationZoneId: "zone-target"
+    });
+    const entry = createCommittedEncounterLogEntry(action, { before, after });
+    expect(entry.message).toBe('@Goblin moved to the @"Great Hall".');
+    expect(entry.references).toEqual([
+      { start: 0, end: 7, entityId: "actor-goblin", kind: "actor", color: expect.any(String) },
+      { start: 21, end: 34, entityId: "zone-target", kind: "zone", color: "#ffffff" }
+    ]);
   });
   it("formats named multi-actor movement with the destination zone", () => {
     const before = encounter();
@@ -160,7 +176,7 @@ describe("encounter log message formatting", () => {
           before: current,
           after: current
         })
-      ).not.toBe(`${type} committed.`);
+      ).not.toBe("Encounter updated.");
     }
   });
 
@@ -189,7 +205,7 @@ describe("encounter log message formatting", () => {
     expect(
       formatCommittedEncounterAction(update, { before, after: before })
     ).toBe(
-      "Updated the engagement for Goblin and Wizard: layoutStrategy."
+      "Updated the engagement for Goblin and Wizard: layout strategy."
     );
   });
 
@@ -247,7 +263,7 @@ describe("encounter log message formatting", () => {
         category: "validation",
         kind: "validation-block",
         message:
-          "Blocked action: Goblin moved to the Great Hall. The route is blocked."
+          'Blocked action: @Goblin moved to the @"Great Hall". The route is blocked.'
       })
     );
   });

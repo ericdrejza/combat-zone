@@ -10,7 +10,7 @@ export function useLogReferenceGestures(select: () => void, navigate: () => void
   function cancel() { if (pending.current) clearTimeout(pending.current); pending.current = null; }
   useEffect(() => cancel, [resetKey]);
   return {
-    onClick(event: MouseEvent<HTMLButtonElement>) {
+    onClick(event: Pick<MouseEvent, "detail">) {
       cancel();
       // Native keyboard/assistive activation has no pointer double-click to arbitrate.
       if (event.detail === 0) { latest.current.select(); return; }

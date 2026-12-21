@@ -14,6 +14,7 @@ import { CompactPanelMenu } from "./CompactPanelMenu";
 import { CompactPanelMenuChevron } from "./CompactPanelMenuChevron";
 import { useCompactPanelLauncherHold } from "./useCompactPanelLauncherHold";
 import { useZonelessActorReveal } from "./zoneless_actors/zonelessActorReveal";
+import { useChatReferenceRequest } from "@ui/dice/ChatReferenceShortcutProvider";
 
 export type CompactPanelLauncherProps = {
   inline?: boolean;
@@ -89,6 +90,14 @@ export function CompactPanelLauncher({
     selectPanel("zoneless");
     setDrawer(true);
   }, [reveal, hasZoneless, closeMenu, selectPanel, setDrawer]);
+  const chatReference = useChatReferenceRequest();
+  const hasLog = panels.some(panel => panel.id === "log");
+  useLayoutEffect(() => {
+    if (!chatReference?.requested || !hasLog) return;
+    closeMenu();
+    selectPanel("log");
+    setDrawer(true);
+  }, [chatReference?.requested, hasLog, closeMenu, selectPanel, setDrawer]);
 
   const focusSelectedPanel = useCallback(() => {
     menuRef.current

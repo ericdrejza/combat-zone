@@ -1,3 +1,4 @@
+import { validationReferenceText } from "@core/validation/validationReferenceText";
 import { packOrientedZoneActors } from '@entities/zone/packOrientedZoneActors';
 import { packGridZone } from '@core/movement/gridZonePacking';
 import type { EncounterState } from "../encounter/types";
@@ -77,7 +78,7 @@ export const PolygonPlacementValidator: Validator<EncounterState> = {
       }
 
       if (nextState.movementRules.snapToGrid) {
-        if (!packGridZone(nextState, zoneId).fits) messages.push({ code: 'layout.gridZoneNoSpace', message: `Actors cannot fit on distinct grid anchors inside ${zone.name}.`, severity: 'error' });
+        if (!packGridZone(nextState, zoneId).fits) messages.push({ code: 'layout.gridZoneNoSpace', ...(validationReferenceText`Actors cannot fit on distinct grid anchors inside ${{ ...zone, kind: "zone" }}.`), severity: 'error' });
         continue;
       }
       const previousZone = state.zones.byId[zoneId];
@@ -99,10 +100,9 @@ export const PolygonPlacementValidator: Validator<EncounterState> = {
       if (zoneWasAutomaticallyResized || actorChangeResizedZone) {
         messages.push({
           code: "layout.polygonFlexZoneResized",
-          message:
-            action.type === "zone.reshape"
-              ? `Zone ${zone.name} was enlarged to fit its actors.`
-              : `Zone ${zone.name} was resized to fit the actor change.`,
+          ...(action.type === "zone.reshape"
+            ? validationReferenceText`Zone ${{ ...zone, kind: "zone" }} was enlarged to fit its actors.`
+            : validationReferenceText`Zone ${{ ...zone, kind: "zone" }} was resized to fit the actor change.`),
           severity: "warning"
         });
       }
@@ -131,8 +131,7 @@ export const PolygonPlacementValidator: Validator<EncounterState> = {
       if (!packing.fits) {
         messages.push({
           code: "layout.polygonFlexNoSpace",
-          message: `Actors cannot fit in polygon ${zone.layoutStrategy} zone ${zone.name} without overlap.`,
-          severity: "error"
+          ...(validationReferenceText`Actors cannot fit in polygon ${zone.layoutStrategy} zone ${{ ...zone, kind: "zone" }} without overlap.`), severity: "error"
         });
         continue;
       }
@@ -187,9 +186,9 @@ export const PolygonPlacementValidator: Validator<EncounterState> = {
           code: engagementPacking.failureReason === 'connectors'
             ? "layout.engagementConnectorMissing"
             : "layout.engagementNoSpace",
-          message: engagementPacking.failureReason === 'connectors'
-            ? `Every actor in each engagement in zone ${zone.name} must connect to its token or another actor in that engagement.`
-            : `Engagements cannot fit in zone ${zone.name} without overlapping actors or engagement tokens.`,
+          ...(engagementPacking.failureReason === 'connectors'
+            ? validationReferenceText`Every actor in each engagement in zone ${{ ...zone, kind: "zone" }} must connect to its token or another actor in that engagement.`
+            : validationReferenceText`Engagements cannot fit in zone ${{ ...zone, kind: "zone" }} without overlapping actors or engagement tokens.`),
           severity: "error"
         });
         continue;
@@ -234,8 +233,7 @@ export const PolygonPlacementValidator: Validator<EncounterState> = {
       )) {
         messages.push({
           code: "layout.engagementEntityOverlap",
-          message: `Actors and Engagement tokens in zone ${zone.name} must not overlap.`,
-          severity: "error"
+          ...(validationReferenceText`Actors and Engagement tokens in zone ${{ ...zone, kind: "zone" }} must not overlap.`), severity: "error"
         });
         continue;
       }
@@ -247,8 +245,7 @@ export const PolygonPlacementValidator: Validator<EncounterState> = {
       if (!connectorRouting.complete) {
         messages.push({
           code: "layout.engagementConnectorMissing",
-          message: `Every actor in each engagement in zone ${zone.name} must connect to its token or another actor in that engagement.`,
-          severity: "error"
+          ...(validationReferenceText`Every actor in each engagement in zone ${{ ...zone, kind: "zone" }} must connect to its token or another actor in that engagement.`), severity: "error"
         });
       }
     }

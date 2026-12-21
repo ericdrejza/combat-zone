@@ -1063,6 +1063,9 @@ these back into `AGENT.md` or `DESIGN.md`.
       chat deletions stay outside undo/redo and respect the writer boundary.
       Desktop Enter sends, Shift+Enter inserts a newline, and mobile sends only
       through its Send icon. Blank and composing input do not send.
+- [x] System log actions, warnings, and undo/redo entries use interactive Actor and
+      Zone references bound to their exact historical identities. Roll application
+      entries identify the source when available and each target's damage or healing.
 - [x] Browser-wide Interface chat settings choose the sender name color and toggle
       matching message text, with validated storage and category reset support.
 
@@ -1105,14 +1108,27 @@ these back into `AGENT.md` or `DESIGN.md`.
       scope, lists, actor refinement, and Zoneless membership/reveal.
 - [x] Automatic Actor faction reference colors meet AA normal-text contrast on
       dark Log cards, including stale references, without modifying saved colors.
-- [x] Checks ask Success/Failure per target and roll one shared effect for hit targets;
-      one-use formula edits support Back/Revert/Roll. Pending decisions survive
+- [x] Checks ask Success/Failure per target and roll effects for successful targets.
+      One-use formula edits support Back/Revert/Roll. Pending decisions survive
       refresh and definition changes without rerolling the check. Status launches
       open resolution even when Log is hidden; audio plays once at launch.
+- [x] Rollables independently select shared, per-target, or Ask me effect modes.
+      A target formula edit is isolated, separate results apply only to their
+      eligible targets, and keyboard decisions advance to the next target or focus
+      the singular or plural resolve button after the last outstanding decision.
+      Multi-target formula saves commit Success, display the modified formula,
+      and survive deferred resolution. Multi-result dialogs show the formula
+      and each target's evaluated terms.
 - [x] Apply controls use each Rollable's effect kind, or both kinds for ordinary
-      sums. Target selection offers faction/alphabetical ordering. Independent
-      amount editors support integer /2, decrement, increment, and ×2; edits never
-      replace the original result or carry into a later application.
+      sums. Targeted applications list only applicable targets, limited to successful
+      targets following a check. Untargeted applications retain the Actor picker.
+      Header Back returns to the previous result or Log. Footer Defer retains the
+      unapplied roll in the Log, and dice-flow backdrops do not dismiss dialogs.
+      Target selection offers
+      faction/alphabetical ordering. Independent
+      amount editors support integer /2, decrement, increment, and ×2; manual edits
+      never replace the original result or carry into a later application.
+      Assignment rerolls persist the new target result in its original Log card.
 - [x] HP and receipts commit atomically through existing health/validation rules;
       undo/redo restores both, repeat application requires confirmation, missing
       targets cannot receive adjustments, and all mutations honor writer access.
@@ -1225,17 +1241,38 @@ these back into `AGENT.md` or `DESIGN.md`.
       justify opposite totals. Basic guide examples omit caps; Extra roll limits
       retains the cap explanation and examples.
 
+- [x] Eligible empirical dice offer individual rerolls with RefreshCw hover and
+      keyboard focus feedback. Rerolling updates the saved result, preserves
+      unrelated faces, re-evaluates modifiers, and clears only the affected
+      check decisions. Resolved checks reopen for adjudication, and applied
+      effects retain their earlier HP changes and receipts. Previous faces form
+      muted diagonal-struck chains and can be restored in their original chronological
+      position. Dynamic count and size
+      pools and their parameter dice cannot be individually rerolled or restored.
+      Log roll sections identify Check and Effect, retaining superseded applied
+      effects as previous records.
+      Result formula rows display SquareFunction on the left while keeping the
+      formula centered.
+
 - [x] Application dialogs show uniform-size tokens with names below and selected
       checks over the token area. A header UsersRound toggle controls faction
       grouping, headings include faction color circles, and unavailable Actors
       have disabled tiles, muted names, and hover/touch help without static text.
       Selection and amount drafts survive regrouping; application undo/redo works.
+      Health bars show live current/maximum HP with the mapped resource color or
+      default health red. Applications at HP limits and zero-amount applications
+      retain undoable receipts. Negative assignment amounts clamp to zero.
+      Completed applications remain open with confirmation and a Close button.
+      Targeted effect cards offer a remaining-application button until eligible
+      targets have applied their current effects, preselecting only unapplied targets.
 - [x] Scrolling stacked/tabbed/collapsed sidebars cannot move past footer controls.
       Panels and designated footer strips remain scrollable; keyboard suggestion
       focus reveals menu rows without scrolling ancestor containers.
 - [x] Application previews reuse canvas tokens; amount editing retains independent
       drafts with increment/decrement, halve/double, and edit controls. Existing
       receipts identify previously applied Actors and a centered card target count.
+      Target rerolls remain available after application, and superseded applied
+      assignments remain on the original Log card with undoable receipts.
       Rollables expose configured formulas; attack adjudication shows the check
       total, and exact-original drafts disable the effect editor's Revert control.
 - [x] Check roll mode defaults to one shared check. Independent checks identify
@@ -1243,3 +1280,25 @@ these back into `AGENT.md` or `DESIGN.md`.
       the draft without rolling. At most 20 independent checks are allowed.
       Resolved checks show Success/Failure/Mixed as appropriate, successful
       targets share one effect roll, and legacy saves retain shared behavior.
+- [x] #119: Shift+@ opens and focuses the enabled Log from the workspace, with
+      a selected entity reference or bare @, and respects input/dialog focus
+      and disabled Log settings. Suggestions overlay the draft without resizing
+      the Log. Both newly launched and reopened targeted checks offer Defer and
+      Defer and roll again. Focused or selected Success has
+      a complete highlight on its own four sides. Per-Actor edited amounts expose a reset beside the value and
+      retain independent drafts.
+- [x] An Effect result reached through a check offers Return to check result.
+      Reopening preserves the check and effect rolls, prevents application while
+      pending, reuses an unchanged effect on Success, and removes unapplied
+      effects on all Failures. The header Return to check result control is
+      disabled for applied effects, including after undo. Individual check die
+      rerolls may reopen adjudication while preserving earlier HP applications.
+      Rollables without a check omit the control.
+- [x] Draft references render live Actor, Zone, and faction colors and support
+      pointer hover previews, click selection, and double-click navigation.
+      Clicking a named Actor or Zone reference in a sent message or draft fills
+      an unfinished @ reference at the caret, including partial names, preserving
+      surrounding text and duplicate-name identities. Faction clicks preserve
+      the draft. Ambiguous and incomplete text stays editable.
+- [x] Suggestions and inline completion close when focus leaves the draft and
+      suggestion options, clearing their preview and preserving the draft.

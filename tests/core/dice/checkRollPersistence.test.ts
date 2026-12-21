@@ -16,8 +16,14 @@ function stateWithChecks() {
   return state;
 }
 const payload = (state: ReturnType<typeof diceEncounter>) => ({ schemaVersion: CLOUD_RECORD_SCHEMA_VERSION, encounterId: state.id, folderId: null, assetIds: [], state: JSON.parse(JSON.stringify(state)) });
-it('round trips actual choice and target associations through save/recovery/export/import and cloud validation', async () => {
-  const state = stateWithChecks(); assertEncounterState(state); expect(validateEncounter(payload(state)).state).toEqual(JSON.parse(JSON.stringify(state)));
+it.each([false, true])('round trips checks through save/recovery/export/import and cloud validation (retained effect: %s)', async retainedEffect => {
+  const state = stateWithChecks();
+  if (retainedEffect) {
+    const message = state.chatMessages.byId.m;
+    message.invocation!.decisions = { b: 'hit', c: 'miss' };
+    message.rolls!.push({ ...evaluateDice('8'), role: 'effect' });
+  }
+  assertEncounterState(state); expect(validateEncounter(payload(state)).state).toEqual(JSON.parse(JSON.stringify(state)));
   const repo = new InMemoryWorkspaceRepository(); await repo.createEncounter(state); await repo.saveRecoveryDraft(state);
   expect((await repo.getEncounter(state.id))?.state).toEqual(state); expect((await repo.getRecoveryDraft())?.state).toEqual(state);
   const imported = new InMemoryWorkspaceRepository(); await imported.importWorkspace(await repo.exportWorkspace(), 'overwrite');
@@ -52,3 +58,45 @@ it.each(['setting', 'actual', 'missing-target', 'duplicate-target', 'unknown-tar
     expect(() => validateEncounter(payload(invalid))).toThrow();
     expect((await repo.getEncounter(state.id))?.state).toEqual(state);
   });
+
+it('round trips separate effects and assignment rerolls with stable source and target IDs', async () => {
+  const state = stateWithChecks();
+  const message = state.chatMessages.byId.m;
+  message.invocation!.rollable.effectRollMode = 'ask';
+  message.invocation!.effectRollMode = 'perTarget';
+  message.invocation!.decisions = { b: 'hit', c: 'hit' };
+  message.invocation!.phase = 'resolved';
+  const effect = { ...evaluateDice('d4'), role: 'effect' as const, targetId: 'b' };
+  message.rolls!.push(effect, { ...evaluateDice('d6'), role: 'effect', targetId: 'c' }, { ...evaluateDice('d4'), role: 'effect', targetId: 'b', assignmentFor: effect.id, assignmentTargetName: 'Guard' });
+  assertEncounterState(state);
+  expect(validateEncounter(payload(state)).state).toEqual(JSON.parse(JSON.stringify(state)));
+  const repo = new InMemoryWorkspaceRepository();
+  const record = await repo.createEncounter(state);
+  await repo.saveRecoveryDraft(state);
+  expect((await repo.getRecoveryDraft())?.state).toEqual(state);
+  const imported = new InMemoryWorkspaceRepository();
+  await imported.importWorkspace(await repo.exportWorkspace(), 'overwrite');
+  expect((await imported.getEncounter(state.id))?.state).toEqual(state);
+  const invalid = structuredClone(state);
+  invalid.chatMessages.byId.m.rolls!.at(-1)!.assignmentFor = 'missing';
+  await expect(repo.saveEncounter(invalid, { expectedRevision: record.revision })).rejects.toThrow();
+  expect(() => validateEncounter(payload(invalid))).toThrow();
+  expect((await repo.getEncounter(state.id))?.state).toEqual(state);
+});
+
+it('preserves committed pending formula overrides and rejects unknown target keys', async () => {
+  const state = stateWithChecks();
+  const invocation = state.chatMessages.byId.m.invocation!;
+  invocation.decisions = { b: 'hit' };
+  invocation.effectFormulas = { b: 'd4' };
+  const repo = new InMemoryWorkspaceRepository();
+  const record = await repo.createEncounter(state);
+  await repo.saveRecoveryDraft(state);
+  expect((await repo.getRecoveryDraft())?.state).toEqual(state);
+  expect(validateEncounter(payload(state)).state).toEqual(state);
+  const invalid = structuredClone(state);
+  invalid.chatMessages.byId.m.invocation!.effectFormulas = { unknown: 'd4' };
+  await expect(repo.saveEncounter(invalid, { expectedRevision: record.revision })).rejects.toThrow();
+  expect(() => validateEncounter(payload(invalid))).toThrow();
+  expect((await repo.getEncounter(state.id))?.state).toEqual(state);
+});

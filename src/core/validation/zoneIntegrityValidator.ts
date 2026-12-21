@@ -1,3 +1,4 @@
+import { validationReferenceText } from "./validationReferenceText";
 import type { EncounterState } from "@core/encounter/types";
 import type { ValidationAction, ValidationMessage, Validator } from "./types";
 import { allowsZoneless, hasActor, hasZone, result } from "./validatorUtils";
@@ -12,7 +13,7 @@ export const ZoneIntegrityValidator: Validator<EncounterState> = {
     for (const actorId of state.actors.allIds) {
       const actor = state.actors.byId[actorId];
       if (actor && !allowsZoneless(actor.currentZoneId) && !hasZone(state, actor.currentZoneId)) {
-        messages.push({ code: "zoneIntegrity.actorZoneMissing", message: `Actor ${actor.id} references a zone that does not exist.`, severity: "error" });
+        messages.push({ code: "zoneIntegrity.actorZoneMissing", ...validationReferenceText`Actor ${{ ...actor, kind: "actor" }} references a zone that does not exist.`, severity: "error" });
       }
     }
     for (const edgeId of state.edges.allIds) {
@@ -37,7 +38,7 @@ export const ZoneIntegrityValidator: Validator<EncounterState> = {
         }
         const participant = state.actors.byId[participantId];
         if (participant && state.movementRules.zoneLocked && participant.currentZoneId !== engagement.parentZoneId) {
-          messages.push({ code: "zoneIntegrity.engagementParticipantOutsideParentZone", message: `Engagement ${engagement.id} contains an actor outside its parent zone.`, severity: "error" });
+          messages.push({ code: "zoneIntegrity.engagementParticipantOutsideParentZone", ...validationReferenceText`Actor ${{ ...participant, kind: "actor" }} is outside its engagement’s parent zone.`, severity: "error" });
         }
       }
     }

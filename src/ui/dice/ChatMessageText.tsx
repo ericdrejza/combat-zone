@@ -7,13 +7,13 @@ import { previewDiceTarget } from "./MentionSuggestions";
 import { StaleReference } from "./StaleReference";
 import { useTheme } from "@ui/theme/ThemeProvider";
 import { actorReferenceColor } from "./actorReferenceColor";
-import { factionSelectors } from "@core/dice/factionSelectors";
+import { chatReferenceSpans } from "@core/dice/chatReferenceSpans";
 import { FactionReferenceText } from "./FactionReferenceText";
 import { useSelectLogReference } from "./useSelectLogReference";
 import { useLogReferenceGestures } from "./useLogReferenceGestures";
 
 /** Saved identities survive renames; previews use only entities still on the canvas. */
-function ReferenceText({ reference, text, message, references, session }: { reference: ChatReference; text: string; message: string; references: ChatReference[]; session: number }) {
+function ReferenceText({ reference, text, message, references, session, allowFactionReferences }: { reference: ChatReference; text: string; message: string; references: ChatReference[]; session: number; allowFactionReferences: boolean }) {
   const store = useStore<RootState>();
   const select = useSelectLogReference();
   const gestures = useLogReferenceGestures(() => select(reference.kind, [reference.entityId]),
@@ -28,7 +28,7 @@ function ReferenceText({ reference, text, message, references, session }: { refe
       previewDiceTarget(state.actors.byId[reference.entityId] ? reference.entityId : null);
       return;
     }
-    previewDiceTarget(state.zones.byId[reference.entityId] ? referencePreviewActorIds(state, message, references, reference) : []);
+    previewDiceTarget(state.zones.byId[reference.entityId] ? (allowFactionReferences ? referencePreviewActorIds(state, message, references, reference) : state.actors.allIds.filter(id => state.actors.byId[id].currentZoneId === reference.entityId)) : []);
   }
   if (!exists) return <StaleReference text={text} color={color} />;
   return <button type="button" className="inline cursor-pointer rounded-sm text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-canvas-ink" style={{ color: color ?? "rgb(var(--color-canvas-ink))" }}
@@ -36,19 +36,18 @@ function ReferenceText({ reference, text, message, references, session }: { refe
     {...gestures}>{text}</button>;
 }
 /** Render only validated display spans; React escapes all submitted text. */
-export function ChatMessageText({ message, references = [] }: { message: string; references?: ChatReference[] }) {
+export function ChatMessageText({ message, references = [], allowFactionReferences = true }: { message: string; references?: ChatReference[]; allowFactionReferences?: boolean }) {
   const state = useSelector((state: RootState) => state.encounter.present);
   const session = useSelector((state: RootState) => state.encounterLog.encounterSession);
-  const factions = factionSelectors(state, message, references);
-  const spans = [...references.filter(reference => !factions.some(faction => faction.start === reference.start && faction.end === reference.end))
-    .map(reference => ({ start: reference.start, end: reference.end, reference })),
-    ...factions.map(faction => ({ start: faction.start, end: faction.end, faction }))].sort((a, b) => a.start - b.start);
+  const spans = allowFactionReferences
+    ? chatReferenceSpans(state, message, references)
+    : references.map(reference => ({ start: reference.start, end: reference.end, reference }));
   const content: ReactNode[] = [];
   let position = 0;
   for (const span of spans) {
     content.push(message.slice(position, span.start));
     content.push("reference" in span
-      ? <ReferenceText key={span.start} reference={span.reference} text={message.slice(span.start, span.end)} message={message} references={references} session={session} />
+      ? <ReferenceText key={span.start} reference={span.reference} text={message.slice(span.start, span.end)} message={message} references={references} session={session} allowFactionReferences={allowFactionReferences} />
       : <FactionReferenceText key={span.start} {...span.faction} text={message.slice(span.start, span.end)} session={session} />);
     position = span.end;
   }

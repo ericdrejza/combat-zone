@@ -6,6 +6,7 @@ import { PanelFooterTabs } from "./PanelFooterTabs";
 import { SidebarDock } from "./SidebarDock";
 import { usePanelReorderAutoScroll } from "./usePanelReorderAutoScroll";
 import { usePanelTabSelection } from "./usePanelTabSelection";
+import { useChatReferenceRequest } from "@ui/dice/ChatReferenceShortcutProvider";
 import { TabbedPanels } from "./TabbedPanels";
 
 type Props = ComponentProps<typeof PanelsShell> & {
@@ -29,6 +30,9 @@ export function WorkspaceSidebar({ collapsed, encounterId, footerActions, footer
   const reveal = useZonelessActorReveal();
   const hasZoneless = panels.some(panel => panel.id === "zoneless");
   useLayoutEffect(() => { if (reveal && hasZoneless) setPanel("zoneless"); }, [reveal, hasZoneless]);
+  const chatReference = useChatReferenceRequest();
+  const hasLog = panels.some(panel => panel.id === "log");
+  useLayoutEffect(() => { if (tabMode && chatReference?.requested && hasLog) setPanel("log"); }, [tabMode, chatReference?.requested, hasLog]);
   function selectPanel(panelId: EncounterPanelId) {
     setPanel(panelId);
     if (collapsed || panelId === activePanelId) onToggle();

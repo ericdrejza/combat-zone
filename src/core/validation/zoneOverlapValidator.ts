@@ -1,3 +1,4 @@
+import { validationReferenceText } from "@core/validation/validationReferenceText";
 import type { EncounterState } from '../encounter/types';
 import { createPolygonOverlapCheck } from '../layout/polygonCollision';
 import type {
@@ -111,8 +112,7 @@ export const ZoneOverlapValidator: Validator<EncounterState> = {
         if (otherZone && overlaps(otherZone.polygon)) {
           messages.push({
             code: 'zone.overlap',
-            message: `Zone ${zone.name} overlaps zone ${otherZone.name}.`,
-            severity: 'error'
+            ...(validationReferenceText`Zone ${{ ...zone, kind: "zone" }} overlaps zone ${{ ...otherZone, kind: "zone" }}.`), severity: 'error'
           });
           break;
         }

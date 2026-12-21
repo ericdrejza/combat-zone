@@ -121,20 +121,39 @@ clears the link atomically. A Rollable with no check resolves its effect
 immediately. A check launches once and then offers Success/Failure resolution.
 If the resolution dialog is dismissed, retain a durable pending result with
 Resolve controls. Reopening resumes that result and never rerolls the original
-check. An edited effect formula applies only to that invocation and does not
-change the saved Rollable definition. When the Log is hidden, Status-launched
-checks resolve in a main-window host; pending results can also resume from chat
+check. An edited effect formula applies only to the chosen target in that
+invocation and does not change the saved Rollable definition. When the Log is
+hidden, Status-launched checks resolve in a main-window host; pending results can also resume from chat
 cards. Successful checks and Rollables without a check open an Effect result
 dialog after the effect is rolled. Failed checks close without an effect result.
-The final dialog shows the effect total, result details, and header Reroll and
-Close controls. Damage and healing effects also offer Defer and their matching
-Apply action. Defer retains the rolled effect in the Log for later application;
-Apply opens the existing target selection dialog. Reroll replaces only the
+The final dialog shows the effect total, result details, and header Reroll control.
+Every effect offers Defer. Damage and healing effects also offer their matching
+Apply action below a muted divider. Defer retains the rolled effect in the Log for later application;
+Apply opens the target selection dialog. Back (Undo2) in its header returns to
+the effect result, positioned immediately left of Group by faction. Defer in
+the lower-left footer closes the roll flow and retains the unapplied result,
+opposite Apply. The header Reroll control replaces only the
 effect roll using its actual formula, including one-use edits, and is unavailable
 once the result has an HP application in the current encounter or its undo/redo
 history.
 
+An Effect result reached from a Check result also offers the Undo2 icon with
+the tooltip “Return to check result.” Returning reopens the existing check for
+editing and preserves its rolls, previous decisions, and rolled effect. While
+the check is pending again, the existing effect cannot be applied. Confirming
+at least one Success reuses its applicable effect unless the user edits its
+formula. Confirming all Failures discards the unapplied effects. The header Return to check result control is
+unavailable while a roll is in progress, in read-only mode, or when an effect application
+exists in the current encounter or its undo/redo history.
+
 ### Chat completion and references
+
+Shift+@ outside an input or dialog opens the configured Log and focuses its
+message draft. Closed panels, inactive tabs, and the compact drawer open without
+changing the Settings visibility preference. A Log disabled in Settings stays
+hidden. The shortcut appends a bare @, or the reference to a single selected
+Actor, Zone, or Engagement, preserving existing draft text. The shortcut does
+not create encounter history entries.
 
 With no active suggestions, Up from the first visual line of the Log draft recalls
 the user's most recent single-line sent message. Continue Up/Down through unique
@@ -148,7 +167,7 @@ until typing or deletion edits the draft again. Outside recall, suggestions take
 priority. Successful sending resets browsing. Recall state is session-only and
 does not create encounter history entries.
 
-Chat suggests `/r` and `/roll`, actor/zone references, actor Rollables after `/`, and zone-specific references after `.`. Case-insensitive prefix matches precede substring matches. Arrow keys navigate suggestions; Tab, Enter, or Space accepts the focused suggestion without sending. Escape dismisses suggestions. Keyboard focus and pointer hover use the same faction-colored Actor outline pulse; zone/faction suggestions preview their member Actors. Reduced-motion preferences still apply.
+Chat suggests `/r` and `/roll`, actor/zone references, actor Rollables after `/`, and zone-specific references after `.`. Case-insensitive prefix matches rank ahead of substring matches. The menu appears above the composer with ranked suggestions flowing left to right within each row and wrapping upward from the bottom row, closest to the draft. Up and Right move toward lower-ranked suggestions, while Down and Left move toward the highest-ranked suggestion. Tab, Enter, or Space accepts the focused suggestion without sending. Escape dismisses suggestions. Keyboard focus and pointer hover use the same faction-colored Actor outline pulse; zone/faction suggestions preview their member Actors. Reduced-motion preferences still apply.
 
 Unquoted, single-word reference fragments also compare against names with
 whitespace removed, including scoped names and Actor Rollables: `@hero1` suggests
@@ -166,6 +185,11 @@ Typing or deleting within the same reference retains the current suggestion whil
 its name still matches the typed prefix; otherwise the best-ranked match takes
 over. The typed text and remaining muted suffix update together without a
 temporary gap, duplication, or clearing the preview between characters.
+The suggestion list is an absolutely positioned, scrollable overlay above the
+draft and does not consume Log panel space.
+Suggestions and inline completion are visible only while the draft or its
+suggestion options own focus. Leaving that focus boundary dismisses the visible
+suggestions and their canvas preview while preserving the draft text.
 When the typed reference starts with a single or double quote and any matching
 suggestion is multiword, Space inserts a space to refine the name, even if the
 highlighted suggestion is a single word. Tab, Enter, and clicking still explicitly
@@ -245,13 +269,28 @@ Otherwise leave the viewport unchanged; union selection never changes zoom.
 Union membership is derived from saved parent identities; deleted parents cannot
 silently select replacement entities with the same name.
 
-Completion preserves manually entered quotes and automatically quotes names containing spaces. Simple names remain unquoted. Selecting an Actor reference does not force a trailing `/`; typing `/` offers its Rollables.
+Completion preserves manually entered quotes and automatically quotes names containing spaces or reference syntax separators. Simple names remain unquoted. Selecting an Actor reference does not force a trailing `/`; typing `/` offers its Rollables.
 
 Sent reference spelling, selected identity, and display color are historical snapshots, unaffected by later renaming, recoloring, movement, or deletion. Actor names use faction colors. Zone names use their fill color at full opacity if the fill is visible, otherwise their visible border color, otherwise default message text color. In qualified Actor references, the Zone portion uses the Zone color and the Actor portion uses its faction color. Reference spans are saved with chat independently of encounter undo/redo; older messages are preserved without inventing historical reference colors.
+
+System log messages use `@` references with the same quoting, colors, and
+interactions for the Actor and Zone names they report, including validation
+warnings and history entries. Audit entries describe the action in user-facing
+terms. Roll applications name the source Actor when available and state the
+damage or healing amount for each affected Actor.
+Their reference spans preserve the logged entity's identity, spelling, and color
+for the current log session. They support selection, navigation, previews, stale
+reference warnings, and completion of unfinished draft mentions.
 In dark theme, render saved automatic Actor faction colors using lighter matching
 hues that meet WCAG AA normal-text contrast (at least 4.5:1) on Log cards. Apply
 this to live and stale Actor references without changing their stored color.
 Light-theme rendering and Zone reference colors retain their existing behavior.
+
+Resolved references in a message draft use the same live Actor, Zone, and faction
+colors, pointer cursor, hover/focus preview, click selection, and double-click
+navigation as sent references. Incomplete or ambiguous names remain editable
+plain text until resolved. The native message field retains its keyboard editing,
+selection, and inline completion behavior.
 
 While keyboard suggestion focus is active, the textarea caret is hidden and all
 four arrow keys navigate suggestions. Native text selection stays at its saved
@@ -274,6 +313,13 @@ reference list, extending an existing list without nesting brackets. Picks
 retain exact Actor identities even when names duplicate. Ordinary canvas
 selection still occurs, then keyboard focus returns to the prompt. Typed
 reference fragments and messages without a pending `@` are not replaced.
+
+A single click on a named Actor or Zone reference in a sent message or the
+current draft also completes an unfinished reference at the draft caret,
+including a bare @ or partial name. The clicked identity is retained even with
+duplicate names, surrounding text and valid scope are preserved, and focus
+returns to the draft. Complete references are left intact. Faction clicks
+continue to select their matching Actors without completing the draft.
 
 Roll cards place their total and Apply-button container in one wrapping flex row:
 they share a line when space permits and wrap on compact screens. Result trees
@@ -305,15 +351,31 @@ roll limits section retains its limits and capped-notation examples.
 Ordinary numeric sums and success/match counts may offer Apply Healing and
 Apply Damage; check results may not. Rollable effects offer only their
 configured kind, while None offers neither. Each target starts with the
-original result total. Editing one target's amount affects only that target and
-application; later applications start from the unchanged roll. `/2` uses
-integer division. Applying requires a positive whole number. Reapplying the
-same effect to an Actor already affected by it requires confirmation.
+applicable result total. Editing one target's amount affects only that target and
+application; later applications start from the saved roll. When the amount has
+no manual edits, a RefreshCw button rerolls its formula for that target and saves
+the new result on the original Log card. The new result becomes that target's
+starting amount and the other targets retain their own results. An assignment
+reroll remains available after application. A superseded assignment with an
+application in the current encounter or undo/redo history remains on the Log
+card as a previous result, retaining its receipt and original roll. The newest
+assignment is used for future applications.
+`/2` uses integer division. Application amounts are nonnegative whole numbers.
+Clamp negative amounts to zero, including original roll totals and edited amounts.
+Zero is a valid application and retains a receipt without changing HP. Reapplying
+the same effect to an Actor already affected by it requires confirmation. Resolved
+Rollable effects with explicit targets show an Apply Damage or Apply Healing
+button at the bottom of the Log card while any eligible successful target has
+no receipt for its current effect result. The button opens the application
+dialog with only unapplied targets preselected and disappears after all
+eligible targets have applied the effect. Untargeted effects retain the existing
+per-result application controls.
 
 Store each application receipt with result ID, target Actor ID, kind, and
 amount atomically with the HP change. Derive applied indicators from receipts;
 undo and redo restore the receipt and HP together. Application amounts and
-receipts remain part of the result's historical record.
+receipts remain part of the result's historical record. Applying at an HP limit
+records a receipt even when the bounded HP value remains the same.
 
 The damage/healing application dialog uses wrapping Actor token tiles, ordered
 left-to-right within each faction. All token previews use the same display size,
@@ -324,7 +386,16 @@ and their hover/touch tooltip reads “No hit points configured,” without perm
 helper text. A UsersRound toggle in the dialog's upper-right header controls
 faction grouping, enabled by default. Faction names have a faction-colored circle
 on the right. Turning grouping off produces the existing alphabetical ordering;
-selection and per-Actor amount drafts survive regrouping.
+selection and per-Actor amount drafts survive regrouping. A targeted roll lists
+only its applicable targets, or its successful targets when a check was required.
+An untargeted roll offers all Actors with the existing selection rules. The
+Back (Undo2) button sits immediately left of Group by faction and returns to
+the effect result or closes the application dialog when opened from the Log.
+Defer sits at the left end of the footer, opposite Apply, and closes the roll
+flow with the result retained in the Log. Actor tiles show configured current and
+maximum HP in a health bar, using the mapped resource color or the default health
+red. After applying, the dialog displays Damage applied or Healing applied in place
+of Defer and replaces Apply with Close. The health bars reflect the committed HP.
 
 Sidebar headers and footers stay fixed within their dock. Only the nested panel
 viewports and designated footer tab strips may scroll; the whole sidebar cannot
@@ -333,9 +404,13 @@ menu, without scrolling ancestor docks or shifting the footer.
 
 Application tiles reuse the canvas Actor renderer, including faction fill and
 artwork/video preferences. Per-Actor amounts stay centered independently of the
-edit toggle. Editing places decrement/increment beside a compact three-digit
-number field without native spinners, with edit, halve, and double controls
-beneath. Previously applied Actors show a RotateCcwClock marker at the tile's
+edit toggle. Place the pencil to the left of the amount, and a RotateCcw control
+to the right whenever the draft differs from the saved target result total. Revert
+restores only that Actor's amount and changes to RefreshCw when the saved total
+is restored. Editing uses a compact number field without native spinners, with
+decrement, halve, double, and increment controls beneath it. Decrement and increment
+use the shared hold-to-repeat behavior; halve and double act once per click.
+Previously applied Actors show a RotateCcwClock marker at the tile's
 upper left, with “This actor has already applied this effect” hover/touch help.
 The distinct applied-target count is centered at the bottom of the roll card.
 
@@ -348,11 +423,50 @@ check total. The shared check and effect result dialogs have a details switch
 between Formula (the rolled formula) and Empirical (the evaluated dice and
 terms). Settings → Dice configures the default result details view, initially
 Empirical. Switching views only changes the display.
+Formula rows in result dialogs use a SquareFunction icon on the left with the
+formula centered. Each Log roll section has a muted Check or Effect label when
+applicable. In the empirical view and Log cards, hovering or focusing an individual
+eligible die shows a RefreshCw icon with “Click to reroll” help. Activating it
+re-evaluates the saved formula rules with a new face, preserving unrelated
+physical draws wherever possible. Superseded faces remain adjacent to the active
+die with muted color and a diagonal strike. Die faces remain in their original
+chronological order. Selecting a previous face activates it in its original
+position and mutes the formerly active face in place. A fresh reroll appends a face.
+Pools with dice-dependent
+counts or sizes and their parameter dice do not support individual rerolls or
+face restoration. Independent dice in the same formula remain eligible.
+Individual Effect rerolls retain prior applications and their original HP amounts,
+using a stable result ID and a new revision. Rerolls and face restoration on a
+completed check reopen adjudication. Shared checks clear their decisions, and
+independent checks clear only the affected target's decision. Unchanged applicable
+effects may be reused. Superseded effects with an application, including its
+undo/redo history, remain as previous effect records and cannot be applied directly.
+Persist draw identities and prior faces so they survive sorting, modifiers and
+reloads. Older results are replayed when their saved faces reproduce the original
+evaluated result exactly.
 Opening or reopening the dialog focuses the first target's Success button so
 Enter can confirm success immediately, including for shared and per-target checks.
 Success and its edit control form a joined button group. The effect editor spaces
 Back (Undo2), Revert to original (RotateCcw), and Roll (Dices) icon controls across
 its footer. Revert is disabled when the draft exactly equals the original formula.
+For multiple targets, the Roll control is labeled Save modified effect roll. It
+commits Success for that target and returns to the check results without rolling
+until all targets are adjudicated. Saved modifications survive dismissal and
+reopening. A committed Failure has a red outline and a committed Success has a
+green outline. The focused uncommitted choice has a slow pulsing white outline,
+which remains static when animations are disabled. If Success uses a modified
+formula, show the formula in muted text prefixed with an asterisk to the left of
+the Success group and outline the entire group in green. Enter or Space on
+Success or Failure moves focus to the same decision in the next target row.
+Committing the last outstanding decision by keyboard focuses the resolve button.
+Left and Right arrows move between controls in the current row. Targeted check
+dialogs separate the result and target controls with space and a muted divider.
+Their footer places Defer and Defer and roll again at the left for both newly
+launched and reopened checks. Both actions retain the pending result and
+decisions.
+Dice-roll dialogs, including mode choices, the check and effect result steps,
+the effect editor, application, and application confirmation, remain open when
+their backdrop is clicked. Escape retains its keyboard dismissal behavior.
 
 
 Each Rollable configures Check roll mode: One check for all targets (default),
@@ -367,7 +481,20 @@ decisions resolve. Mixed means target decisions differ. Per-target check cards
 identify each saved target and show its individual outcome; pending checks have
 no outcome suffix, and no aggregate total is added. The shared-check dialog is
 headed Check result with a separate total; independent checks use Check results with each
-target's total beside its decision controls. Resolve targets aligns right.
-One shared effect roll follows when any target succeeds; only successful targets
-are initially selected for application. Roll again uses current definitions and
-targets, prompting again when appropriate.
+target's name and evaluated dice in the top grid row and its total between Failure
+and Success in a separate grid row. Resolve effect aligns right and is
+labeled Resolve effects when multiple separate effect rolls are planned.
+Effect roll mode independently offers One effect for all targets (default), One
+effect per target, or Ask me. Ask me prompts before launching with multiple
+targets. Zero/one target uses one effect. Independent effects support at most
+20 targets. Shared mode rolls once for successful targets using the configured
+formula. A target with an edited formula receives a separate effect. Per-target
+mode rolls once for each successful target, using that target's formula. Without
+a check, all referenced targets receive effects. Targeted application lists and
+initially selects only targets with an applicable rolled effect. Multi-result
+dialogs center a common formula above the first target divider. Multi-target Effect
+results align the name, centered evaluated dice and total in consistent grid columns
+across targets. The dialog widens to accommodate the longest evaluated dice expression,
+up to the available viewport width. Expressions that exceed the available space scroll
+horizontally within their grid column. Roll again uses current
+definitions and targets, prompting again when appropriate.

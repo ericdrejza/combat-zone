@@ -56,6 +56,7 @@ export const FIXED_SHORTCUT_REFERENCES = [
   { group: "Selection and editing", binding: "Ctrl/Cmd + A", label: "Select all" },
   { group: "Selection and editing", binding: "Ctrl/Cmd + C", label: "Copy selected actor" },
   { group: "Workspace", binding: "Ctrl/Cmd + S", label: "Save encounter" },
+  { group: "Workspace", binding: "Shift + @", label: "Open Log and start an entity reference" },
   { group: "Viewport", binding: "Ctrl + Wheel up/down", label: "Zoom in/out" },
   { group: "Selection and editing", binding: "Ctrl/Cmd + V", label: "Paste copied actor" },
   { group: "Selection and editing", binding: "Shift + Left-click", label: "Toggle canvas selection or select an initiative range" },

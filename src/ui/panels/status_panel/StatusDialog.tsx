@@ -2,8 +2,9 @@ import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 /** Contains keyboard focus and restores it when a resource dialog closes. */
-export function StatusDialog({ title, onClose, children, cancelOnBackdrop = false, showClose = false, titleContent, compact = false, closeAboveTitle = false, headerActions, headerClassName = "", compactWidth = "20rem" }: { title: string; onClose: () => void; children: ReactNode; cancelOnBackdrop?: boolean; showClose?: boolean; titleContent?: ReactNode; compact?: boolean; closeAboveTitle?: boolean; headerActions?: ReactNode; headerClassName?: string; compactWidth?: "20rem" | "24rem" }) {
+export function StatusDialog({ title, onClose, children, cancelOnBackdrop = false, showClose = false, titleContent, compact = false, closeAboveTitle = false, headerActions, headerClassName = "", compactWidth = "20rem" }: { title: string; onClose: () => void; children: ReactNode; cancelOnBackdrop?: boolean; showClose?: boolean; titleContent?: ReactNode; compact?: boolean; closeAboveTitle?: boolean; headerActions?: ReactNode; headerClassName?: string; compactWidth?: "20rem" | "24rem" | "content" }) {
   const ref = useRef<HTMLDivElement>(null);
+  const widthClass = !compact ? "w-full max-w-md" : compactWidth === "content" ? "w-max min-w-[min(24rem,100%)] max-w-full" : compactWidth === "24rem" ? "w-full max-w-[min(24rem,100%)]" : "w-fit max-w-[min(20rem,100%)]";
   useEffect(() => {
     const dialog = ref.current;
     const previous = dialog?.ownerDocument.activeElement as HTMLElement | null;
@@ -14,7 +15,7 @@ export function StatusDialog({ title, onClose, children, cancelOnBackdrop = fals
     event.stopPropagation();
     if (cancelOnBackdrop && event.target === event.currentTarget) onClose();
   }}>
-    <div aria-label={title} aria-modal="true" className={`max-h-[90vh] ${compact ? compactWidth === "24rem" ? "w-full max-w-[min(24rem,100%)]" : "w-fit max-w-[min(20rem,100%)]" : "w-full max-w-md"} overflow-y-auto rounded-2xl border border-canvas-line bg-canvas-panel p-5 shadow-xl`} ref={ref} role="dialog" onKeyDown={(event) => {
+    <div aria-label={title} aria-modal="true" className={`max-h-[90vh] ${widthClass} overflow-y-auto rounded-2xl border border-canvas-line bg-canvas-panel p-5 shadow-xl`} ref={ref} role="dialog" onKeyDown={(event) => {
       event.stopPropagation();
       if (event.key === "Escape") { event.stopPropagation(); onClose(); }
       if (event.key !== "Tab") return;
@@ -32,10 +33,10 @@ export function StatusDialog({ title, onClose, children, cancelOnBackdrop = fals
     </div>
   </div>;
 }
-export function ConfirmStatusDialog({ title, children, confirmLabel = "Confirm", focusConfirm = false, onConfirm, onClose }: {
-  title: string; children: ReactNode; confirmLabel?: string; focusConfirm?: boolean; onConfirm: () => void; onClose: () => void;
+export function ConfirmStatusDialog({ title, children, confirmLabel = "Confirm", focusConfirm = false, cancelOnBackdrop = true, onConfirm, onClose }: {
+  title: string; children: ReactNode; confirmLabel?: string; focusConfirm?: boolean; cancelOnBackdrop?: boolean; onConfirm: () => void; onClose: () => void;
 }) {
-  return <StatusDialog title={title} onClose={onClose} cancelOnBackdrop>
+  return <StatusDialog title={title} onClose={onClose} cancelOnBackdrop={cancelOnBackdrop}>
     {children}
     <div className="mt-4 flex justify-end gap-2">
       <button className="rounded-xl border border-canvas-line px-3 py-2 enabled:hover:bg-canvas-surface focus-visible:ring-2 focus-visible:ring-canvas-ink" onClick={onClose} type="button">Cancel</button>

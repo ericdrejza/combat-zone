@@ -4,6 +4,7 @@ import type { Actor, ActorLayoutGroup } from "@entities/actor/types";
 import { ACTOR_LAYOUT_GROUP_COLORS } from "@entities/actor/actorVisuals";
 import { ActorVisual } from "@ui/canvas/actors/ActorVisual";
 import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
+import { ApplyRollHealthBar } from "./ApplyRollHealthBar";
 import { previewDiceTarget } from "./MentionSuggestions";
 
 export const APPLY_FACTIONS: ActorLayoutGroup[] = ["hero", "ally", "enemy", "neutral"];
@@ -17,6 +18,7 @@ export function ApplyRollActorPicker({ actors, grouped, selected, disabled, appl
     {group.faction ? <h4 className="mb-2 flex items-center gap-2 font-semibold capitalize">{group.faction}<span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: ACTOR_LAYOUT_GROUP_COLORS[group.faction].fill }} /></h4> : null}
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(6rem,100%),1fr))] items-start gap-2">{group.actors.map(actor => <div key={actor.id} className="min-w-0 [&>span]:w-full" onMouseEnter={() => previewDiceTarget(actor.id)} onMouseLeave={() => previewDiceTarget(null)} onFocus={() => previewDiceTarget(actor.id)} onBlur={() => previewDiceTarget(null)}>
       <ActorTile applied={applied.has(actor.id)} actor={actor} checked={selected.has(actor.id) && !!actor.hitPoints} disabled={disabled} onToggle={() => onToggle(actor.id)} />
+      <ApplyRollHealthBar actor={actor} />
       {selected.has(actor.id) && actor.hitPoints ? renderAmount(actor) : null}
     </div>)}</div>
   </section>)}</div>;
@@ -28,7 +30,7 @@ function ActorTile({ actor, checked, disabled, applied, onToggle }: { actor: Act
   const help = unavailable ? "No hit points configured" : `${checked ? "Deselect" : "Select"} ${actor.name}`;
   return <TouchTooltip label={help}><span className="block w-full" title={unavailable ? help : undefined}>
     <button type="button" role="checkbox" aria-label={actor.name} aria-checked={checked} disabled={disabled || unavailable} title={unavailable ? help : undefined} onClick={onToggle}
-      className={`relative flex w-full min-w-0 flex-col items-center gap-2 rounded-xl border p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canvas-ink disabled:cursor-not-allowed disabled:text-canvas-muted disabled:opacity-40 ${checked ? "border-canvas-ink bg-canvas-surface enabled:hover:bg-canvas" : "border-canvas-line enabled:hover:bg-canvas-surface"}`}>
+      className={`relative flex w-full min-w-0 flex-col items-center rounded-xl border p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canvas-ink disabled:cursor-not-allowed disabled:text-canvas-muted disabled:opacity-40 ${checked ? "border-canvas-ink bg-canvas-surface enabled:hover:bg-canvas" : "border-canvas-line enabled:hover:bg-canvas-surface"}`}>
       <span className="relative flex h-16 w-16 shrink-0 items-center justify-center">
         <svg role="img" aria-label={`${actor.name} token`} viewBox="-36 -36 72 72" className="h-16 w-16 overflow-visible">
           <ActorVisual actor={actor} fillColor={colors.fill} outlineColor={colors.outline} radius={30} selected={false} selectedTextColor="#ffffff" showFactionOutline={false} clipId={clipId} transition={{ duration: 0 }} />

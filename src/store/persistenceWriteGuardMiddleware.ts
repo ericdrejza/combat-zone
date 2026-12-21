@@ -17,7 +17,11 @@ function isProtectedMutation(action: UnknownAction): boolean {
     action.type === "encounter/resolveChatRoll" ||
     action.type === "encounter/setChatRollDecisions" ||
     action.type === "encounter/rerollChatCheck" ||
+    action.type === "encounter/rerollChatDie" ||
     action.type === "encounter/rerollChatEffect" ||
+    action.type === "encounter/rerollChatEffects" ||
+    action.type === "encounter/rerollChatAssignment" ||
+    action.type === "encounter/returnChatRollToCheck" ||
     action.type === "encounter/deleteChatMessage" ||
     action.type === "encounter/clearChatMessages" ||
     action.type === "encounter/undoEncounterChange" ||

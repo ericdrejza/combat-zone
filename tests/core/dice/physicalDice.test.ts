@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { evaluatePhysicalDice } from "@core/dice/physicalDice";
+import { evaluatePhysicalDice, rerollPhysicalDie } from "@core/dice/physicalDice";
 import { NOTATION_GUIDE } from "@core/dice/notationGuide";
 import { evaluateDice } from "@core/dice/evaluate";
 import { rollWithPresentation } from "@ui/dice/rollWithPresentation";
@@ -15,6 +15,14 @@ describe("presentation parity", () => {
   it("does not generate a new random outcome for kept physical dice", async () => {
     const faces = [3, 19];
     expect((await evaluatePhysicalDice("2d20kh1+5", async () => faces.shift()!, new AbortController().signal)).node.value).toBe(24);
+  });
+  it("requests only new physical faces when rerolling an individual die", async () => {
+    const initial = evaluateDice("2d6!~1+d8", () => .3);
+    const faces = [6, 4];
+    const draw = vi.fn(async () => faces.shift()!);
+    const result = await rerollPhysicalDie(initial, 0, draw, new AbortController().signal);
+    expect(result.node.value).toBe(15);
+    expect(draw.mock.calls).toHaveLength(2);
   });
   it("cancels without rolling more dice", async () => {
     const controller = new AbortController(); controller.abort();

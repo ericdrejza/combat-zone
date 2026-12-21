@@ -1,5 +1,5 @@
 import { Provider } from "react-redux";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it } from "vitest";
 import { store } from "@store/store";
 import { loadEncounterState } from "@store/encounterSlice";
@@ -49,7 +49,7 @@ it('orders an empty mention by the active combat actor and selected actors, then
   const state = diceEncounter();
   state.initiativeTracker = { entries: [{ actorId: 'b' }, { actorId: 'c' }], currentEntryId: 'b', currentRound: 1 };
   store.dispatch(loadEncounterState(state)); store.dispatch(selectEntity({ entityType: 'actor', ids: ['c'] }));
-  const input = setup(); fireEvent.change(input, { target: { value: '@' } });
+  const input = setup(); act(() => input.focus()); fireEvent.change(input, { target: { value: '@' } });
   expect(screen.getAllByRole('option').map(option => option.getAttribute('aria-label'))).toEqual(['Guard (Actor)', 'Scout (Actor)', 'Goblin Chief (Actor)', 'neutrals (Faction)']);
   fireEvent.change(input, { target: { value: '@G' } });
   expect(screen.getAllByRole('option').map(option => option.getAttribute('aria-label'))).toEqual(['Goblin Chief (Actor)', 'Guard (Actor)']);

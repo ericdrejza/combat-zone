@@ -68,7 +68,9 @@ it('skips explicit multiline messages while retaining long single-line messages'
 it('gives suggestions priority over message history', () => {
   const input = setup(); draft(input, '/'); arrow(input, 'ArrowUp');
   expect(input).toHaveValue('/');
-  expect(screen.getByRole('option', { name: '/rr' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('option', { name: '/roll' })).toHaveAttribute('aria-selected', 'true');
+  arrow(input, 'ArrowDown');
+  expect(screen.getByRole('option', { name: '/r' })).toHaveAttribute('aria-selected', 'true');
 });
 it('suppresses suggestions throughout recall until the user types or deletes again', async () => {
   const user = userEvent.setup();

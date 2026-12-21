@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
-import { commitEncounterChange, redoEncounterChange, resetEncounterState, undoEncounterChange } from "@store/encounterSlice";
+import { commitEncounterChange, loadEncounterState, redoEncounterChange, resetEncounterState, undoEncounterChange } from "@store/encounterSlice";
 import {
   logEncounterValidationBlock,
   resetEncounterLog
 } from "@store/encounterLogSlice";
 import { store } from "@store/store";
+import { diceEncounter } from "@tests/core/dice/fixtures";
 
 describe("encounter log store", () => {
   beforeEach(() => {
@@ -93,6 +94,21 @@ describe("encounter log store", () => {
       { kind: "history", message: "Undid: Background deleted." },
       { kind: "history", message: "Redid: Background deleted." }
     ]);
+  });
+
+  it("preserves reference identity and offsets through rename, undo and redo", () => {
+    const before = diceEncounter();
+    store.dispatch(loadEncounterState(before));
+    store.dispatch(resetEncounterLog());
+    const after = { ...before, actors: { ...before.actors, byId: { ...before.actors.byId, b: { ...before.actors.byId.b, name: "New Guard" } } } };
+    store.dispatch(commitEncounterChange({ action: createEncounterActionRecord("actor.renameMany", { actorIds: ["b"], name: "New Guard" }), nextEncounter: after }));
+    store.dispatch(undoEncounterChange());
+    store.dispatch(redoEncounterChange());
+    const entries = store.getState().encounterLog.entries;
+    expect(entries.map(entry => entry.kind)).toEqual(["commit", "history", "history"]);
+    for (const entry of entries) {
+      expect(entry.references?.map(reference => [entry.message.slice(reference.start, reference.end), reference.entityId])).toEqual([["@Guard", "b"], ['@"New Guard"', "b"]]);
+    }
   });
 
   it("does not log an ASSISTED confirmation as a rejected action", () => {

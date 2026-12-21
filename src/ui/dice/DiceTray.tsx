@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type DiceBoxType from "@3d-dice/dice-box";
 import type { DiceResult } from "@core/dice/types";
-import { evaluatePhysicalDice } from "@core/dice/physicalDice";
+import { evaluatePhysicalDice, rerollPhysicalDie } from "@core/dice/physicalDice";
 import { registerDiceTray } from "./diceTrayBridge";
 const SUPPORTED = new Set([4, 6, 8, 10, 12, 20, 100]);
 
@@ -14,7 +14,7 @@ export function DiceTray() {
   useEffect(() => {
     let alive = true, running = false;
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
-    const unregister = registerDiceTray(async (formulas, signal) => {
+    const unregister = registerDiceTray(async (formulas, signal, individual) => {
       if (running) throw new Error("The 3D tray is busy.");
       running = true;
       let cancelled = false;
@@ -41,15 +41,17 @@ export function DiceTray() {
           }
           const renderer = box.current;
           renderer.clear(); renderer.show();
-          const results: DiceResult[] = [];
-          for (const formula of formulas) results.push(await evaluatePhysicalDice(formula, async sides => {
+          const rollFace = async (sides: number) => {
             if (cancelled || !alive || signal.aborted) throw new Error("Roll cancelled.");
             if (!SUPPORTED.has(sides)) throw new Error("This die uses text presentation.");
             const [face] = await renderer.add({ qty: 1, sides });
             if (cancelled || !alive || signal.aborted) throw new Error("Roll cancelled.");
             if (!face || !Number.isSafeInteger(face.value) || face.value < 1 || face.value > sides) throw new Error("3D returned an invalid face.");
             return face.value;
-          }, signal));
+          };
+          if (individual) return [await rerollPhysicalDie(individual.result, individual.faceIndex, rollFace, signal, individual.restoreIndex)];
+          const results: DiceResult[] = [];
+          for (const formula of formulas) results.push(await evaluatePhysicalDice(formula, rollFace, signal));
           return results;
         };
         return await Promise.race([work(), new Promise<never>((_, reject) => {

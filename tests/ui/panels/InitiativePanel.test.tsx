@@ -297,7 +297,7 @@ describe("InitiativePanel", () => {
     expect(store.getState().encounter.past).toHaveLength(historyLength + 1);
     expect(loggedValueChanges()).toHaveLength(initialLogCount + 1);
     expect(loggedValueChanges().at(-1)?.message).toContain(
-      "Set Alpha's initiative to 18."
+      "Set @Alpha's initiative to 18."
     );
 
     act(() => store.dispatch(undoEncounterChange()));
@@ -422,7 +422,7 @@ describe("InitiativePanel", () => {
       kind: "validation-block"
     });
     expect(store.getState().encounterLog.entries.at(-1)?.message).toContain(
-      "Set Alpha's initiative to 100."
+      "Set @Alpha's initiative to 100."
     );
   });
 

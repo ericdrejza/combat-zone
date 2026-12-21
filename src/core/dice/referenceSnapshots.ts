@@ -4,7 +4,7 @@ import { ACTOR_LAYOUT_GROUP_COLORS } from "@entities/actor/actorVisuals";
 import type { Zone } from "@entities/zone/types";
 import { AmbiguousMentionError } from "./referenceChoices";
 import { resolveReferenceScope } from "./referenceScopeResolution";
-import { referenceBindingKey, referenceTokens } from "./referencePath";
+import { referenceBindingKey, referenceTokens, type ReferenceToken } from "./referencePath";
 
 /** Chat displays visible fill at full strength; transparent fills fall back to a visible border. */
 export function zoneReferenceColor(zone: Zone): string | null {
@@ -12,12 +12,14 @@ export function zoneReferenceColor(zone: Zone): string | null {
   if (zone.opacity > 0 && alpha > 0) return zone.colorFill.slice(0, 7);
   return zone.showBorder ? zone.colorBorder : null;
 }
-/** Snapshot each actual entity's token; union faction selectors have no single Zone identity. */
-export function snapshotReferences(state: EncounterState, message: string, bindings: Record<string, string> = {}): ChatReference[] {
+/** Resolve each token independently so unfinished draft text cannot hide other references. */
+function collectReferenceSnapshots(state: EncounterState, message: string, bindings: Record<string, string>, draft: boolean) {
   const references: ChatReference[] = [];
+  const resolvedTokens: ReferenceToken[] = [];
   for (const token of referenceTokens(message)) {
     try {
       const resolved = resolveReferenceScope(state, token.text, referenceBindingKey(message, token.start), bindings);
+      resolvedTokens.push(token);
       // Preserve existing whole-reference faction spans for ordinary @Zone.faction.
       if (resolved.segments.length === 2 && !resolved.segments.some(segment => segment.list) && resolved.nodes.length === 1 && resolved.nodes[0].kind === "faction") {
         const zone = state.zones.byId[resolved.nodes[0].zoneId!];
@@ -35,9 +37,19 @@ export function snapshotReferences(state: EncounterState, message: string, bindi
         references.push({ start, end: token.start + item.end, entityId, kind, color });
       }
     } catch (error) {
-      if (error instanceof AmbiguousMentionError) throw error;
+      if (error instanceof AmbiguousMentionError && !draft) throw error;
       // Unknown or unfinished prose references are ordinary chat, not dice syntax errors.
     }
   }
-  return references;
+  return { references, resolvedTokens };
+}
+
+/** Snapshot each actual entity's token; union faction selectors have no single Zone identity. */
+export function snapshotReferences(state: EncounterState, message: string, bindings: Record<string, string> = {}): ChatReference[] {
+  return collectReferenceSnapshots(state, message, bindings, false).references;
+}
+
+/** Ambiguous or incomplete draft tokens remain plain text until they resolve. */
+export function snapshotDraftReferences(state: EncounterState, message: string, bindings: Record<string, string>) {
+  return collectReferenceSnapshots(state, message, bindings, true);
 }

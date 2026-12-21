@@ -23,6 +23,7 @@ export function useSendDiceMessage() {
   const store = useStore<RootState>();
   const encounterSession = useSelector((s: RootState) => s.encounterLog.encounterSession);
   const { choose, dialog: checkModeDialog } = useCheckRollChoice();
+  const effectChoice = useCheckRollChoice("effect");
   const { chatNameColor } = useInterfacePreferences();
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
@@ -49,7 +50,7 @@ export function useSendDiceMessage() {
       if (!isPersistenceWritable() || store.getState().encounterLog.encounterSession !== session || store.getState().encounter.present.id !== encounter.id) return false;
       if (invocation) rolls.forEach((r, index) => {
         r.role = invocation.rollable.checkFormula ? "check" : "effect";
-        if (invocation.checkRollMode === "perTarget") r.targetId = invocation.targets[index].id;
+        if ((r.role === "check" ? invocation.checkRollMode : invocation.effectRollMode) === "perTarget") r.targetId = invocation.targets[index].id;
       });
       const entry = { id: messageId, timestamp: Date.now(), message: message.trim(), sender: { id: LOCAL_CHAT_SENDER_ID, name: "Game Master", color: chatNameColor },
         ...(references.length ? { references } : {}), ...(rolls.length ? { rolls } : {}), ...(invocation ? { invocation } : {}) };
@@ -67,6 +68,12 @@ export function useSendDiceMessage() {
         if (choice === null || controller.signal.aborted || !isPersistenceWritable() || store.getState().encounterLog.encounterSession !== session) return false;
         const setup = checkRollSetup(invocation, choice);
         invocation.checkRollMode = setup.mode; formulas = setup.formulas;
+        const effectSetting = invocation.rollable.effectRollMode ?? "shared";
+        const effectMode = invocation.targets.length > 1 && effectSetting === "ask" ? await effectChoice.choose(controller.signal) : effectSetting === "perTarget" && invocation.targets.length > 1 ? "perTarget" : "shared";
+        if (effectMode === null || controller.signal.aborted || !isPersistenceWritable() || store.getState().encounterLog.encounterSession !== session) return false;
+        if (effectMode === "perTarget" && invocation.targets.length > 20) throw new Error("Per-target effects support at most 20 targets.");
+        if (invocation.rollable.effectRollMode !== undefined || effectMode !== "shared") invocation.effectRollMode = effectMode;
+        if (!invocation.rollable.checkFormula && effectMode === "perTarget") formulas = invocation.targets.map(() => invocation.rollable.effectFormula);
         playRollableAudio(encounter, invocation.rollable.audioGroupId, messageId);
       }
       const rolls = await rollWithPresentation(formulas, controller.signal, rollFormulas);
@@ -76,5 +83,5 @@ export function useSendDiceMessage() {
       if (active.current === controller) { active.current = null; setBusy(false); }
     });
   }
-  return { send, busy, checkModeDialog };
+  return { send, busy, checkModeDialog: checkModeDialog ?? effectChoice.dialog };
 }

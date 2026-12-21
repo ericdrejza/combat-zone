@@ -24,10 +24,9 @@ export function applyRollResult(state: EncounterState, applications: RollApplica
   let next = state;
   for (const receipt of applications) {
     if (state.rollApplications.byId[receipt.id]) continue;
-    if (!Number.isSafeInteger(receipt.amount) || receipt.amount <= 0) throw new Error("Enter a positive whole-number amount.");
+    if (!Number.isSafeInteger(receipt.amount) || receipt.amount < 0) throw new Error("Enter a nonnegative whole-number amount.");
     if (!state.actors.byId[receipt.actorId]?.hitPoints) continue;
-    next = adjustHitPoints(next, [receipt.actorId], receipt.kind === "damage" ? -receipt.amount : receipt.amount, rules);
-    if (next.actors.byId[receipt.actorId].hitPoints?.current === state.actors.byId[receipt.actorId].hitPoints?.current) continue;
+    if (receipt.amount > 0) next = adjustHitPoints(next, [receipt.actorId], receipt.kind === "damage" ? -receipt.amount : receipt.amount, rules);
     next = { ...next, rollApplications: { byId: { ...next.rollApplications.byId, [receipt.id]: receipt }, allIds: [...next.rollApplications.allIds, receipt.id] } };
   }
   return next;

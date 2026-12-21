@@ -1,3 +1,4 @@
+import { validationReferenceText } from "@core/validation/validationReferenceText";
 import type { EncounterState } from "@core/encounter/types";
 import { getCanvasCrop, polygonFitsCanvasCrop } from "@core/encounter/canvasCrop";
 import { isPolygonWithinCanvas } from "@core/layout/polygonCanvasBounds";
@@ -25,8 +26,7 @@ export const CanvasBoundsValidator: Validator<EncounterState> = {
     const messages = outsideZone
       ? [{
           code: "canvas.zoneOutsideBounds",
-          message: `Zone ${outsideZone.name} would be outside the ${crop ? "clipped" : "resized"} canvas.`,
-          severity: "error" as const
+          ...(validationReferenceText`Zone ${{ ...outsideZone, kind: "zone" }} would be outside the ${crop ? "clipped" : "resized"} canvas.`), severity: "error" as const
         }]
       : [];
     return { ...result(messages), blocked: messages.length > 0 };

@@ -2,17 +2,19 @@ import { SquareFunction, SquarePlus } from "lucide-react";
 import { motion } from "motion/react";
 import type { DiceResult } from "@core/dice/types";
 import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
-import { DiceResultTree } from "./DiceResultTree";
+import { DiceResultTree, type DieRerollHandler } from "./DiceResultTree";
 import { useDicePresentation } from "./dicePreferences";
+import { RollFormula } from "./RollFormula";
 
 const VIEW_BUTTON = "flex h-7 w-7 items-center justify-center rounded text-canvas-muted hover:bg-canvas-surface hover:text-canvas-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canvas-ink aria-pressed:text-canvas-ink";
 
-/** Displays the saved roll formula or its evaluated terms without rolling again. */
-export function RollResultDetails({ result, formula, sumView, onChange }: {
+/** Displays the saved formula or empirical terms, with optional individual rerolls. */
+export function RollResultDetails({ result, formula, sumView, onChange, onReroll }: {
   result?: DiceResult;
   formula: string;
   sumView: boolean;
   onChange: (sumView: boolean) => void;
+  onReroll?: DieRerollHandler;
 }) {
   const mode = useDicePresentation();
   return <div className="mt-6 flex flex-col items-center gap-3 text-sm text-canvas-muted">
@@ -36,7 +38,7 @@ export function RollResultDetails({ result, formula, sumView, onChange }: {
       </TouchTooltip>
     </div>
     <div className={`flex w-full min-w-0 items-center justify-center break-words text-center ${mode === "images" ? "min-h-12" : "min-h-7"}`} aria-live="polite">
-      {sumView && result ? <DiceResultTree node={result.node} image={mode === "images"} /> : <span className="min-w-0 font-mono">{formula}</span>}
+      {sumView && result ? <DiceResultTree node={result.node} image={mode === "images"} onReroll={onReroll} /> : <RollFormula formula={formula} />}
     </div>
   </div>;
 }

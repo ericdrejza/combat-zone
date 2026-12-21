@@ -151,7 +151,7 @@ export function LogPanel() {
             ) : null}
             </div>
           </div>
-          <p className="whitespace-pre-wrap break-words text-canvas-ink" style={"sender" in entry && chatMatchMessageColor ? { color: entry.sender.color ?? undefined } : undefined}>{entry.kind === "chat" ? <ChatMessageText message={entry.message} references={entry.references} /> : entry.message}</p>
+          <p className="whitespace-pre-wrap break-words text-canvas-ink" style={"sender" in entry && chatMatchMessageColor ? { color: entry.sender.color ?? undefined } : undefined}>{entry.kind === "chat" ? <ChatMessageText message={entry.message} references={entry.references} /> : entry.references?.length ? <ChatMessageText message={entry.message} references={entry.references} allowFactionReferences={false} /> : entry.message}</p>
           {entry.kind === "chat" ? <DiceMessageResults message={entry} /> : null}
         </li>
       ))}

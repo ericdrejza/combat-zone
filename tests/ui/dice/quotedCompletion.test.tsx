@@ -72,7 +72,7 @@ for (const quote of ['"', "'"]) {
     const input = setup(); const user = userEvent.setup();
     fireEvent.change(input, { target: { value: `@${quote}Goblin` } });
     input.focus(); input.setSelectionRange(input.value.length, input.value.length); fireEvent.select(input);
-    await user.keyboard('{ArrowDown} ');
+    await user.keyboard('{ArrowUp} ');
     expect(input).toHaveValue(`@${quote}Goblin `);
     expect(screen.getByRole('option', { name: /^Goblin Guard/ })).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('Gu{Enter}');

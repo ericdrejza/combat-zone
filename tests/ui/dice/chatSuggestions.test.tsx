@@ -12,7 +12,12 @@ import { createZone } from "@entities/zone/zoneMutations";
 import { evaluateDice } from "@core/dice/evaluate";
 vi.mock("@core/dice/workerClient", () => ({ rollFormulas: vi.fn(async (formulas: string[]) => formulas.map(f => evaluateDice(f, () => .5))) }));
 beforeEach(() => { setPersistenceWritable(true); store.dispatch(loadEncounterState(diceEncounter())); });
-function setup() { render(<Provider store={store}><LogPanel /></Provider>); return screen.getByRole('textbox', { name: 'Chat message' }); }
+function setup() {
+  render(<Provider store={store}><LogPanel /></Provider>);
+  const input = screen.getByRole('textbox', { name: 'Chat message' });
+  act(() => input.focus());
+  return input;
+}
 function type(input: HTMLElement, value: string) { fireEvent.change(input, { target: { value } }); }
 function messages() { return store.getState().encounter.present.chatMessages; }
 
@@ -59,7 +64,7 @@ it('completes quoted names and scoped faction prefixes immediately', () => {
 
 it.each(['Tab', 'Enter', ' '])('completes slash commands with %s after arrow navigation without sending', key => {
   const input = setup(); type(input, '/');
-  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
   expect(screen.getByRole('option', { name: '/roll' })).toHaveAttribute('aria-selected', 'true');
   fireEvent.keyDown(input, { key });
   expect(input).toHaveValue('/roll ');
@@ -110,7 +115,7 @@ it('updates rollable completion during keyboard navigation and resumes typing at
   type(input, '@"Goblin Chief"/Sl'); input.focus();
   input.setSelectionRange(input.value.length, input.value.length); fireEvent.select(input);
   const caret = input.selectionStart;
-  await user.keyboard('{ArrowDown}');
+  await user.keyboard('{ArrowUp}');
   expect(screen.getByRole('option', { name: 'Slam attack' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByText('am attack')).toBeInTheDocument();
   await user.keyboard('{ArrowLeft}');
@@ -120,7 +125,7 @@ it('updates rollable completion during keyboard navigation and resumes typing at
   expect(input).toHaveValue('@"Goblin Chief"/Sla');
   expect(input.selectionStart).toBe(caret + 1);
   expect(screen.getByText('sh')).toBeInTheDocument();
-  await user.keyboard('{ArrowDown}{Tab}');
+  await user.keyboard('{ArrowUp}{Tab}');
   expect(input).toHaveValue('@"Goblin Chief"/"Slam attack"');
   expect(messages().allIds).toHaveLength(0);
 });
@@ -185,7 +190,7 @@ it('navigates horizontally without moving the saved text selection and resumes t
   const input = setup() as HTMLTextAreaElement;
   type(input, 'Hello @Guard, keep watch');
   input.focus(); input.setSelectionRange(7, 7); fireEvent.select(input);
-  await user.keyboard('{ArrowDown}');
+  await user.keyboard('{ArrowUp}');
   expect(screen.getByRole('option', { name: /Guard/ })).toHaveAttribute('aria-selected', 'true');
   expect(input.selectionStart).toBe(7); expect(input.selectionEnd).toBe(7);
   await user.keyboard('{ArrowLeft}');
@@ -206,7 +211,7 @@ it('returns typing from a tab-focused suggestion to the saved insertion point', 
 it('lets a pointer click return from suggestion navigation to text editing', async () => {
   const user = userEvent.setup(); const input = setup() as HTMLTextAreaElement;
   type(input, '@'); input.focus();
-  await user.keyboard('{ArrowDown}');
+  await user.keyboard('{ArrowUp}');
   fireEvent.pointerDown(input);
   input.setSelectionRange(0, 0); fireEvent.select(input);
   await user.keyboard('Hi ');
@@ -218,9 +223,65 @@ it('reveals keyboard suggestions within the menu without scrolling its ancestors
   const menu = screen.getByRole('listbox', { name: 'Chat suggestions' });
   const ancestor = menu.parentElement!; ancestor.scrollTop = 11;
   vi.spyOn(menu, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140 } as DOMRect);
-  screen.getAllByRole('option').forEach((option, i) => {
-    vi.spyOn(option, 'getBoundingClientRect').mockImplementation(() => ({ top: 100 + i * 34 - menu.scrollTop, bottom: 130 + i * 34 - menu.scrollTop } as DOMRect));
+  const options = screen.getAllByRole('option');
+  options.forEach((option, i) => {
+    vi.spyOn(option, 'getBoundingClientRect').mockImplementation(() => ({ top: 110 - i * 34 - menu.scrollTop, bottom: 140 - i * 34 - menu.scrollTop } as DOMRect));
   });
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
+  expect(menu.scrollTop).toBe(-24); expect(ancestor.scrollTop).toBe(11);
   fireEvent.keyDown(input, { key: 'ArrowDown' });
-  expect(menu.scrollTop).toBe(24); expect(ancestor.scrollTop).toBe(11);
+  expect(menu.scrollTop).toBe(0); expect(ancestor.scrollTop).toBe(11);
+});
+
+it('shows suggestions only within the editor focus boundary and restores them on refocus', async () => {
+  const user = userEvent.setup();
+  render(<Provider store={store}><LogPanel /><button type="button">Outside editor</button></Provider>);
+  const input = screen.getByRole('textbox', { name: 'Chat message' });
+  const outside = screen.getByRole('button', { name: 'Outside editor' });
+  type(input, '@Gu');
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  expect(screen.queryByText('ard')).not.toBeInTheDocument();
+  const listener = vi.fn(); window.addEventListener(TARGET_PREVIEW_EVENT, listener);
+  try {
+    await user.click(input);
+    expect(screen.getByRole('option', { name: /Guard/ })).toBeInTheDocument();
+    expect(screen.getByText('ard')).toBeInTheDocument();
+    await user.keyboard('{ArrowUp}');
+    await user.click(outside);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('ard')).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    expect(listener.mock.calls.at(-1)![0].detail).toEqual([]);
+    expect(input).toHaveValue('@Gu');
+    await user.click(input);
+    const option = screen.getByRole('option', { name: /Guard/ });
+    act(() => option.focus());
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(input).toHaveFocus();
+    await user.click(option);
+    expect(input).toHaveValue('@Guard');
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  } finally { window.removeEventListener(TARGET_PREVIEW_EVENT, listener); }
+});
+
+it('dismisses suggestions when the window loses focus without changing the draft', () => {
+  const input = setup(); type(input, '@Gu');
+  expect(screen.getByRole('listbox')).toBeInTheDocument();
+  fireEvent.blur(window);
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  expect(input).toHaveValue('@Gu');
+  fireEvent.focus(window);
+  expect(screen.getByRole('listbox')).toBeInTheDocument();
+});
+
+it('closes suggestions when a draft reference receives keyboard focus', () => {
+  const input = setup(); type(input, '@Scout and @Gu');
+  const listener = vi.fn(); window.addEventListener(TARGET_PREVIEW_EVENT, listener);
+  try {
+    act(() => screen.getByRole('button', { name: '@Scout' }).focus());
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveValue('@Scout and @Gu');
+    expect(listener.mock.calls.at(-1)![0].detail).toEqual(['c']);
+  } finally { window.removeEventListener(TARGET_PREVIEW_EVENT, listener); }
 });

@@ -4,14 +4,15 @@ import { Provider } from "react-redux";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { diceEncounter } from "@tests/core/dice/fixtures";
 import { evaluateDice } from "@core/dice/evaluate";
-import { rollFormulas } from "@core/dice/workerClient";
+import { rollFormulas, rerollDie } from "@core/dice/workerClient";
+import { rerollIndividualDie } from "@core/dice/individualReroll";
 import { store } from "@store/store";
 import { loadEncounterState, undoEncounterChange, redoEncounterChange } from "@store/encounterSlice";
 import { setPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import { LogPanel } from "@ui/panels/LogPanel";
 import { ActorRollables } from "@ui/dice/ActorRollables";
 import { saveDicePresentation } from "@ui/dice/dicePreferences";
-vi.mock("@core/dice/workerClient", () => ({ rollFormulas: vi.fn() }));
+vi.mock("@core/dice/workerClient", () => ({ rollFormulas: vi.fn(), rerollDie: vi.fn() }));
 const mockRoll = vi.mocked(rollFormulas);
 function setup() { render(<StrictMode><Provider store={store}><LogPanel /></Provider></StrictMode>); }
 function send(message: string) { fireEvent.change(screen.getByRole("textbox", { name: "Chat message" }), { target: { value: message } }); fireEvent.click(screen.getByRole("button", { name: "Send message" })); }
@@ -19,6 +20,7 @@ function lastMessage() { const c = store.getState().encounter.present.chatMessag
 beforeEach(() => {
   setPersistenceWritable(true); store.dispatch(loadEncounterState(diceEncounter())); saveDicePresentation("text");
   mockRoll.mockImplementation(async formulas => formulas.map(f => evaluateDice(f, () => .5)));
+  vi.mocked(rerollDie).mockImplementation(async (result, index, _signal, restoreIndex) => rerollIndividualDie(result, index, () => .99, undefined, restoreIndex));
 });
 afterEach(() => { setPersistenceWritable(true); vi.clearAllMocks(); });
 it("sends multiple formulas atomically and renders permanent individual results and totals", async () => {
@@ -28,6 +30,32 @@ it("sends multiple formulas atomically and renders permanent individual results 
   expect(screen.getByRole("region", { name: "Roll result: 2d20kh1" })).toHaveTextContent("Total: 11");
   expect(screen.getByRole("textbox", { name: "Chat message" })).toHaveValue("");
   expect(store.getState().encounter.past).toHaveLength(0);
+});
+it("rerolls an individual die in a saved log card, preserving the other roll", async () => {
+  setup(); send("[[2d6+3]] and [[d20]]");
+  await waitFor(() => expect(lastMessage().rolls).toHaveLength(2));
+  const original = lastMessage().rolls!;
+  const card = within(screen.getByRole("region", { name: "Roll result: 2d6+3" }));
+  fireEvent.click(card.getAllByRole("button", { name: /d6: 4, kept.*click to reroll/i })[0]);
+  await waitFor(() => expect(lastMessage().rolls![0].node.value).toBe(13));
+  expect(lastMessage().rolls![1]).toEqual(original[1]);
+  const updatedCard = within(screen.getByRole("region", { name: "Roll result: 2d6+3" }));
+  expect(updatedCard.getByRole("button", { name: /d6: 6, kept, success.*click to reroll/i })).toBeInTheDocument();
+  expect(updatedCard.getByRole("button", { name: /d6: 4, kept.*click to reroll/i })).toBeInTheDocument();
+  fireEvent.click(updatedCard.getByRole("button", { name: /d6: 4, rerolled.*click to restore/i }));
+  await waitFor(() => expect(lastMessage().rolls![0].node.value).toBe(11));
+  expect(updatedCard.getByRole("button", { name: /d6: 6, rerolled.*click to restore/i })).toBeInTheDocument();
+  expect(updatedCard.getAllByRole("button", { name: /click to (reroll|restore)/i }).map(button => button.getAttribute("aria-label"))).toEqual([
+    "d6: 4, kept · click to reroll",
+    "d6: 6, rerolled · click to restore",
+    "d6: 4, kept · click to reroll",
+  ]);
+});
+it("keeps dynamic dice pools and their parameter dice ineligible for rerolling", async () => {
+  setup(); send("/r (d4)d6+d8");
+  const card = within(await screen.findByRole("region", { name: "Roll result: (d4)d6+d8" }));
+  expect(card.getAllByRole("button", { name: /click to reroll/i })).toHaveLength(1);
+  expect(card.getByRole("button", { name: /d8: 5, kept.*click to reroll/i })).toBeInTheDocument();
 });
 it("retains a malformed draft without rolling any of its valid expressions", () => {
   setup(); send("[[d6]] then [[d6 garbage]]");
@@ -57,7 +85,9 @@ it("resolves Success/Failure per target, allows one-use formula edits, and rolls
   fireEvent.change(screen.getByRole("textbox", { name: "Effect roll" }), { target: { value: "2d6+3 " } });
   expect(screen.getByRole("button", { name: "Revert to original" })).toBeEnabled();
   fireEvent.change(screen.getByRole("textbox", { name: "Effect roll" }), { target: { value: "d4" } });
-  fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save modified effect roll" }));
+  expect(within(dialog).getByText("* d4")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Resolve effect" }));
   await waitFor(() => expect(lastMessage().invocation?.phase).toBe("resolved"));
   expect(lastMessage().invocation?.decisions).toEqual({ b: "hit", c: "miss" });
   expect(lastMessage().rolls?.map(r => r.formula)).toEqual(["d20+5", "d4"]);
@@ -84,14 +114,14 @@ it("returns from the effect editor without selecting Success", async () => {
 });
 it("edits application amounts independently, halves with integer division, and undoes HP and receipts", async () => {
   setup(); send("/r 13"); await screen.findByRole("region", { name: "Roll result: 13" });
-  fireEvent.click(screen.getByRole("button", { name: "Apply Damage" }));
-  const dialog = screen.getByRole("dialog", { name: "Apply Damage" });
+  fireEvent.click(screen.getByRole("button", { name: /Apply damage/i }));
+  const dialog = screen.getByRole("dialog", { name: /Apply damage/i });
   fireEvent.click(within(dialog).getByRole("checkbox", { name: "Guard" }));
   fireEvent.click(within(dialog).getByRole("checkbox", { name: "Scout" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Edit amount for Guard" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "/2" }));
   expect(screen.getByRole("spinbutton", { name: "Amount for Guard" })).toHaveValue(6);
-  fireEvent.click(within(dialog).getByRole("button", { name: "Apply Damage" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: /Apply damage/i }));
   await waitFor(() => expect(store.getState().encounter.present.actors.byId.b.hitPoints?.current).toBe(14));
   expect(store.getState().encounter.present.actors.byId.c.hitPoints?.current).toBe(7);
   expect(lastMessage().rolls![0].node.value).toBe(13);
@@ -100,11 +130,14 @@ it("edits application amounts independently, halves with integer division, and u
   expect(store.getState().encounter.present.actors.byId.b.hitPoints?.current).toBe(20);
   act(() => { store.dispatch(redoEncounterChange()); });
   expect(store.getState().encounter.present.rollApplications.allIds).toHaveLength(2);
-  fireEvent.click(screen.getByRole("button", { name: "Apply Damage" }));
-  const again = screen.getByRole("dialog", { name: "Apply Damage" });
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Close" }));
+  fireEvent.click(screen.getByRole("button", { name: /Apply damage/i }));
+  const again = screen.getByRole("dialog", { name: /Apply damage/i });
   fireEvent.click(within(again).getByRole("checkbox", { name: "Guard" }));
-  fireEvent.click(within(again).getByRole("button", { name: "Apply Damage" }));
-  expect(screen.getByRole("dialog", { name: "Apply this result again?" })).toBeInTheDocument();
+  fireEvent.click(within(again).getByRole("button", { name: /Apply damage/i }));
+  const confirmation = screen.getByRole("dialog", { name: "Apply this result again?" });
+  fireEvent.click(confirmation.parentElement!);
+  expect(screen.getByRole("dialog", { name: "Apply this result again?" })).toBe(confirmation);
 });
 it("saves and reorders Rollables in one step and launches from Status", async () => {
   const actor = store.getState().encounter.present.actors.byId.a;
@@ -164,10 +197,11 @@ it.each(["", "d20"])("None effects roll normally and never offer log application
   await screen.findByRole("region", { name: "Roll result: 13" });
   const effectDialog = await screen.findByRole("dialog", { name: "Effect result: 13" });
   expect(within(effectDialog).queryByRole("button", { name: /Apply (Damage|Healing)/ })).not.toBeInTheDocument();
-  fireEvent.click(within(effectDialog).getByRole("button", { name: "Close dialog" }));
+  expect(within(effectDialog).queryByRole("button", { name: "Close dialog" })).not.toBeInTheDocument();
+  fireEvent.click(within(effectDialog).getByRole("button", { name: "Defer" }));
   expect(lastMessage().rolls?.at(-1)?.node.value).toBe(13);
-  expect(screen.queryByRole("button", { name: "Apply Healing" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Apply Damage" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Apply healing/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Apply damage/i })).not.toBeInTheDocument();
   expect(store.getState().encounter.present.rollApplications.allIds).toEqual([]);
 });
 
@@ -178,18 +212,18 @@ it.each(["damage", "healing"] as const)("applies %s to a selected target from th
   store.dispatch(loadEncounterState(state));
   setup(); send('@"Goblin Chief"/Slash');
   fireEvent.click(within(await screen.findByRole("dialog", { name: "Check result: 16" })).getByRole("button", { name: "Success" }));
-  const label = kind === "damage" ? "Apply Damage" : "Apply Healing";
+  const label = kind === "damage" ? /Apply damage/i : /Apply healing/i;
   const effect = await screen.findByRole("dialog", { name: "Effect result: 11" });
   fireEvent.click(within(effect).getByRole("button", { name: label }));
   const picker = screen.getByRole("dialog", { name: label });
   expect(screen.queryByRole("dialog", { name: "Effect result: 11" })).not.toBeInTheDocument();
   expect(within(picker).getByRole("checkbox", { name: "Guard" })).not.toBeChecked();
-  fireEvent.click(within(picker).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(within(picker).getByRole("button", { name: "Back" }));
   fireEvent.click(within(screen.getByRole("dialog", { name: "Effect result: 11" })).getByRole("button", { name: label }));
   const targetPicker = screen.getByRole("dialog", { name: label });
   fireEvent.click(within(targetPicker).getByRole("checkbox", { name: "Guard" }));
   fireEvent.click(within(targetPicker).getByRole("button", { name: label }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  fireEvent.click(await within(targetPicker).findByRole("button", { name: "Close" }));
   const encounter = store.getState().encounter.present;
   expect(encounter.actors.byId.b.hitPoints?.current).toBe(kind === "damage" ? 9 : 30);
   expect(encounter.rollApplications.byId[encounter.rollApplications.allIds[0]]).toMatchObject({ resultId: lastMessage().rolls?.at(-1)?.id, actorId: "b", kind, amount: 11 });
@@ -203,7 +237,75 @@ it("defers an effect for later application from its log card", async () => {
   fireEvent.click(within(effect).getByRole("button", { name: "Defer" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(lastMessage()).toEqual(message);
+  expect(screen.queryByRole("group", { name: "Remaining effect application" })).not.toBeInTheDocument();
   expect(store.getState().encounter.present.rollApplications.allIds).toHaveLength(0);
-  fireEvent.click(screen.getByRole("button", { name: "Apply Damage" }));
-  expect(screen.getByRole("dialog", { name: "Apply Damage" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Apply damage/i }));
+  expect(screen.getByRole("dialog", { name: /Apply damage/i })).toBeInTheDocument();
+});
+
+it.each([['damage', true], ['healing', false]] as const)('limits targeted %s application to eligible targets (check: %s) from the result and log', async (kind, check) => {
+  const state = diceEncounter();
+  const rollable = state.actors.byId.a.rollables!.byId.slash;
+  rollable.effectKind = kind;
+  if (!check) rollable.checkFormula = "";
+  store.dispatch(loadEncounterState(state));
+  setup(); send('@"Goblin Chief"/Slash -> [@Guard, @Scout]');
+  if (check) {
+    const dialog = within(await screen.findByRole("dialog", { name: "Check result: 16" }));
+    fireEvent.click(dialog.getAllByRole("button", { name: "Success" })[0]);
+    fireEvent.click(dialog.getAllByRole("button", { name: "Failure" })[1]);
+    fireEvent.click(dialog.getByRole("button", { name: "Resolve effect" }));
+  }
+  const label = kind === "damage" ? /Apply damage/i : /Apply healing/i;
+  let effect = await screen.findByRole("dialog", { name: "Effect result: 11" });
+  fireEvent.click(within(effect).getByRole("button", { name: label }));
+  let picker = within(screen.getByRole("dialog", { name: label }));
+  const assertTargets = () => {
+    expect(picker.getAllByRole("checkbox").map(button => button.getAttribute("aria-label")).sort()).toEqual(check ? ["Guard"] : ["Guard", "Scout"]);
+    expect(picker.getByRole("checkbox", { name: "Guard" })).toBeChecked();
+  };
+  assertTargets();
+  fireEvent.click(picker.getByRole("button", { name: "Group by faction" }));
+  assertTargets();
+  fireEvent.click(picker.getByRole("button", { name: "Back" }));
+  effect = screen.getByRole("dialog", { name: "Effect result: 11" });
+  fireEvent.click(within(effect).getByRole("button", { name: label }));
+  const deferredResult = lastMessage();
+  fireEvent.click(within(screen.getByRole("dialog", { name: label })).getByRole("button", { name: "Defer" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(lastMessage()).toEqual(deferredResult);
+  expect(store.getState().encounter.present.rollApplications.allIds).toHaveLength(0);
+  fireEvent.click(within(screen.getByRole("group", { name: "Remaining effect application" })).getByRole("button", { name: label }));
+  picker = within(screen.getByRole("dialog", { name: label }));
+  assertTargets();
+  fireEvent.click(picker.getByRole("button", { name: "Defer" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("keeps each dice resolution step open on backdrop clicks while Back and Defer navigate explicitly", async () => {
+  setup(); send('@"Goblin Chief"/Slash -> @Guard');
+  const check = await screen.findByRole("dialog", { name: "Check result: 16" });
+  fireEvent.click(check.parentElement!);
+  expect(screen.getByRole("dialog", { name: "Check result: 16" })).toBe(check);
+  fireEvent.click(within(check).getByRole("button", { name: "Edit effect roll for Guard" }));
+  const edit = screen.getByRole("dialog", { name: "Edit effect roll" });
+  fireEvent.click(edit.parentElement!);
+  expect(screen.getByRole("dialog", { name: "Edit effect roll" })).toBe(edit);
+  fireEvent.click(within(edit).getByRole("button", { name: "Back" }));
+  fireEvent.click(within(check).getByRole("button", { name: "Success" }));
+  const effect = await screen.findByRole("dialog", { name: "Effect result: 11" });
+  fireEvent.click(effect.parentElement!);
+  expect(screen.getByRole("dialog", { name: "Effect result: 11" })).toBe(effect);
+  fireEvent.click(within(effect).getByRole("button", { name: /Apply damage/i }));
+  const apply = screen.getByRole("dialog", { name: /Apply damage/i });
+  fireEvent.click(apply.parentElement!);
+  expect(screen.getByRole("dialog", { name: /Apply damage/i })).toBe(apply);
+  fireEvent.click(within(apply).getByRole("button", { name: "Back" }));
+  expect(screen.getByRole("dialog", { name: "Effect result: 11" })).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Effect result: 11" })).getByRole("button", { name: /Apply damage/i }));
+  const result = lastMessage();
+  fireEvent.click(within(screen.getByRole("dialog", { name: /Apply damage/i })).getByRole("button", { name: "Defer" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(lastMessage()).toEqual(result);
+  expect(store.getState().encounter.present.rollApplications.allIds).toHaveLength(0);
 });

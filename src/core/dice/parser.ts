@@ -6,6 +6,18 @@ export type RepeatAst = Ast & { type: string; cap?: number };
 export const REPEATS = new Set(["explode", "compound", "penetrate", "reroll", "rerollOnce"]);
 export const DICE_LIMITS = { formula: 2000, depth: 32, nodes: 1000, draws: 10000, cap: 1000, milliseconds: 3000 };
 
+/** Stable formula-local pool identities retain their order across evaluations. */
+export function indexDicePools(root: unknown): Map<object, number> {
+  const pools = new Map<object, number>();
+  function visit(value: unknown) {
+    if (!value || typeof value !== "object") return;
+    if ((value as { type?: string }).type === "die") pools.set(value, pools.size);
+    Object.values(value).forEach(visit);
+  }
+  visit(root);
+  return pools;
+}
+
 /** Retain lexical modifier order, including dice used in computed counts and sides. */
 export function repeatModifiers(root: Ast): RepeatAst[] {
   const found: RepeatAst[] = [];

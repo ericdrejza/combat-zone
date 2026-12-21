@@ -4,7 +4,7 @@ import { StatusDialog } from "@ui/panels/status_panel/StatusDialog";
 import { DICE_BUTTON } from "./DiceIconButton";
 
 /** The launching component owns the prompt so hidden Log panels are not required. */
-export function useCheckRollChoice() {
+export function useCheckRollChoice(kind: "check" | "effect" = "check") {
   const [open, setOpen] = useState(false);
   const complete = useRef<((mode: CheckRollMode | null) => void) | null>(null);
   const finish = useCallback((mode: CheckRollMode | null) => {
@@ -19,10 +19,10 @@ export function useCheckRollChoice() {
     signal.addEventListener("abort", abort, { once: true });
     setOpen(true);
   }), [finish]);
-  const dialog = open ? <StatusDialog title="Check roll" onClose={() => finish(null)} cancelOnBackdrop>
+  const dialog = open ? <StatusDialog title={kind === "check" ? "Check roll" : "Effect roll"} onClose={() => finish(null)}>
     <div className="flex flex-col gap-2">
-      <button type="button" className={DICE_BUTTON} onClick={() => finish("shared")}>One check for all targets</button>
-      <button type="button" className={DICE_BUTTON} onClick={() => finish("perTarget")}>One check per target</button>
+      <button type="button" className={DICE_BUTTON} onClick={() => finish("shared")}>One {kind} for all targets</button>
+      <button type="button" className={DICE_BUTTON} onClick={() => finish("perTarget")}>One {kind} per target</button>
     </div>
     <div className="mt-3 flex justify-end"><button type="button" className={DICE_BUTTON} onClick={() => finish(null)}>Cancel</button></div>
   </StatusDialog> : null;

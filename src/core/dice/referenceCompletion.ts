@@ -20,28 +20,36 @@ export function completionEnd(draft: string, start: number, caret: number) {
   return Math.max(caret, start + (match?.[0].length ?? 0));
 }
 /** The next list item or path segment sees only children of the resolved preceding scope. */
-export function referenceSuggestions(state: EncounterState, draft: string, caret: number, bindings: Record<string, string>, selectedActorIds: readonly string[]): ChatSuggestion[] {
+export function referenceCompletionContext(state: EncounterState, draft: string, caret: number, bindings: Record<string, string>) {
   const token = referenceTokens(draft.slice(0, caret), true).at(-1);
-  if (!token || token.end !== caret) return [];
+  if (!token || token.end !== caret) return null;
   const parts = splitReference(token.text.slice(1), ".");
   const segmentIndex = parts.length - 1;
   const raw = parts.at(-1)!;
   const list = raw.startsWith("[");
-  if (list && raw.endsWith("]")) return [];
+  if (list && raw.endsWith("]")) return null;
   const items = list ? splitReference(raw.slice(1), ",") : [raw];
   const fragment = items.at(-1)!.trimStart();
   const quote = referenceQuote(fragment);
   const closed = quote ? fragment.match(new RegExp(`^${REFERENCE_COMPONENT}`)) : null;
-  if ((!quote && /[\s/\[\],!?;:<>]/.test(fragment)) || closed && closed[0].length < fragment.length) return [];
+  if ((!quote && /[\s/\[\],!?;:<>]/.test(fragment)) || closed && closed[0].length < fragment.length) return null;
   const key = referenceBindingKey(draft, token.start);
   let scope = rootReferenceScope(state);
   if (segmentIndex) {
     try { scope = referenceScopeChildren(state, resolveReferenceScope(state, `@${parts.slice(0, -1).join(".")}`, key, bindings).nodes); }
-    catch { return []; }
+    catch { return null; }
   }
   const itemStart = caret - fragment.length;
   const prefix = segmentIndex === 0 && !list ? "@" : "";
   const start = prefix ? token.start : itemStart;
+  return { token, segmentIndex, list, fragment, quote, key, scope, start, end: completionEnd(draft, itemStart, caret), prefix,
+    itemKey: referenceItemKey(key, segmentIndex, items.length - 1) };
+}
+
+export function referenceSuggestions(state: EncounterState, draft: string, caret: number, bindings: Record<string, string>, selectedActorIds: readonly string[]): ChatSuggestion[] {
+  const context = referenceCompletionContext(state, draft, caret, bindings);
+  if (!context) return [];
+  const { scope, fragment, quote, prefix, start, end, itemKey, segmentIndex, list } = context;
   // The same faction across several selected Zones is one union suggestion.
   const merged = new Map<string, ChatSuggestion>();
   for (const node of scope) {
@@ -50,8 +58,8 @@ export function referenceSuggestions(state: EncounterState, draft: string, caret
     const previous = merged.get(candidateKey);
     if (previous) { previous.actorIds = Array.from(new Set([...previous.actorIds, ...node.actorIds])); continue; }
     merged.set(candidateKey, { kind: node.kind, key: candidateKey, name: node.name, detail: node.kind === "actor" ? node.detail : undefined,
-      actorIds: node.actorIds, start, end: completionEnd(draft, itemStart, caret),
-      text: prefix + formatReferenceName(node.name, quote), binding: { key: referenceItemKey(key, segmentIndex, items.length - 1), id: node.id } });
+      actorIds: node.actorIds, start, end,
+      text: prefix + formatReferenceName(node.name, quote), binding: { key: itemKey, id: node.id } });
   }
   const matches = ranked(Array.from(merged.values()), fragmentName(fragment), !quote);
   if (fragment || segmentIndex || list) return matches;

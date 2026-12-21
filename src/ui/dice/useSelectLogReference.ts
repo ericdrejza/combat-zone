@@ -5,6 +5,9 @@ import { canToolSelectEntityType } from "@interaction/tools/toolRegistry";
 import { useCanvasEntityNavigation } from "@ui/canvas/useCanvasEntityNavigation";
 import { revealZonelessActor } from "@ui/panels/zoneless_actors/zonelessActorReveal";
 
+export const LOG_REFERENCE_PICK_EVENT = "combat-zone:log-reference-pick";
+export type LogReferencePick = { kind: "actor" | "zone"; id: string };
+
 /** Log clicks are selection intents, like Initiative and audio member badges, regardless of drawing tool. */
 export function useSelectLogReference() {
   const store = useStore<RootState>();
@@ -17,6 +20,9 @@ export function useSelectLogReference() {
     if (!ids.length) return;
     if (!canToolSelectEntityType(interaction.activeToolId, kind)) store.dispatch(setActiveTool("select"));
     store.dispatch(selectEntity({ entityType: kind, ids, userInitiated: true }));
+    if (!navigate && !group && ids.length === 1) {
+      window.dispatchEvent(new CustomEvent<LogReferencePick>(LOG_REFERENCE_PICK_EVENT, { detail: { kind, id: ids[0] } }));
+    }
     if (!navigate) return;
     const selected = store.getState();
     if (selected.interaction.selection.selectedEntityType !== kind) return;

@@ -663,6 +663,36 @@ export function migrateEncounterState(value: unknown): unknown {
   if (migrated.schemaVersion === 38) {
     assertEncounterState(migrated, "encounter", 38);
     migrateInitiativeTracker(migrated);
+    (migrated as UnknownRecord).schemaVersion = 39;
+  }
+  if (migrated.schemaVersion === 39) {
+    assertEncounterState(migrated, "encounter", 39);
+    // Absent effect modes retain their original shared behavior.
+    (migrated as UnknownRecord).schemaVersion = 40;
+  }
+  if (migrated.schemaVersion === 40) {
+    assertEncounterState(migrated, "encounter", 40);
+    // Existing rolls may have no draw identities; individual rerolls reconstruct them when possible.
+    (migrated as UnknownRecord).schemaVersion = 41;
+  }
+  if (migrated.schemaVersion === 41) {
+    assertEncounterState(migrated, "encounter", 41);
+    (migrated as UnknownRecord).schemaVersion = 42;
+  }
+  if (migrated.schemaVersion === 42) {
+    assertEncounterState(migrated, "encounter", 42);
+    // Existing face chains place the active face after the inactive faces.
+    (migrated as UnknownRecord).schemaVersion = 43;
+  }
+  if (migrated.schemaVersion === 43) {
+    assertEncounterState(migrated, "encounter", 43);
+    // Zero-amount applications are valid receipts starting with schema 44.
+    (migrated as UnknownRecord).schemaVersion = 44;
+  }
+  if (migrated.schemaVersion === 44) {
+    assertEncounterState(migrated, "encounter", 44);
+    // Superseded raw-roll assignments can now be retained as historical results.
+    (migrated as UnknownRecord).schemaVersion = 45;
   }
   return migrated;
 }

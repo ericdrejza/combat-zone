@@ -26,6 +26,7 @@ it("groups fixed shortcuts while retaining the wheel-zoom toggle", () => {
     .toEqual(["Ruler", "Selection and editing", "Viewport", "Workspace"]);
   expect(within(within(fixed).getByRole("group", { name: "Ruler" })).getByLabelText("Choose ruler shape while Ruler is active keybind")).toHaveTextContent("1–5");
   expect(within(within(fixed).getByRole("group", { name: "Viewport" })).getByRole("switch", { name: "Zoom in/out" })).toBeInTheDocument();
+  expect(within(within(fixed).getByRole("group", { name: "Workspace" })).getByLabelText("Open Log and start an entity reference keybind")).toHaveTextContent("Shift + @");
 });
 
 it("lists separate ruler actions and shows Shift+Wheel in both relevant groups", () => {

@@ -51,7 +51,7 @@ it('crops the grid and canvas, relocates zones, and undoes both together', async
   await waitFor(() => expect(toggle).toBeChecked());
   expect(store.getState().encounter.present.zones.byId.east.polygon[1]).toEqual({ x: 192, y: 48 });
   expect(store.getState().encounter.present.actors.byId.oversized.spatialPosition).toBeUndefined();
-  expect(store.getState().encounterLog.entries.at(-1)?.message).toMatch(/Warning: Oversized token.*Zoneless panel.*could not fit/);
+  expect(store.getState().encounterLog.entries.at(-1)?.message).toMatch(/Warning: @"Oversized token".*Zoneless panel.*could not fit/);
   expect(store.getState().encounter.past).toHaveLength(before.past.length + 1);
   fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
 

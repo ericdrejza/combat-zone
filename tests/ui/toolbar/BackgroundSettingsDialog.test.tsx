@@ -206,7 +206,7 @@ it.each([false, true])('keeps native image size and relocates overflowing actors
   expect(after.present.actors.byId['too-large'].currentZoneId).toBe('zoneless');
   const log = store.getState().encounterLog.entries.at(-1);
   expect(log).toMatchObject({ actionType: 'canvas.resize', kind: 'commit' });
-  expect(log?.message).toMatch(/Warning: Oversized actor.*Zoneless panel.*could not fit/);
+  expect(log?.message).toMatch(/Warning: @"Oversized actor".*Zoneless panel.*could not fit/);
   expect(log?.message).not.toContain('Relocated actor');
   expect(after.past).toHaveLength(before.past.length + 1);
   act(() => { store.dispatch(undoEncounterChange()); });

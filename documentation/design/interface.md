@@ -2,6 +2,10 @@
 
 ## 7. UI Architecture
 
+Throughout the interface, destructive warnings and warnings that block an
+operation use the standard warning red (red-600 in light mode and red-400 in
+dark mode).
+
 ### 7.1 Canvas Layout
 
 [Toolbar]

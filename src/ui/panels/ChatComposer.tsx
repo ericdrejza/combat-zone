@@ -1,4 +1,5 @@
 import { useCanvasReferencePick } from "@ui/dice/useCanvasReferencePick";
+import { useChatReferenceShortcut } from "@ui/dice/useChatReferenceShortcut";
 import { PersistenceContext } from "@ui/persistence/PersistenceContext";
 import { Send } from "lucide-react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -9,6 +10,8 @@ import { useMobileControls } from "@hooks/useMobileControls";
 import { isPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
 import { useMessageHistory } from "@ui/dice/useMessageHistory";
+import { ChatDraftReferences } from "@ui/dice/ChatDraftReferences";
+import { useLogReferencePick } from "@ui/dice/useLogReferencePick";
 
 /** Measure after resetting height so deleting text can shrink the composer too. */
 function fitDraftHeight(input: HTMLTextAreaElement) {
@@ -20,14 +23,16 @@ function fitDraftHeight(input: HTMLTextAreaElement) {
 /** Chat is saved with the encounter independently of its undo/redo timeline. */
 export function ChatComposer() {
   const [draft, setDraft] = useState("");
+  const [composing, setComposing] = useState(false);
   const [historyRecall, setHistoryRecall] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const pendingCaret = useRef<number | null>(null);
   const suggestionRef = useRef<SuggestionKeys>(null);
   const [caret, setCaret] = useState(0);
   useEffect(() => {
     const input = inputRef.current;
     if (!input) return;
-    const syncCaret = () => { if (input.ownerDocument.activeElement === input) setCaret(input.selectionStart); };
+    const syncCaret = () => { if (pendingCaret.current === null && input.ownerDocument.activeElement === input) setCaret(input.selectionStart); };
     input.addEventListener("selectionchange", syncCaret);
     input.ownerDocument.addEventListener("selectionchange", syncCaret);
     return () => { input.removeEventListener("selectionchange", syncCaret); input.ownerDocument.removeEventListener("selectionchange", syncCaret); };
@@ -35,6 +40,15 @@ export function ChatComposer() {
   useLayoutEffect(() => {
     if (inputRef.current) fitDraftHeight(inputRef.current);
   }, [draft]);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input || pendingCaret.current === null) return;
+    const position = pendingCaret.current;
+    input.focus();
+    input.setSelectionRange(position, position);
+    pendingCaret.current = null;
+    setCaret(position);
+  });
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (!input || typeof ResizeObserver === "undefined") return;
@@ -59,13 +73,17 @@ export function ChatComposer() {
   const writable = !readOnly && isPersistenceWritable();
   const messageHistory = useMessageHistory({ inputRef, bindings, enabled: writable && !busy,
     onRestore: restored => { setDraft(restored.text); setBindings(restored.bindings); setCaret(restored.start); setHistoryRecall(true); setAmbiguity(null); setError(""); } });
-  function completeReference(text: string, nextBindings: Record<string, string>, position: number) {
+  function completeReference(text: string, nextBindings: Record<string, string>, position: number, replaceBindings = false) {
+    pendingCaret.current = position;
     setDraft(text); setCaret(position); setAmbiguity(null); setError("");
-    setBindings(prev => ({ ...prev, ...nextBindings }));
-    requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(position, position); });
+    setBindings(prev => replaceBindings ? nextBindings : { ...prev, ...nextBindings });
   }
   useCanvasReferencePick({ inputRef, draft, caret, enabled: writable && !busy,
     onPick: pick => completeReference(pick.text, pick.bindings, pick.caret) });
+  useChatReferenceShortcut({ inputRef, draft, enabled: writable && !busy,
+    onPick: pick => { setHistoryRecall(false); completeReference(pick.text, pick.bindings, pick.caret); } });
+  useLogReferencePick({ inputRef, draft, caret, bindings, enabled: writable && !busy && !composing,
+    onPick: pick => { setHistoryRecall(false); completeReference(pick.text, pick.bindings, pick.caret, true); } });
   function send() {
     if (!draft.trim() || !writable || busy) return;
     setError(""); setAmbiguity(null);
@@ -76,15 +94,17 @@ export function ChatComposer() {
   }
   return <div className="mt-3 min-w-0">
     {checkModeDialog}
-    <MentionSuggestions ref={suggestionRef} input={inputRef.current} caret={caret} sourceId={bindings.source} bindings={bindings} draft={draft} disabled={busy || historyRecall} onChoose={(text, binding, position) => {
+    <MentionSuggestions ref={suggestionRef} inputRef={inputRef} caret={caret} sourceId={bindings.source} bindings={bindings} draft={draft} disabled={!writable || busy || historyRecall} onChoose={(text, binding, position) => {
       completeReference(text, binding ? { [binding.key]: binding.id } : {}, position);
     }}>{completion => <>
     <div className="relative">
     <textarea aria-label="Chat message" placeholder="Message" ref={inputRef} rows={1} value={draft} disabled={!writable || busy}
-      className="scrollbar-hidden block w-full resize-none overflow-hidden rounded-xl border border-canvas-line bg-canvas-surface p-3 pr-12 text-sm text-canvas-ink hover:border-canvas-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-canvas-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-canvas-line"
-      onBlur={() => suggestionRef.current?.resumeEditing(false)}
-      onPointerDown={() => suggestionRef.current?.resumeEditing(false)}
-      onSelect={event => setCaret(event.currentTarget.selectionStart)}
+      className={`scrollbar-hidden block w-full resize-none overflow-hidden rounded-xl border border-canvas-line bg-canvas-surface p-3 pr-12 text-sm caret-canvas-ink placeholder:text-canvas-muted hover:border-canvas-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-canvas-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-canvas-line ${composing ? "text-canvas-ink" : "text-transparent selection:text-transparent selection:bg-canvas-ink/20"}`}
+      onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
+      onPointerDown={event => {
+        if (event.currentTarget.ownerDocument.activeElement === event.currentTarget) suggestionRef.current?.resumeEditing(false);
+      }}
+      onSelect={event => { if (pendingCaret.current === null) setCaret(event.currentTarget.selectionStart); }}
       onChange={event => { setCaret(event.target.selectionStart); setDraft(event.target.value); setHistoryRecall(false); setAmbiguity(null); setError(""); }}
       onKeyDown={event => {
         if (suggestionRef.current?.handleKeyDown(event)) return;
@@ -93,7 +113,7 @@ export function ChatComposer() {
           event.preventDefault(); send();
         }
       }} />
-    {completion ? <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words rounded-xl border border-transparent p-3 pr-12 text-sm"><span className="invisible">{draft.slice(0, caret)}</span><span className="text-canvas-muted">{completion}</span></div> : null}
+    {!composing ? <ChatDraftReferences draft={draft} bindings={bindings} completion={completion} disabled={!writable || busy} /> : null}
     <div className="absolute bottom-1.5 right-2"><TouchTooltip label="Send message">
       <button type="button" aria-label="Send message" title="Send message" disabled={!writable || busy || !draft.trim()}
         className="flex h-8 w-8 items-center justify-center rounded-full border border-canvas-line bg-canvas-surface text-canvas-ink enabled:hover:bg-canvas focus-visible:ring-2 focus-visible:ring-canvas-ink disabled:cursor-not-allowed disabled:text-canvas-muted disabled:opacity-40"

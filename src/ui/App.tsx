@@ -29,6 +29,7 @@ import { CanvasViewportProvider } from "./canvas/CanvasViewportContext";
 import type { DockPanelDefinition, DockSide, DropTarget } from "./panels/PanelsShell";
 import { LibraryPanel, LibraryPanelHeaderActions } from "./panels/LibraryPanel";
 import { LogPanel, LogPanelHeaderActions } from "./panels/LogPanel";
+import { ChatReferenceShortcutProvider } from "./dice/ChatReferenceShortcutProvider";
 import { InitiativePanel } from "./panels/InitiativePanel";
 import { InitiativePopoutProvider } from "./panels/initiative/InitiativePopoutProvider";
 import { InitiativeLauncherButton } from "./panels/initiative/InitiativeLauncherButton";
@@ -123,6 +124,8 @@ function AppContent() {
   const zonelessInSidebar = zonelessPanelPlacement === "sidebar";
   const revealZoneless = useZonelessActorReveal();
   const [zonelessRevealActive, setZonelessRevealActive] = useState(false);
+  const [logRevealSession, setLogRevealSession] = useState<number | null>(null);
+  const encounterSession = useSelector((state: RootState) => state.encounterLog.encounterSession);
   const zonelessAvailable = panelVisibility.zoneless || zonelessRevealActive;
   const dockVisibility = { ...panelVisibility, zoneless: zonelessInSidebar && zonelessAvailable };
   const activeToolId = useSelector(
@@ -134,6 +137,10 @@ function AppContent() {
   const compactLayout = useCompactLayout();
   const visualViewport = useVisualViewportRect();
   const panelLayout = encounter.panelLayout;
+  const logCollapsed = [...panelLayout.left, ...panelLayout.right].find(panel => panel.id === "log")?.collapsed;
+  useEffect(() => {
+    if (!logCollapsed || !panelVisibility.log) setLogRevealSession(null);
+  }, [logCollapsed, panelVisibility.log]);
   const [libraryAutoCollapsedBySelect, setLibraryAutoCollapsedBySelect] =
     useState(false);
   const [zonelessVisible, setZonelessVisible] = useState(true);
@@ -186,10 +193,14 @@ function AppContent() {
   const libraryEffectivePanelLayout = libraryAutoCollapsedBySelect
     ? mapLibraryPanel(panelLayout, (panel) => ({ ...panel, collapsed: true }))
     : panelLayout;
-  const effectivePanelLayout = zonelessRevealActive ? {
+  const zonelessEffectivePanelLayout = zonelessRevealActive ? {
     left: libraryEffectivePanelLayout.left.map(panel => panel.id === "zoneless" ? { ...panel, collapsed: false } : panel),
     right: libraryEffectivePanelLayout.right.map(panel => panel.id === "zoneless" ? { ...panel, collapsed: false } : panel)
   } : libraryEffectivePanelLayout;
+  const effectivePanelLayout = logRevealSession === encounterSession ? {
+    left: zonelessEffectivePanelLayout.left.map(panel => panel.id === "log" ? { ...panel, collapsed: false } : panel),
+    right: zonelessEffectivePanelLayout.right.map(panel => panel.id === "log" ? { ...panel, collapsed: false } : panel)
+  } : zonelessEffectivePanelLayout;
   const visiblePanelLayout = getVisiblePanelLayout(
     effectivePanelLayout,
     dockVisibility
@@ -372,6 +383,10 @@ function AppContent() {
   }
 
   function handlePanelCollapsedChange(panelId: string, collapsed: boolean) {
+    if (panelId === "log") {
+      setLogRevealSession(null);
+      if (logCollapsed === collapsed) return;
+    }
     if (panelId === "zoneless") setZonelessRevealActive(false);
     if (panelId === "library") {
       setLibraryAutoCollapsedBySelect(false);
@@ -480,6 +495,14 @@ function AppContent() {
   }
 
   return (
+    <ChatReferenceShortcutProvider enabled={panelVisibility.log && !persistenceUi.readOnly} onReveal={() => {
+      if (compactLayout) return;
+      if (logCollapsed && !panelTabMode) setLogRevealSession(encounterSession);
+      setSidebarCollapsed(current => ({
+        left: panelLayout.left.some(panel => panel.id === "log") ? false : current.left,
+        right: panelLayout.right.some(panel => panel.id === "log") ? false : current.right
+      }));
+    }}>
     <MotionPreferenceProvider>
       <TouchTooltipProvider>
         <div
@@ -627,6 +650,7 @@ function AppContent() {
         </div>
       </TouchTooltipProvider>
     </MotionPreferenceProvider>
+    </ChatReferenceShortcutProvider>
   );
 }
 

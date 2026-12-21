@@ -112,3 +112,18 @@ it('saves the per-Rollable check mode in one history step and restores it with u
   act(() => store.dispatch(redoEncounterChange()));
   expect(store.getState().encounter.present.actors.byId.a.rollables!.byId.slash.checkRollMode).toBe('ask');
 });
+
+it('saves the effect roll mode and restores the original mode through history', async () => {
+  setup();
+  const mode = screen.getByRole('combobox', { name: 'Effect roll mode' });
+  expect(mode).toHaveValue('shared');
+  fireEvent.change(mode, { target: { value: 'perTarget' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const current = () => store.getState().encounter.present.actors.byId.a.rollables!.byId.slash.effectRollMode ?? 'shared';
+  expect(current()).toBe('perTarget');
+  act(() => store.dispatch(undoEncounterChange()));
+  expect(current()).toBe('shared');
+  act(() => store.dispatch(redoEncounterChange()));
+  expect(current()).toBe('perTarget');
+});

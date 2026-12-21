@@ -95,7 +95,7 @@ it('reports a deleted source actor even if another actor has the original name',
 it('places Damage before Healing and offers roll-again only for rolled messages', async () => {
   setup(); send('Hello'); expect(screen.queryByRole('button', { name: 'Roll again' })).not.toBeInTheDocument();
   send('/r d6'); await screen.findByRole('region', { name: 'Roll result: d6' });
-  const buttons = within(screen.getByRole('region', { name: 'Roll result: d6' })).getAllByRole('button');
+  const buttons = within(screen.getByRole('region', { name: 'Roll result: d6' })).getAllByRole('button', { name: /^Apply / });
   expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['Apply Damage', 'Apply Healing']);
 });
 it('blocks roll-again at the writer boundary even before disabled controls rerender', async () => {

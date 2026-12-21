@@ -1,3 +1,5 @@
+import type { ChatReference } from "@core/chat/types";
+
 export type EncounterLogCategory =
   | "actor"
   | "zone"
@@ -20,6 +22,8 @@ export type EncounterLogEntry = {
   message: string;
   actionId: string;
   actionType: string;
+  /** Historical entity spans used by the shared log reference renderer. */
+  references?: ChatReference[];
 };
 
 export type EncounterLogState = {

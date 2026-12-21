@@ -15,7 +15,7 @@ import { validRollable } from "@combat-zone/firebase-api";
 import { DICE_INPUT } from "./DiceIconButton";
 
 function newRollable(): Rollable {
-  return { id: crypto.randomUUID(), name: "", checkFormula: "", checkRollMode: "shared", effectFormula: "", effectKind: "damage", audioGroupId: null };
+  return { id: crypto.randomUUID(), name: "", checkFormula: "", checkRollMode: "shared", effectFormula: "", effectRollMode: "shared", effectKind: "damage", audioGroupId: null };
 }
 
 export function RollablesEditor({ actor, onClose, createOnOpen = false }: { actor: Actor; onClose: () => void; createOnOpen?: boolean }) {
@@ -56,6 +56,7 @@ export function RollablesEditor({ actor, onClose, createOnOpen = false }: { acto
       <div className="text-sm"><div className="flex items-center gap-1"><label htmlFor={`${formulaId}-check`}>Check roll (optional)</label><FormulaHelp formula="Check" /></div><input id={`${formulaId}-check`} aria-label="Check roll" placeholder="e.g. d20+5" className={`${DICE_INPUT} mt-1 block`} value={selected.checkFormula} onChange={e => update({ checkFormula: e.target.value })} /></div>
       <label className="block text-sm">Check roll mode<select aria-label="Check roll mode" className={`${DICE_INPUT} mt-1 block`} value={selected.checkRollMode} onChange={e => update({ checkRollMode: e.target.value as Rollable["checkRollMode"] })}><option value="shared">One check for all targets</option><option value="perTarget">One check per target</option><option value="ask">Ask me</option></select></label>
       <div className="text-sm"><div className="flex items-center gap-1"><label htmlFor={`${formulaId}-effect`}>Effect roll</label><FormulaHelp formula="Effect" /></div><input id={`${formulaId}-effect`} aria-label="Effect roll" placeholder="e.g. 2d6+4" required className={`${DICE_INPUT} mt-1 block`} value={selected.effectFormula} onChange={e => update({ effectFormula: e.target.value })} /></div>
+      <label className="block text-sm">Effect roll mode<select aria-label="Effect roll mode" className={`${DICE_INPUT} mt-1 block`} value={selected.effectRollMode ?? "shared"} onChange={e => update({ effectRollMode: e.target.value as Rollable["effectRollMode"] })}><option value="shared">One effect for all targets</option><option value="perTarget">One effect per target</option><option value="ask">Ask me</option></select></label>
       <label className="block text-sm">Effect kind<select aria-label="Effect kind" className={`${DICE_INPUT} mt-1 block`} value={selected.effectKind} onChange={e => update({ effectKind: e.target.value as Rollable["effectKind"] })}><option value="none">None</option><option value="damage">Damage</option><option value="healing">Healing</option></select></label>
       <label className="block text-sm">Sound group<select aria-label="Sound group" className={`${DICE_INPUT} mt-1 block`} value={selected.audioGroupId ?? ""} onChange={e => update({ audioGroupId: e.target.value || null })}><option value="">None</option>{groups.allIds.filter(id => groups.byId[id].section === "actor").map(id => <option key={id} value={id}>{groups.byId[id].name}</option>)}</select></label>
     </fieldset> : <p className="text-sm">No rollables yet. Choose Create new rollable to add one.</p>}

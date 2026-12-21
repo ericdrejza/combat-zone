@@ -515,6 +515,10 @@ Implementation plan: [Focus light](plans/focus_light.md).
       chat mentions, target previews, and launch audio.
 - [x] #75: Durable Success/Failure resolution, one-use formula overrides, manual per-target
       healing/damage amounts, and undoable HP/application receipts.
+- [x] Show live health bars in roll application tiles, accept capped applications,
+      and retain the completed dialog until Close.
+- [x] Clamp roll application amounts at zero and permit undoable zero-amount
+      applications, with standard red blocking warnings.
 - [x] #74: Text and dice-face images, lazy 3D canvas tray, physical-face result
       parity, safe text fallback, and optional dice-ui evaluation.
 
@@ -587,3 +591,31 @@ Implementation plan: [Focus light](plans/focus_light.md).
 - [x] Add per-Rollable shared/per-target/Ask me check modes with the 20-target
       limit, versioned migration, target-linked results, Success/Failure/Mixed
       outcomes, Check result headings, and right-aligned target resolution.
+- [x] #119: Workspace chat reference shortcut, overlay suggestions, targeted
+      check dialog footer and spacing, Success highlight, and per-Actor amount revert.
+- [x] Return from the Effect result to edit the original check, reusing its
+      unapplied effect until all targets fail or its formula is changed.
+- [x] Add shared/per-target/Ask me effect modes, independent target formula
+      edits, saved target assignment rerolls, and keyboard adjudication with
+      responsive empirical multi-result rows.
+- [x] Allow repeated target assignment rerolls after HP applications, preserving
+      previous result records and receipts on the original Log card.
+- [x] Offer an Apply action at the bottom of targeted effect cards while any
+      eligible unapplied target remains, with only those targets preselected.
+- [x] Add individual die rerolls in empirical views and eligible Log cards,
+      preserving unrelated faces and recalculating formula rules. Align the
+      formula icon at the left of centered result formulas.
+- [x] Retain and restore previous die faces, identify Check and Effect Log
+      sections, reopen resolved checks, preserve applied effects and receipts,
+      and exclude dice-dependent count and size pools from individual rerolls.
+- [x] Highlight committed check decisions, pulse the focused uncommitted choice,
+      review saved target formulas, and focus the singular/plural resolve action
+      when keyboard adjudication is complete.
+- [x] Limit targeted effect applications to eligible targets, place Undo2 Back
+      beside faction grouping and Defer opposite Apply, and prevent backdrop
+      dismissal during dice-roll flows.
+- [x] Render interactive draft reference colors and complete unfinished mentions
+      by clicking named Actor or Zone references in chat.
+- [x] Keep chat suggestions visible only within the draft and suggestion focus boundary.
+- [x] Use interactive entity references and user-facing action descriptions in system
+      logs, including roll applications, validation warnings, and history operations.

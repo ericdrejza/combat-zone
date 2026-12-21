@@ -36,10 +36,10 @@ export function referenceName(value: string): string {
   if (!text) throw new Error("Choose a reference name.");
   return text;
 }
-/** Keep explicitly typed quotes; quote names automatically only when they contain spaces. */
+/** Keep explicitly typed quotes; quote names containing reference syntax separators. */
 export function formatReferenceName(name: string, quoted: boolean | '"' | "'" = false) {
   if (quoted === "'") return `'${name.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
-  return quoted || /\s/.test(name) ? JSON.stringify(name) : name;
+  return quoted || /[\s@/.,\[\]"<>!?;:]|^'/.test(name) ? JSON.stringify(name) : name;
 }
 export const REFERENCE_COMPONENT = String.raw`(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?!['"])[^\s@/.,\[\]"<>!?;:]+)`;
 const component = REFERENCE_COMPONENT;

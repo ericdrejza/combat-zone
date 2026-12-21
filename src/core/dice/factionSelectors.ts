@@ -3,13 +3,13 @@ import type { ChatReference } from "@core/chat/types";
 import { ACTOR_LAYOUT_GROUP_COLORS } from "@entities/actor/actorVisuals";
 import { FACTION_REFERENCES } from "./referenceChoices";
 import { historicalReferenceScope } from "./historicalReferenceScope";
-import { parseReferencePath, referenceTokens } from "./referencePath";
+import { parseReferencePath, referenceTokens, type ReferenceToken } from "./referencePath";
 
 export type FactionSelector = { start: number; end: number; actorIds: string[]; stale: boolean; color: string | null; automaticColor: boolean };
 /** Factions select actors in their current scope, using saved parent identities when qualified. */
-export function factionSelectors(state: EncounterState, message: string, references: readonly ChatReference[]): FactionSelector[] {
+export function factionSelectors(state: EncounterState, message: string, references: readonly ChatReference[], tokens: readonly ReferenceToken[] = referenceTokens(message)): FactionSelector[] {
   const groups: FactionSelector[] = [];
-  for (const token of referenceTokens(message)) {
+  for (const token of tokens) {
     try {
       const path = parseReferencePath(token.text);
       path.forEach((segment, index) => segment.items.forEach((item, itemIndex) => {
