@@ -481,8 +481,17 @@ decisions resolve. Mixed means target decisions differ. Per-target check cards
 identify each saved target and show its individual outcome; pending checks have
 no outcome suffix, and no aggregate total is added. The shared-check dialog is
 headed Check result with a separate total; independent checks use Check results with each
-target's name and evaluated dice in the top grid row and its total between Failure
-and Success in a separate grid row. Resolve effect aligns right and is
+target's name, token preview, and evaluated dice in separate columns in the top grid row and its total between Failure
+and Success in a separate grid row. Check and Effect result dialogs display
+a larger canvas token preview to the right of each target name, including
+shared results. Hovering a token replaces the pointer with the Lucide Crosshair icon and clicking it hides
+the result dialog temporarily. Center the canvas on the Actor and dim the
+canvas around their uncovered token, with a pulsing glowing outline that
+respects reduced-motion preferences. The canvas status badge explains that a
+click or any key stops locating and restores the original dialog and focus.
+Unplaced Actors are revealed in the Zoneless Actors panel instead. Locating
+leaves the roll, selection and encounter history intact. A removed Actor retains
+its saved target name. Resolve effect aligns right and is
 labeled Resolve effects when multiple separate effect rolls are planned.
 Effect roll mode independently offers One effect for all targets (default), One
 effect per target, or Ask me. Ask me prompts before launching with multiple
@@ -493,8 +502,9 @@ mode rolls once for each successful target, using that target's formula. Without
 a check, all referenced targets receive effects. Targeted application lists and
 initially selects only targets with an applicable rolled effect. Multi-result
 dialogs center a common formula above the first target divider. Multi-target Effect
-results align the name, centered evaluated dice and total in consistent grid columns
-across targets. The dialog widens to accommodate the longest evaluated dice expression,
-up to the available viewport width. Expressions that exceed the available space scroll
-horizontally within their grid column. Roll again uses current
+results align the name, token preview, centered evaluated dice and total in consistent grid columns
+across targets. Check and Effect result dialogs widen to accommodate evaluated dice expressions
+up to twice their initial width or the available viewport width. If an expression
+still cannot fit alongside the target name and preview, it occupies a separate
+centered row beneath them, with the token preview at the upper right. Roll again uses current
 definitions and targets, prompting again when appropriate.

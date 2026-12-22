@@ -38,7 +38,7 @@ export function RollResultDetails({ result, formula, sumView, onChange, onReroll
       </TouchTooltip>
     </div>
     <div className={`flex w-full min-w-0 items-center justify-center break-words text-center ${mode === "images" ? "min-h-12" : "min-h-7"}`} aria-live="polite">
-      {sumView && result ? <DiceResultTree node={result.node} image={mode === "images"} onReroll={onReroll} /> : <RollFormula formula={formula} />}
+      {sumView && result ? <div data-dice-fit="0" className="min-w-0 w-full overflow-x-auto"><div data-dice-expression className="mx-auto w-max"><DiceResultTree node={result.node} image={mode === "images"} onReroll={onReroll} /></div></div> : <RollFormula formula={formula} />}
     </div>
   </div>;
 }

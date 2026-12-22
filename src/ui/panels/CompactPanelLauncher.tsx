@@ -18,6 +18,7 @@ import { useChatReferenceRequest } from "@ui/dice/ChatReferenceShortcutProvider"
 
 export type CompactPanelLauncherProps = {
   inline?: boolean;
+  suspended?: boolean;
   overlayContainer?: Element | null;
   renderPanelContent?: (panel: CompactPanelDefinition) => ReactNode;
   renderPanelHeaderActions?: (panel: CompactPanelDefinition) => ReactNode;
@@ -30,6 +31,7 @@ export type CompactPanelLauncherProps = {
 /** Keeps the mobile drawer and panel selection independent of the desktop docks. */
 export function CompactPanelLauncher({
   inline = false,
+  suspended = false,
   onDrawerChange,
   onPanelChange,
   panels = COMPACT_PANEL_DEFINITIONS,
@@ -193,7 +195,7 @@ export function CompactPanelLauncher({
   );
 
   const launcherOverlay = (
-    <div className="pointer-events-none absolute inset-0 z-40" data-compact-panels>
+    <div style={suspended ? { display: "none" } : undefined} className="pointer-events-none absolute inset-0 z-40" data-compact-panels>
       <AnimatePresence>
         {drawerOpen ? (
           <motion.button
@@ -253,7 +255,7 @@ export function CompactPanelLauncher({
   return (
     <>
       {inline && overlayContainer ? createPortal(launcherOverlay, overlayContainer) : !inline && launcherOverlay}
-      <div className={inline ? "relative z-40" : "absolute bottom-3 right-2 z-50"}>
+      <div style={suspended ? { display: "none" } : undefined} className={inline ? "relative z-40" : "absolute bottom-3 right-2 z-50"}>
         {drawerOpen && !menuOpen ? (
           <div className="absolute bottom-full right-0 mb-2">
             <CompactPanelMenuChevron expanded={false} menuId={menuId} onActivate={openMenuWithFocus} />

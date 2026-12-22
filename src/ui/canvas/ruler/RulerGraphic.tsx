@@ -1,7 +1,8 @@
-import { usePlayerAudience } from '@ui/player_view/PlayerSceneSource';
+import { usePlayerAudience, useSceneId } from '@ui/player_view/PlayerSceneSource';
 import { useMemo } from 'react';
 import { createPortal } from "react-dom";
 import { RulerPreviewPolyline } from './RulerPreviewPolyline';
+import { rulerGraphicId } from './rulerGraphicId';
 import { RulerLabel } from './RulerLabel';
 import { coneGeometry } from '@core/measurement/coneGeometry';
 import { nearestGridVertex } from '@core/movement/gridTopology';
@@ -17,13 +18,14 @@ import { worldToGrid, snapToGrid } from '@core/movement/gridGeometry';
 import { resolveGridGeometry } from '@core/movement/gridScale';
 
 const pointList = (points: LayoutPoint[]) => points.map(p => `${p.x},${p.y}`).join(' ');
-export function RulerGraphic({ encounter, points, options, policy, name, children, onContextMenu, flexible = false, hitTarget, renderUnderlay }: {
-  encounter: EncounterState; points: LayoutPoint[]; options: RulerOptions; policy: DiagonalCost; name?: string;
+export function RulerGraphic({ encounter, points, options, policy, name, artifactId, children, onContextMenu, onLocateSelect, locateLabelOnly = false, flexible = false, hitTarget, renderUnderlay }: {
+  encounter: EncounterState; points: LayoutPoint[]; options: RulerOptions; policy: DiagonalCost; name?: string; artifactId?: string; onLocateSelect?: () => void; locateLabelOnly?: boolean;
   hitTarget?: SVGGElement | null; renderUnderlay?: (area: AreaMeasurement | null) => ReactNode;
   flexible?: boolean; children?: ReactNode; onContextMenu?: (event: React.MouseEvent<SVGElement>) => void;
 }) {
   const player = usePlayerAudience();
-  if (player) { hitTarget = undefined; onContextMenu = undefined; }
+  const graphicId = useSceneId(artifactId ? rulerGraphicId(artifactId) : '');
+  if (player) { hitTarget = undefined; onContextMenu = undefined; onLocateSelect = undefined; }
   const { preferences } = useCanvasPreferences();
   const grid = resolveGridGeometry(encounter.grid), unit = encounter.grid.distanceUnit ?? 'feet';
   const route = useMemo(() => options.shape === 'path' ? measureRoute(encounter.grid, points, rulerSnapEnabled(encounter, options), policy) : null, [encounter, points, options, policy]);
@@ -40,7 +42,9 @@ export function RulerGraphic({ encounter, points, options, policy, name, childre
   const label = route ? formatDistance(route.distance, unit) : detail + (area && preferences.showRulerArea ? ` · ${Number(area.area.toFixed(2))} ${abbreviateDistanceUnit(unit)}²` : '');
   const outlines = area?.outlines ?? (route ? [projectPolyline(encounter.grid, route.points.map(p => worldToGrid(grid, p)))] : []);
   // Context targets sit below actors; visual geometry remains in the overlay above them.
-  const targets = onContextMenu ? <g stroke="transparent" strokeWidth={16} fill={area ? 'transparent' : 'none'} pointerEvents={area ? 'all' : 'stroke'}>
+  const selectGeometry = locateLabelOnly ? undefined : onLocateSelect;
+  const targets = onContextMenu || selectGeometry ? <g onPointerDown={selectGeometry ? event => event.stopPropagation() : undefined}
+    onClick={selectGeometry ? event => { event.stopPropagation(); selectGeometry(); } : undefined} stroke="transparent" strokeWidth={16} fill={area ? 'transparent' : 'none'} pointerEvents={area ? 'all' : 'stroke'}>
     {outlines.map((outline, i) => <polyline key={i} points={pointList(outline)} />)}
     {!children ? points.map((raw, i) => {
       const point = rulerMarker(encounter, raw, i, options, points.at(-1));
@@ -49,10 +53,10 @@ export function RulerGraphic({ encounter, points, options, policy, name, childre
   </g> : null;
   return <g stroke="currentColor" strokeWidth={2} fill="none" onContextMenu={onContextMenu}>
     {renderUnderlay?.(area)}
-    <g pointerEvents="none">
+    <g id={artifactId ? graphicId : undefined} stroke="currentColor" strokeWidth={2} fill="none" pointerEvents="none">
       {outlines.map((outline, i) => <RulerPreviewPolyline key={i} points={pointList(outline)} area={!!area} flexible={flexible} />)}
       {area?.cells.map((cell, i) => <polygon key={i} points={pointList(projectPolyline(encounter.grid, cell.map(p => worldToGrid(grid, p)), true))} fill="currentColor" fillOpacity={0.25} />)}
-      {labelPoint && (options.showDistance !== false || name) ? <RulerLabel text={options.showDistance === false ? name! : name ? `${name} · ${label}` : label} point={labelPoint} bounds={encounter.canvasSize} interactive={!!onContextMenu} hitTarget={hitTarget} /> : null}
+      {labelPoint && (options.showDistance !== false || name) ? <RulerLabel text={options.showDistance === false ? name! : name ? `${name} · ${label}` : label} point={labelPoint} bounds={encounter.canvasSize} interactive={!!onContextMenu || !!onLocateSelect} onLocateSelect={onLocateSelect} hitTarget={hitTarget} /> : null}
     </g>
     {targets && hitTarget ? createPortal(targets, hitTarget) : targets}
     {children}

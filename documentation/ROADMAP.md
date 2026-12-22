@@ -598,6 +598,11 @@ Implementation plan: [Focus light](plans/focus_light.md).
 - [x] Add shared/per-target/Ask me effect modes, independent target formula
       edits, saved target assignment rerolls, and keyboard adjudication with
       responsive empirical multi-result rows.
+- [x] Reuse Actor token previews beside target names in Check and Effect result dialogs.
+- [x] Locate Actors from result-dialog previews with a dimmed canvas, pulsing
+      outline, Zoneless panel fallback, and click/key return to the same dialog.
+- [x] Add Ctrl+F canvas Find for named Actors, Zones and Rulers with live matching and
+      selection-based navigation while retaining the active tool.
 - [x] Allow repeated target assignment rerolls after HP applications, preserving
       previous result records and receipts on the original Log card.
 - [x] Offer an Apply action at the bottom of targeted effect cards while any

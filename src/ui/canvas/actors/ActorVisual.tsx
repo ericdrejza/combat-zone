@@ -258,7 +258,7 @@ export const ActorVisual = memo(function ActorVisual({
         )
       ) : null}
       </ActorProjection>
-      <ActorOverlay selected={selected} hidden={hidden}>
+      <ActorOverlay actorId={actor.id} selected={selected} hidden={hidden}>
       {selected ? tokenName : null}
       {showConditions && showActorStatusesOnCanvas ? <ActorConditionIcons selected={selected} actor={actor} radius={radius} top={conditionTop} transition={transition} /> : null}
       {showResourceBars && showActorStatusesOnCanvas ? <ActorResourceBars selected={selected} textColor={surfaceColor} surfaceContrast={surfaceContrast} actor={actor} radius={radius} top={barTop} transition={transition} /> : null}

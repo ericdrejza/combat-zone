@@ -1,6 +1,6 @@
 import { memo, type MutableRefObject } from "react";
 import type { ActorLayerProps } from "./ActorLayer";
-import { ActorTargetPreview } from "@ui/dice/ActorTargetPreview";
+import { ActorTargetPreview } from "@ui/canvas/locator/ActorTargetPreview";
 import { usePlayerAudience, useSceneId } from '@ui/player_view/PlayerSceneSource';
 import { getDraggedPoint } from './actorDragPoint';
 import { ActorTrim } from './ActorTrim';

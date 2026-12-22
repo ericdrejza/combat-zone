@@ -1,4 +1,4 @@
-import { newlyLaunchedRolls } from "./resolutionRequests";
+import { newlyLaunchedRolls, requestRollResolution } from "./resolutionRequests";
 import { Dices, Pencil, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useSelector, useStore } from "react-redux";
@@ -21,6 +21,9 @@ import { DICE_BUTTON, DICE_CARD_BUTTON_FEEDBACK, DICE_DEFER_COLOR, DICE_INPUT, D
 import { rollWithPresentation } from "./rollWithPresentation";
 import { useIndividualDieReroll } from "./useIndividualDieReroll";
 import { RollFormula } from "./RollFormula";
+import { useFitDiceRows } from "./useFitDiceRows";
+import { RollTargetNames } from "./RollTargetNames";
+import { useLocateActor } from "@ui/canvas/locator/useLocateActor";
 
 // An inset ring keeps the shared edge visible next to the adjacent icon button.
 const SPLIT_BUTTON_FOCUS = "ring-inset enabled:focus:!border-canvas-ink enabled:focus:ring-2 enabled:focus:!ring-canvas-ink";
@@ -39,7 +42,9 @@ export function RollResolution({ message, reopenedCheck }: { message: ChatMessag
     setOpen({ id: message.id, session });
   }, [reopenedCheck, message.id, session]);
   const { readOnly } = usePersistence();
-  const openCheck = (id: string) => setOpen({ id, session });
+  const openCheck = (id: string) => {
+    if (!requestRollResolution(id)) { newlyLaunchedRolls.delete(id); setOpen({ id, session }); }
+  };
   return <>
     {message.invocation?.phase === "pending" ? <div className="mt-2"><button type="button" className={`${DICE_BUTTON} ${DICE_CARD_BUTTON_FEEDBACK}`} disabled={readOnly} onClick={() => openCheck(message.id)}>Resolve Success / Failure</button></div> : null}
     {openMessage && open ? <ActiveRollDialog message={openMessage} onClose={() => setOpen(null)} onNextCheck={id => setOpen({ id, session })} /> : null}
@@ -54,6 +59,9 @@ export function ActiveRollDialog({ message, onClose, onNextCheck }: { message: C
 }
 export function ResolutionDialog({ message, onClose, onNextCheck }: { message: ChatMessage; onClose: () => void; onNextCheck: (id: string) => void }) {
   const invocation = message.invocation!;
+  const actorLocate = useLocateActor();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFitDiceRows(dialogRef);
   const store = useStore<RootState>();
   const [session] = useState(store.getState().encounterLog.encounterSession);
   const [decisions, setDecisions] = useState(invocation.decisions);
@@ -197,7 +205,7 @@ export function ResolutionDialog({ message, onClose, onNextCheck }: { message: C
     <button type="button" className={`${DICE_BUTTON} ${DICE_DEFER_COLOR} ${SPLIT_BUTTON_FOCUS} !rounded-r-none`} disabled={busy || dieReroll.busy} onClick={onClose}>Defer</button>
     <DiceIconButton className={`${DICE_DEFER_COLOR} !rounded-l-none !border-l-0`} label="Defer and roll again" disabled={disabled} onClick={() => void rerollCheck(true)}><Dices className="h-4 w-4" /></DiceIconButton>
   </div>;
-  return <StatusDialog title={edit || invocation.checkRollMode === "perTarget" ? title : title + ": " + (attackResult ?? "—")} titleContent={title} headerClassName={edit ? "" : "!mb-0 !items-center"} onClose={onClose} compact compactWidth="24rem" headerActions={!edit ? <DiceIconButton label="Reroll" disabled={disabled} onClick={() => void rerollCheck()}><RefreshCw className="h-4 w-4" /></DiceIconButton> : undefined}>
+  return <StatusDialog dialogRef={dialogRef} suspended={actorLocate.locating} title={edit || invocation.checkRollMode === "perTarget" ? title : title + ": " + (attackResult ?? "—")} titleContent={title} headerClassName={edit ? "" : "!mb-0 !items-center"} onClose={onClose} compact compactWidth="content" headerActions={!edit ? <DiceIconButton label="Reroll" disabled={disabled} onClick={() => void rerollCheck()}><RefreshCw className="h-4 w-4" /></DiceIconButton> : undefined}>
     {edit ? <><label>Effect roll<input className={`${DICE_INPUT} mt-2`} aria-label="Effect roll" value={formula} disabled={disabled} onChange={e => setFormula(e.target.value)} /></label>
       <div className="mt-3 flex items-center justify-between gap-2">
         <DiceIconButton label="Back" disabled={disabled} onClick={() => setEditTarget(null)}><Undo2 className="h-4 w-4" /></DiceIconButton>
@@ -214,11 +222,11 @@ export function ResolutionDialog({ message, onClose, onNextCheck }: { message: C
         const targetResult = independent ? message.rolls?.find(result => result.role === "check" && result.targetId === t.id) : undefined;
         return <div data-check-target={t.id} className={`flex flex-wrap items-center justify-between gap-2 ${invocation.targets.length ? "my-3 gap-y-3" : ""} ${invocation.checkRollMode === "perTarget" ? "border-t border-canvas-line pt-3" : ""}`} key={t.id}>
         {t.id !== "untargeted" ? independent
-          ? <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-2">
-              <span className="min-w-0 break-words">{t.name}</span>
-              <div className="min-w-0 justify-self-end text-right text-sm text-canvas-muted">{targetResult ? <DiceResultTree node={targetResult.node} image={dicePresentation === "images"} onReroll={dieReroll.forResult(targetResult)} /> : null}</div>
+          ? <div data-dice-fit="8" className="dice-check-fit grid w-full grid-cols-[minmax(4rem,1fr)_3rem_minmax(0,max-content)] items-center gap-2">
+              <RollTargetNames targets={[t]} columns locateDisabled={busy || dieReroll.busy} onLocate={actorLocate.locate} />
+              <div className="dice-fit-expression min-w-0 overflow-x-auto text-right text-sm text-canvas-muted"><div data-dice-expression className="mx-auto w-max">{targetResult ? <DiceResultTree node={targetResult.node} image={dicePresentation === "images"} onReroll={dieReroll.forResult(targetResult)} /> : null}</div></div>
             </div>
-          : <span className="min-w-0 break-words">{t.name}</span> : null}
+          : <RollTargetNames targets={[t]} locateDisabled={busy || dieReroll.busy} onLocate={actorLocate.locate} /> : null}
         <div data-check-options className={`w-full items-center gap-2 ${independent ? "grid grid-cols-[auto_minmax(0,1fr)_auto]" : "flex flex-wrap justify-between"}`} onKeyDown={navigateOptions}>
           {t.id === "untargeted" ? deferGroup : null}
           <CheckDecisionButton decision="miss" selected={decisions[t.id] === "miss"} disabled={disabled} onClick={event => decide(t.id, "miss", event, index)} />

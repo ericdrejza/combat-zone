@@ -19,15 +19,24 @@ import { rollWithPresentation } from "./rollWithPresentation";
 import { ApplyRollDialog } from "./RollApplicationControls";
 import { useIndividualDieReroll } from "./useIndividualDieReroll";
 import { RollFormula } from "./RollFormula";
+import { useFitDiceRows } from "./useFitDiceRows";
+import { RollTargetNames } from "./RollTargetNames";
+import { useLocateActor } from "@ui/canvas/locator/useLocateActor";
 
 /** Final result of a Rollable invocation, with optional rerolls before HP application. */
 export function EffectResultDialog({ message, results, onClose }: { message: ChatMessage; results: DiceResult[]; onClose: () => void }) {
+  const actorLocate = useLocateActor();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFitDiceRows(dialogRef);
   const allEffects = message.rolls?.filter(roll => roll.role === "effect" && !roll.historical) ?? results;
   const displayed = visibleRolls(allEffects).map(item => item.result);
   const result = displayed[0];
   const multiple = displayed.length > 1;
   const commonFormula = displayed.every(roll => roll.formula === result.formula);
-  const sharedTargets = message.invocation?.targets.filter(target => message.invocation?.decisions[target.id] !== "miss" && !displayed.some(roll => roll.targetId === target.id)).map(target => target.name) ?? [];
+  const sharedTargets = message.invocation?.targets.filter(target => message.invocation?.decisions[target.id] !== "miss" && !displayed.some(roll => roll.targetId === target.id)) ?? [];
+  const targetsFor = (roll: DiceResult) => roll.targetId
+    ? [{ id: roll.targetId, name: roll.assignmentTargetName ?? message.invocation?.targets.find(target => target.id === roll.targetId)?.name ?? "Target" }]
+    : sharedTargets;
   const store = useStore<RootState>();
   const [session] = useState(() => store.getState().encounterLog.encounterSession);
   const [sumView, setSumView] = useState(() => readResultDetailsView() === "empirical");
@@ -66,17 +75,20 @@ export function EffectResultDialog({ message, results, onClose }: { message: Cha
 
   if (applying && applicationKind) return <ApplyRollDialog kind={applicationKind} message={message} result={applicableResults[0]} results={applicableResults} onClose={() => setApplying(false)} onDefer={onClose} onApplied={onClose} />;
 
-  return <StatusDialog title={multiple ? "Effect results" : `Effect result: ${result.node.value}`} titleContent={multiple ? "Effect results" : "Effect result"} headerClassName="!mb-0 !items-center" onClose={onClose} compact compactWidth={multiple ? "content" : "24rem"} headerActions={<>
+  return <StatusDialog dialogRef={dialogRef} suspended={actorLocate.locating} title={multiple ? "Effect results" : `Effect result: ${result.node.value}`} titleContent={multiple ? "Effect results" : "Effect result"} headerClassName="!mb-0 !items-center" onClose={onClose} compact compactWidth="content" headerActions={<>
     {hasCheck ? <DiceIconButton label="Return to check result" disabled={busy || dieReroll.busy || readOnly || applied} onClick={() => {
       if (active.current || !isPersistenceWritable() || store.getState().encounterLog.encounterSession !== session) return;
       store.dispatch(returnChatRollToCheck({ id: message.id, resultId: results[0].id }));
     }}><Undo2 className="h-4 w-4" /></DiceIconButton> : null}
     <DiceIconButton label="Reroll" disabled={busy || dieReroll.busy || readOnly || applied} onClick={() => void reroll()}><RefreshCw className="h-4 w-4" /></DiceIconButton>
   </>}>
-    {multiple ? <div className="my-3 grid grid-cols-[minmax(4rem,1fr)_minmax(0,max-content)_4rem] gap-x-2">
-      {commonFormula ? <RollFormula formula={result.formula} className="col-span-3 mb-3" /> : null}
-      {displayed.map(roll => <TargetRollResult key={roll.id} name={roll.targetId ? roll.assignmentTargetName ?? message.invocation?.targets.find(target => target.id === roll.targetId)?.name ?? "Target" : sharedTargets.join(", ") || "Shared effect"} result={roll} label="Effect result" showFormula={!commonFormula} onReroll={dieReroll.forResult(roll)} />)}
-    </div> : <RollResultValue label="Effect result" result={result} formula={result.formula} sumView={sumView} onChange={setSumView} onReroll={dieReroll.forResult(result)} />}
+    {multiple ? <div className="my-3 grid grid-cols-[minmax(4rem,1fr)_3rem_minmax(0,max-content)_4rem] gap-x-2">
+      {commonFormula ? <RollFormula formula={result.formula} className="col-span-4 mb-3" /> : null}
+      {displayed.map(roll => <TargetRollResult key={roll.id} targets={targetsFor(roll)} locateDisabled={busy || dieReroll.busy} onLocate={actorLocate.locate} result={roll} label="Effect result" showFormula={!commonFormula} onReroll={dieReroll.forResult(roll)} />)}
+    </div> : <>
+      {targetsFor(result).length ? <div className="mt-3 flex justify-center"><RollTargetNames targets={targetsFor(result)} locateDisabled={busy || dieReroll.busy} onLocate={actorLocate.locate} /></div> : null}
+      <RollResultValue label="Effect result" result={result} formula={result.formula} sumView={sumView} onChange={setSumView} onReroll={dieReroll.forResult(result)} />
+    </>}
     {error ? <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
     {dieReroll.error ? <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{dieReroll.error}</p> : null}
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-canvas-line pt-3">

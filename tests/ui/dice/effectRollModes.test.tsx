@@ -318,6 +318,8 @@ it.each([['shared', 'damage'], ['perTarget', 'healing']] as const)('resumes outs
   expect(screen.queryByRole('group', { name: 'Remaining effect application' })).not.toBeInTheDocument();
   fireEvent.click(within(check).getByRole('button', { name: mode === 'shared' ? 'Resolve effect' : 'Resolve effects' }));
   const effect = await screen.findByRole('dialog', { name: mode === 'shared' ? 'Effect result: 11' : 'Effect results' });
+  expect(within(effect).getByRole('img', { name: 'Guard token' })).toBeInTheDocument();
+  expect(within(effect).getByRole('img', { name: 'Scout token' })).toBeInTheDocument();
   fireEvent.click(within(effect).getByRole('button', { name: 'Defer' }));
 
   const label = kind === 'damage' ? 'Apply Damage' : 'Apply Healing';

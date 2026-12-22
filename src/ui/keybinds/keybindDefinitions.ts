@@ -1,6 +1,7 @@
 import { TOOL_DEFINITIONS_BY_ID } from "@interaction/tools/toolRegistry";
 
 export const KEYBIND_DEFINITIONS = [
+  { id: "canvas.find", group: "Viewport", label: "Find named actors, zones and rulers", defaultBinding: "ctrl+f", editable: false },
   { id: "canvas.focus", group: "Viewport", label: "Focus light", defaultBinding: "f", editable: true },
   { id: "player.preview", group: "Viewport", label: "Toggle player preview", defaultBinding: "v", editable: true },
   { id: "player.popout", group: "Viewport", label: "Toggle player window", defaultBinding: "ctrl+shift+v", editable: true },
@@ -57,6 +58,7 @@ export const FIXED_SHORTCUT_REFERENCES = [
   { group: "Selection and editing", binding: "Ctrl/Cmd + C", label: "Copy selected actor" },
   { group: "Workspace", binding: "Ctrl/Cmd + S", label: "Save encounter" },
   { group: "Workspace", binding: "Shift + @", label: "Open Log and start an entity reference" },
+  { group: "Viewport", binding: "Ctrl + F", label: "Find named actors, zones and rulers" },
   { group: "Viewport", binding: "Ctrl + Wheel up/down", label: "Zoom in/out" },
   { group: "Selection and editing", binding: "Ctrl/Cmd + V", label: "Paste copied actor" },
   { group: "Selection and editing", binding: "Shift + Left-click", label: "Toggle canvas selection or select an initiative range" },

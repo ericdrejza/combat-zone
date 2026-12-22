@@ -7,6 +7,13 @@ import type { SelectableEntityType } from '@interaction/selection/types';
 export function reconcileReferences(state: InteractionState, encounter: EncounterState): void {
   state.zoneColorPreview = null;
   state.namePreview = null;
+  if (state.actorLocate && !encounter.actors.byId[state.actorLocate.actorId]) state.actorLocate = null;
+  const find = state.entityFind;
+  if (find?.selected) {
+    const { kind, id } = find.selected;
+    const collection = kind === "actor" ? encounter.actors : kind === "zone" ? encounter.zones : encounter.rulers;
+    if (!collection.byId[id]) find.selected = null;
+  }
   if (state.initiativeEntrySelectionId && !getInitiativeEntry(encounter, state.initiativeEntrySelectionId)) {
     state.initiativeEntrySelectionId = null;
   }

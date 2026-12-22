@@ -45,6 +45,8 @@ it.each(['shared', 'perTarget'] as const)('focuses the first Success button for 
   setup(mode);
   const dialog = await screen.findByRole('dialog', { name: mode === 'shared' ? 'Check result: 16' : 'Check results' });
   expect(within(dialog).getAllByRole('button', { name: 'Success' })[0]).toHaveFocus();
+  expect(within(dialog).getByRole('img', { name: 'Guard token' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('img', { name: 'Scout token' })).toBeInTheDocument();
   fireEvent.keyDown(dialog, { key: 'Escape' });
   fireEvent.click(screen.getByRole('button', { name: 'Resolve Success / Failure' }));
   expect(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Success' })[0]).toHaveFocus();
@@ -66,7 +68,10 @@ it('rolls per target, resumes partial decisions, and applies a single effect to 
   await waitFor(() => expect(last().invocation?.phase).toBe('resolved'));
   expect(last().rolls?.map(result => result.role)).toEqual(['check', 'check', 'effect']);
   expect(screen.getByText('· Success')).toBeInTheDocument(); expect(screen.getByText('· Failure')).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Effect result: 11' })).getByRole('button', { name: /Apply damage/i }));
+  const effect = within(screen.getByRole('dialog', { name: 'Effect result: 11' }));
+  expect(effect.getByRole('img', { name: 'Guard token' })).toBeInTheDocument();
+  expect(effect.queryByRole('img', { name: 'Scout token' })).not.toBeInTheDocument();
+  fireEvent.click(effect.getByRole('button', { name: /Apply damage/i }));
   const apply = screen.getByRole('dialog', { name: /Apply damage/i });
   expect(within(apply).getByRole('checkbox', { name: 'Guard' })).toBeChecked();
   expect(within(apply).queryByRole('checkbox', { name: 'Scout' })).not.toBeInTheDocument();

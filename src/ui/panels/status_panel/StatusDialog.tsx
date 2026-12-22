@@ -1,9 +1,10 @@
 import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 /** Contains keyboard focus and restores it when a resource dialog closes. */
-export function StatusDialog({ title, onClose, children, cancelOnBackdrop = false, showClose = false, titleContent, compact = false, closeAboveTitle = false, headerActions, headerClassName = "", compactWidth = "20rem" }: { title: string; onClose: () => void; children: ReactNode; cancelOnBackdrop?: boolean; showClose?: boolean; titleContent?: ReactNode; compact?: boolean; closeAboveTitle?: boolean; headerActions?: ReactNode; headerClassName?: string; compactWidth?: "20rem" | "24rem" | "content" }) {
-  const ref = useRef<HTMLDivElement>(null);
+export function StatusDialog({ title, onClose, children, cancelOnBackdrop = false, showClose = false, titleContent, compact = false, closeAboveTitle = false, headerActions, headerClassName = "", compactWidth = "20rem", suspended = false, dialogRef }: { title: string; onClose: () => void; children: ReactNode; cancelOnBackdrop?: boolean; showClose?: boolean; titleContent?: ReactNode; compact?: boolean; closeAboveTitle?: boolean; headerActions?: ReactNode; headerClassName?: string; compactWidth?: "20rem" | "24rem" | "content"; suspended?: boolean; dialogRef?: RefObject<HTMLDivElement> }) {
+  const localRef = useRef<HTMLDivElement>(null);
+  const ref = dialogRef ?? localRef;
   const widthClass = !compact ? "w-full max-w-md" : compactWidth === "content" ? "w-max min-w-[min(24rem,100%)] max-w-full" : compactWidth === "24rem" ? "w-full max-w-[min(24rem,100%)]" : "w-fit max-w-[min(20rem,100%)]";
   useEffect(() => {
     const dialog = ref.current;
@@ -11,7 +12,7 @@ export function StatusDialog({ title, onClose, children, cancelOnBackdrop = fals
     (dialog?.querySelector<HTMLElement>('[data-dialog-initial-focus="true"]') ?? dialog?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled), select:not(:disabled)"))?.focus();
     return () => { if (previous?.isConnected) previous.focus(); };
   }, []);
-  return <div className="viewport-overlay z-[85] flex items-center justify-center bg-black/40 p-4" role="presentation" onClick={(event) => {
+  return <div style={suspended ? { display: "none" } : undefined} className="viewport-overlay z-[85] flex items-center justify-center bg-black/40 p-4" role="presentation" onClick={(event) => {
     event.stopPropagation();
     if (cancelOnBackdrop && event.target === event.currentTarget) onClose();
   }}>

@@ -23,6 +23,11 @@ export function selectRulerPropertiesArtifact(state: {
   const id = state.interaction.rulerPropertiesId;
   return id ? state.encounter.present.rulers.byId[id] ?? null : null;
 }
+/** Context selection must not interrupt another unfinished measurement. */
+export function canSelectLocatedRuler(state: Pick<InteractionState, 'editingRuler' | 'rulerDraft'>, id: string) {
+  return state.editingRuler ? state.editingRuler.id === id : !state.rulerDraft?.points.length;
+}
+
 const editablePoints = (state: InteractionState, id: string | null) => id
   ? state.editingRuler?.id === id ? state.editingRuler.points : undefined : state.rulerDraft?.points;
 
@@ -30,6 +35,7 @@ const editablePoints = (state: InteractionState, id: string | null) => id
 export const rulerReducers = {
   setRulerPropertiesTarget(state: InteractionState, { payload }: PayloadAction<string | null>) {
     state.rulerPropertiesId = payload; state.rulerAppearancePreview = null;
+    if (payload) state.entityFind = null;
   },
   setRulerAppearancePreview(state: InteractionState, { payload }: PayloadAction<InteractionState['rulerAppearancePreview']>) { state.rulerAppearancePreview = payload; },
   patchEditingRuler(state: InteractionState, { payload }: PayloadAction<Partial<Pick<LockedRuler, 'name' | 'color' | 'opacity' | 'options'>>>) {

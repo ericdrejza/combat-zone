@@ -1,8 +1,8 @@
 import { Check, RotateCcwClock } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Actor, ActorLayoutGroup } from "@entities/actor/types";
 import { ACTOR_LAYOUT_GROUP_COLORS } from "@entities/actor/actorVisuals";
-import { ActorVisual } from "@ui/canvas/actors/ActorVisual";
+import { RollActorToken } from "./RollActorToken";
 import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
 import { ApplyRollHealthBar } from "./ApplyRollHealthBar";
 import { previewDiceTarget } from "./MentionSuggestions";
@@ -24,17 +24,13 @@ export function ApplyRollActorPicker({ actors, grouped, selected, disabled, appl
   </section>)}</div>;
 }
 function ActorTile({ actor, checked, disabled, applied, onToggle }: { actor: Actor; checked: boolean; disabled: boolean; applied: boolean; onToggle: () => void }) {
-  const clipId = useId();
-  const colors = ACTOR_LAYOUT_GROUP_COLORS[actor.layoutGroup];
   const unavailable = !actor.hitPoints;
   const help = unavailable ? "No hit points configured" : `${checked ? "Deselect" : "Select"} ${actor.name}`;
   return <TouchTooltip label={help}><span className="block w-full" title={unavailable ? help : undefined}>
     <button type="button" role="checkbox" aria-label={actor.name} aria-checked={checked} disabled={disabled || unavailable} title={unavailable ? help : undefined} onClick={onToggle}
       className={`relative flex w-full min-w-0 flex-col items-center rounded-xl border p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canvas-ink disabled:cursor-not-allowed disabled:text-canvas-muted disabled:opacity-40 ${checked ? "border-canvas-ink bg-canvas-surface enabled:hover:bg-canvas" : "border-canvas-line enabled:hover:bg-canvas-surface"}`}>
       <span className="relative flex h-16 w-16 shrink-0 items-center justify-center">
-        <svg role="img" aria-label={`${actor.name} token`} viewBox="-36 -36 72 72" className="h-16 w-16 overflow-visible">
-          <ActorVisual actor={actor} fillColor={colors.fill} outlineColor={colors.outline} radius={30} selected={false} selectedTextColor="#ffffff" showFactionOutline={false} clipId={clipId} transition={{ duration: 0 }} />
-        </svg>
+        <RollActorToken actor={actor} />
         {checked ? <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-canvas-ink text-canvas-on-ink shadow-sm"><Check className="h-4 w-4" /></span> : null}
       </span>
         {applied ? <span className="absolute left-1 top-1"><TouchTooltip label="This actor has already applied this effect"><span title="This actor has already applied this effect" aria-label="This actor has already applied this effect" className="flex h-6 w-6 items-center justify-center rounded-full bg-canvas-surface text-canvas-muted shadow-sm"><RotateCcwClock aria-hidden="true" className="h-4 w-4" /></span></TouchTooltip></span> : null}

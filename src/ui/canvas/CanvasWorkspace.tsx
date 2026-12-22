@@ -28,6 +28,7 @@ import type { LayoutPoint } from "@core/layout/types";
 import { RENDER_LAYERS } from "@core/rendering/types";
 import type { RootState } from "@store/store";
 import { ActorLayer } from "./actors/ActorLayer";
+import { EntityLocateOverlay } from "./locator/EntityLocateOverlay";
 import { CanvasBackgroundLayer } from "./background/CanvasBackgroundLayer";
 import { CanvasOverlays } from "./CanvasOverlays";
 import { ZoneLayer } from "./zones/ZoneLayer";
@@ -288,6 +289,7 @@ export function CanvasWorkspace({
           strokeWidth={3}
           vectorEffect="non-scaling-stroke"
         /> : null}
+        <EntityLocateOverlay placements={actorRenderPlacements} encounter={encounter} size={navigationSize} />
       </motion.svg>
     </MotionConfig>
   );

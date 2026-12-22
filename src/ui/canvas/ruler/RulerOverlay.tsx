@@ -2,7 +2,7 @@ import { PlayerSceneSource, EditorSceneOnly } from '@ui/player_view/PlayerSceneS
 import { getEncounterCanvasClip } from '@core/encounter/canvasCrop';
 import { CanvasCropLayer } from '@ui/canvas/CanvasCropLayer';
 import { previewedName } from '@interaction/namePreviewState';
-import { setRulerPropertiesTarget, setRulerAppearancePreview } from '@interaction/interactionState';
+import { clearSelection, setRulerPropertiesTarget, setRulerAppearancePreview } from '@interaction/interactionState';
 import { coneAngleHandle } from '@core/measurement/coneAngleHandle';
 import { RulerActorGlow } from './RulerActorGlow';
 import type { ActorRenderPlacement } from '@ui/canvas/actors/actorCanvasLayout';
@@ -18,7 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { EncounterState } from '@core/encounter/types';
 import type { RootState } from '@store/store';
-import { selectRulerDraft, selectRulerOptions, selectLockedRulers } from '@interaction/rulerState';
+import { canSelectLocatedRuler, selectRulerDraft, selectRulerOptions, selectLockedRulers } from '@interaction/rulerState';
 import { useMovementPreferences } from '@ui/combat_preferences/useMovementPreferences';
 import { useCanvasPreferences } from '@ui/canvas_preferences/useCanvasPreferences';
 import { RulerGraphic, rulerMarker } from './RulerGraphic';
@@ -33,7 +33,7 @@ export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag,
   const dispatch = useDispatch();
   const { animationsDisabled } = useMotionPreference();
   const options = useSelector(selectRulerOptions), draft = useSelector(selectRulerDraft);
-  const { activeToolId, editingRuler, namePreview, rulerAppearancePreview: appearancePreview } = useSelector((state: RootState) => state.interaction);
+  const { activeToolId, editingRuler, entityFind, namePreview, rulerAppearancePreview: appearancePreview } = useSelector((state: RootState) => state.interaction);
   const lockedRulers = useSelector(selectLockedRulers);
   const editingRulerId = editingRuler?.id ?? null;
   const active = activeToolId === 'ruler', { preferences } = useMovementPreferences();
@@ -56,6 +56,14 @@ export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag,
   const angleHandle = coneAngleHandle(encounter, points, options);
   const editing = editingRuler, menuRuler = lockedRulers.find(r => r.id === menu?.id);
   const appearance = (color: string | null, opacity: number | null) => ({ color: color ?? canvas.rulerColor ?? undefined, opacity: opacity ?? canvas.rulerOpacity });
+  function locateSelect(id?: string) {
+    if (!id || entityFind?.selected?.kind !== 'ruler' || entityFind.selected.id !== id) return undefined;
+    return () => {
+      if (!canSelectLocatedRuler({ editingRuler, rulerDraft: draft }, id)) return;
+      dispatch(clearSelection());
+      dispatch(setRulerPropertiesTarget(id));
+    };
+  }
   if (!active && !lockedRulers.length) return null;
   return <>
     <PlayerSceneSource layer="rulers" scene={<CanvasCropLayer clip={getEncounterCanvasClip(encounter)?.grid} canvasSize={encounter.canvasSize}><g aria-label="Ruler measurement" className="text-canvas-ink">
@@ -64,7 +72,7 @@ export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag,
       {lockedRulers.filter(ruler => ruler.id !== editingRulerId).map(ruler => <g key={ruler.id} data-ruler-id={ruler.id} style={appearancePreview?.encounterId === encounter.id && appearancePreview.id === ruler.id
         ? appearance(appearancePreview.color, appearancePreview.opacity) : appearance(ruler.color, ruler.opacity)}
         {...artifactInput(ruler.id)}>
-        <RulerGraphic encounter={encounter} points={ruler.points} options={ruler.options} policy={preferences.diagonalCost} name={previewedName(namePreview, encounter.id, 'ruler', ruler.id, ruler.name)} hitTarget={active ? undefined : hitTarget}
+        <RulerGraphic artifactId={ruler.id} onLocateSelect={locateSelect(ruler.id)} locateLabelOnly={!canSelectLocatedRuler({ editingRuler, rulerDraft: draft }, ruler.id)} encounter={encounter} points={ruler.points} options={ruler.options} policy={preferences.diagonalCost} name={previewedName(namePreview, encounter.id, 'ruler', ruler.id, ruler.name)} hitTarget={active ? undefined : hitTarget}
           renderUnderlay={area => <RulerActorGlow encounter={encounter} points={ruler.points} options={ruler.options} policy={preferences.diagonalCost} area={area}
             coverage={canvas.rulerCellCoverage} placements={placements} drag={actorDrag} translation={zoneActorTranslation} projectTokens={canvas.projectIsometricTokens} intensity={canvas.rulerActorHighlightIntensity} />}
           onContextMenu={active ? event => {
@@ -73,7 +81,7 @@ export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag,
           } : undefined} />
       </g>)}
       {active && draft ? <g style={appearancePreview?.encounterId === encounter.id && appearancePreview.id === editing?.id ? appearance(appearancePreview.color, appearancePreview.opacity) : appearance(editing?.color ?? null, editing?.opacity ?? null)}>
-        <RulerGraphic encounter={encounter} points={preview} options={options} policy={preferences.diagonalCost} name={editing ? previewedName(namePreview, encounter.id, 'ruler', editing.id, editing.name) : undefined} flexible={flexible}
+        <RulerGraphic artifactId={editing?.id} onLocateSelect={locateSelect(editing?.id)} encounter={encounter} points={preview} options={options} policy={preferences.diagonalCost} name={editing ? previewedName(namePreview, encounter.id, 'ruler', editing.id, editing.name) : undefined} flexible={flexible}
           renderUnderlay={area => <RulerActorGlow encounter={encounter} points={preview} options={options} policy={preferences.diagonalCost} area={area}
             coverage={canvas.rulerCellCoverage} placements={placements} drag={actorDrag} translation={zoneActorTranslation} projectTokens={canvas.projectIsometricTokens} intensity={canvas.rulerActorHighlightIntensity} />}>
           <EditorSceneOnly>{points.map((p, index) => { const point = rulerMarker(encounter, p, index, options, preview.at(-1)); return <circle key={index} aria-label={`Ruler point ${index + 1}`} cx={point.x} cy={point.y} r={6}

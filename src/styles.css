@@ -96,3 +96,44 @@ html[data-drag-grabbing] * {
   filter: drop-shadow(0 0 4px currentColor);
   opacity: 0.65;
 }
+
+/* Result dialogs give the expression a full row once even the expanded dialog is too narrow. */
+.dice-check-fit[data-dice-stacked] {
+  grid-template-columns: minmax(0, 1fr) 3rem;
+}
+.dice-check-fit[data-dice-stacked] > .dice-fit-expression {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+.dice-effect-fit[data-dice-stacked] {
+  grid-template-columns: minmax(0, 1fr) 4rem 3rem;
+}
+.dice-effect-fit[data-dice-stacked] > .dice-fit-targets {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  grid-template-columns: subgrid;
+}
+.dice-effect-fit[data-dice-stacked] .dice-fit-token {
+  grid-column: 3;
+}
+.dice-effect-fit[data-dice-stacked] > .dice-fit-total {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+}
+.dice-effect-fit[data-dice-stacked] > .dice-fit-expression {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.dice-effect-fit[data-dice-stacked] > .dice-fit-shared {
+  grid-column: 1;
+  grid-row: 1;
+}
+[data-dice-stacked] [data-dice-expression] {
+  width: max-content;
+  max-width: 100%;
+}
+
+[data-dice-stacked] [data-dice-expression] > span {
+  justify-content: center;
+}

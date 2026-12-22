@@ -1275,6 +1275,13 @@ these back into `AGENT.md` or `DESIGN.md`.
       assignments remain on the original Log card with undoable receipts.
       Rollables expose configured formulas; attack adjudication shows the check
       total, and exact-original drafts disable the effect editor's Revert control.
+      Check and Effect result dialogs show canvas token previews beside target names.
+      Clicking a preview locates the Actor with a dimmed canvas and pulsing token
+      outline, or reveals the Zoneless panel. A click or key restores the same dialog
+      without changing the selection or encounter history.
+- [x] Ctrl+F opens Find with named Actor, Zone and Ruler suggestions, reveals matching
+      entities on the dimmed canvas, and centers only the chosen entity while
+      retaining the active tool. Escape or Close ends Find.
 - [x] Check roll mode defaults to one shared check. Independent checks identify
       each target; Ask me prompts only for multiple targets and Cancel preserves
       the draft without rolling. At most 20 independent checks are allowed.

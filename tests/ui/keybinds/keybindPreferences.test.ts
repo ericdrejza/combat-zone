@@ -3,7 +3,7 @@ import { decodeKeybindPreferences, encodeKeybindPreferences, KEYBIND_DEFAULTS_VE
 
 // Independent contract: adding or changing a shortcut requires updating its behavioral cases.
 const expected: KeybindMap = {
-  'canvas.focus': 'f',
+  'canvas.find': 'ctrl+f', 'canvas.focus': 'f',
   'player.preview': 'v', 'player.popout': 'ctrl+shift+v',
   'history.undo': 'mod+z', 'history.redo': 'mod+shift+z',
   'actor.moveUp': 'arrowup', 'actor.moveDown': 'arrowdown', 'actor.moveLeft': 'arrowleft', 'actor.moveRight': 'arrowright',

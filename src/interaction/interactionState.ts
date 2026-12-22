@@ -79,7 +79,19 @@ export type ActorToolState = {
   targetZoneId: string | null;
 };
 
+export type FindEntityReference = { kind: "actor" | "zone" | "ruler"; id: string };
+
+export type EntityFindState = {
+  query: string;
+  selected: FindEntityReference | null;
+  activeIndex: number;
+  hovered: FindEntityReference | null;
+  focused: FindEntityReference | null;
+};
+
 export type InteractionState = {
+  entityFind: EntityFindState | null;
+  actorLocate: { actorId: string; zoneless: boolean } | null;
   editingRuler: LockedRuler | null;
   rulerPropertiesId: string | null;
   namePreview: NamePreview | null;
@@ -135,6 +147,8 @@ const initialDraft: InteractionDraftState = {
 };
 
 const initialState: InteractionState = {
+  entityFind: null,
+  actorLocate: null,
   namePreview: null,
   editingRuler: null, rulerPropertiesId: null, rulerAppearancePreview: null, rulerOptions: DEFAULT_RULER_OPTIONS, rulerDraft: null,
   gridAppearancePreview: null, gridPreview: null, gridCalibrationActive: false, gridCalibrationPoints: [], gridCalibrationMode: 'simple', gridCalibrationType: 'square',
@@ -170,8 +184,10 @@ function unique(ids: string[]): string[] {
 function replaceSelectedIds(
   state: InteractionState,
   entityType: SelectableEntityType,
-  ids: string[]
+  ids: string[],
+  requestedIds: string[]
 ) {
+  if (requestedIds.length) state.entityFind = null;
   const selectedEntityType = ids.length > 0 ? entityType : null;
   state.initiativeEntrySelectionId = null;
   state.selection.selectedEntityType = selectedEntityType;
@@ -200,7 +216,7 @@ function selectIds(
       ? unique([...state.selection.selectedIds, ...ids])
       : unique(ids);
 
-  replaceSelectedIds(state, entityType, nextIds);
+  replaceSelectedIds(state, entityType, nextIds, ids);
 }
 
 export const interactionSlice = createSlice({
@@ -369,7 +385,7 @@ export const interactionSlice = createSlice({
       );
       const nextIds = [...retainedIds, ...idsToAdd];
 
-      replaceSelectedIds(state, payload.entityType, nextIds);
+      replaceSelectedIds(state, payload.entityType, nextIds, idsToAdd);
     },
     clearSelection(state) {
       state.namePreview = null; state.rulerPropertiesId = null; state.rulerAppearancePreview = null;
@@ -449,6 +465,15 @@ export const interactionSlice = createSlice({
     reconcileInteractionReferences(state, { payload }: PayloadAction<EncounterState>) {
       reconcileReferences(state, payload);
     },
+    setEntityFind(state, { payload }: PayloadAction<InteractionState["entityFind"]>) {
+      state.entityFind = payload;
+    },
+    setEntityFindPreview(state, { payload }: PayloadAction<Partial<Pick<EntityFindState, "activeIndex" | "hovered" | "focused">>>) {
+      if (state.entityFind && !state.entityFind.selected) Object.assign(state.entityFind, payload);
+    },
+    setActorLocate(state, { payload }: PayloadAction<InteractionState["actorLocate"]>) {
+      state.actorLocate = payload;
+    },
     resetInteractionState() {
       return initialState;
     }
@@ -459,13 +484,13 @@ export const interactionSlice = createSlice({
         state.initiativeEntrySelectionId = null;
       }
     });
-    builder.addCase(loadEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; });
-    builder.addCase(resetEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; });
+    builder.addCase(loadEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; state.actorLocate = null; state.entityFind = null; });
+    builder.addCase(resetEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; state.actorLocate = null; state.entityFind = null; });
   }
 });
 
 export const {
-  setNamePreview, clearNamePreview,
+  setEntityFind, setEntityFindPreview, setActorLocate, setNamePreview, clearNamePreview,
   setRulerPropertiesTarget, setRulerAppearancePreview, patchEditingRuler, setRulerOptions, setRulerDraft, startRulerDraft, setEditingRuler, updateRulerPoint, removeRulerPoint,
   reconcileInteractionReferences,
   setGridAppearancePreview, setGridPreview, startGridCalibration, setGridCalibrationMode, setGridCalibrationType, addGridCalibrationPoint, removeGridCalibrationPoint, cancelGridEditing,

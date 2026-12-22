@@ -1,5 +1,5 @@
 import { useLiveSceneMotion } from '@ui/player_view/LiveSceneMotion';
-import { usePlayerAudience } from '@ui/player_view/PlayerSceneSource';
+import { usePlayerAudience, useSceneId } from '@ui/player_view/PlayerSceneSource';
 import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { motion, useMotionValue, type MotionValue } from "motion/react";
@@ -33,13 +33,18 @@ export function ActorMotionGroup({ children, sceneMotionKey, ...props }: Compone
   </PositionContext.Provider>;
 }
 
-export function ActorOverlay({ selected, children, hidden }: { selected: boolean; children: ReactNode; hidden?: boolean }) {
+export function actorOverlayId(actorId: string) {
+  return `actor-overlay-${actorId}`;
+}
+
+export function ActorOverlay({ actorId, selected, children, hidden }: { actorId: string; selected: boolean; children: ReactNode; hidden?: boolean }) {
+  const id = useSceneId(actorOverlayId(actorId));
   const targets = useContext(LayerContext);
   const position = useContext(PositionContext);
   if (!targets || !position) return <>{children}</>;
   const target = selected ? targets.above : targets.below;
   // Wait for the layer refs rather than briefly painting at the token's stacking level.
   return target ? createPortal(
-    <motion.g initial={false} inherit={false} style={position} visibility={hidden ? "hidden" : undefined}>{children}</motion.g>, target
+    <motion.g id={id} initial={false} inherit={false} style={position} visibility={hidden ? "hidden" : undefined}>{children}</motion.g>, target
   ) : null;
 }

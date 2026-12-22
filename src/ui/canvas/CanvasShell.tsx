@@ -23,6 +23,7 @@ import { useInterfacePreferences } from "@ui/interface_preferences/InterfacePref
 import { ZonelessActorPanel } from "../panels/zoneless_actors/ZonelessActorPanel";
 import { closeZoneShapeMenu } from "../toolbar/events";
 import { CanvasDragOverlay } from "./CanvasDragOverlay";
+import { EntityFindBar } from "./locator/EntityFindBar";
 import { CanvasToolStatusBadge } from "./CanvasToolStatusBadge";
 import { CompactEngagementActionButtons } from "./CompactEngagementActionButtons";
 import { CompactSelectionDeleteButton } from "./CompactSelectionDeleteButton";
@@ -83,6 +84,7 @@ export function CanvasShell({
   renderCompactPanelHeaderActions
 }: CanvasShellProps) {
   const dispatch = useDispatch<AppDispatch>();
+  const locatingCanvasActor = useSelector((state: RootState) => !!state.interaction.actorLocate && !state.interaction.actorLocate.zoneless);
   const colorSampler = useColorSampler();
   const {
     zoneColorDefaults,
@@ -419,6 +421,7 @@ export function CanvasShell({
       {keyboardMovement.dialog}
       <ActorHealthKeyboard />
       {compactLayout ? <div className="absolute left-3 top-3 z-30"><EncounterHistoryControls /></div> : null}
+      <EntityFindBar />
       <CanvasToolStatusBadge
         belowHistoryControls={compactLayout}
         movementSummary={keyboardMovement.summary}
@@ -462,6 +465,7 @@ export function CanvasShell({
             <div className="relative z-50 ml-auto shrink-0">
               <CompactPanelLauncher
                 inline
+                suspended={locatingCanvasActor}
                 overlayContainer={canvasShellElement}
                 panels={compactPanels}
                 renderPanelContent={renderCompactPanelContent}

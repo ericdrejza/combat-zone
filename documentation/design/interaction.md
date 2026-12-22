@@ -411,3 +411,23 @@ logs, and remain available in read-only tabs and all validation modes.
 - No cross-type selection
 - Multi-select supported
 - Familiar modifier keys (Shift, Ctrl, Box select)
+
+### Find and locate entities
+
+Ctrl+F opens Find on the GM canvas with a search field and a close control.
+The canvas dims and case-insensitive substring matches for named Actors,
+Zones and locked Ruler artifacts remain uncovered, including Actor resource
+bars, conditions, token labels and ruler measurement captions. The preselected suggestion has a steady outline;
+hovering or focusing a suggestion gives its entity a glowing outline. Choosing
+a suggestion completes the field, highlights only that entity, and pans to its
+location while preserving zoom. Returning focus to the search field restores
+matching suggestions and their previews without another pan. Repeating Ctrl+F
+focuses the field and selects its current text. Unplaced
+Actors are revealed in the Zoneless Actors panel. Enter selects the located
+entity, switching to Select if the current tool cannot select an Actor or Zone.
+For Ruler artifacts, Enter or clicking the located artifact opens its saved
+Properties target. A different unfinished ruler measurement remains active and
+the located artifact stays highlighted until that measurement is finished.
+Selecting any entity,
+pressing Escape, or using the close control ends Find. The active tool and ordinary canvas interactions remain available
+throughout Find, which is session-only and does not change encounter history.

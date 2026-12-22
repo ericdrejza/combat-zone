@@ -4,7 +4,7 @@ import type { LayoutPoint } from '@core/layout/types';
 import type { CanvasSize } from '@core/layout/polygonCanvasBounds';
 
 /** Measure the complete caption before paint; long names shrink to the available map width. */
-export function RulerLabel({ text, point, bounds, interactive, hitTarget }: { text: string; point: LayoutPoint; bounds: CanvasSize; interactive: boolean; hitTarget?: SVGGElement | null }) {
+export function RulerLabel({ text, point, bounds, interactive, hitTarget, onLocateSelect }: { text: string; point: LayoutPoint; bounds: CanvasSize; interactive: boolean; hitTarget?: SVGGElement | null; onLocateSelect?: () => void }) {
   const ref = useRef<SVGTextElement>(null), [width, setWidth] = useState(text.length * 10);
   useLayoutEffect(() => {
     const element = ref.current, previous = element?.getAttribute('textLength');
@@ -14,10 +14,14 @@ export function RulerLabel({ text, point, bounds, interactive, hitTarget }: { te
     setWidth(intrinsic);
   }, [text]);
   const { x, y, available } = rulerLabelPosition(point, bounds, width);
+  const locateHandlers = onLocateSelect ? {
+    onPointerDown: (event: React.PointerEvent<SVGElement>) => event.stopPropagation(),
+    onClick: (event: React.MouseEvent<SVGElement>) => { event.stopPropagation(); onLocateSelect(); }
+  } : {};
   return <>
-    {interactive && hitTarget ? createPortal(<rect aria-hidden="true" x={x} y={y - 16} width={Math.min(width, available)} height={20} fill="transparent" stroke="none" pointerEvents="all" />, hitTarget) : null}
+    {interactive && hitTarget ? createPortal(<rect aria-hidden="true" x={x} y={y - 16} width={Math.min(width, available)} height={20} fill="transparent" stroke="none" pointerEvents="all" {...locateHandlers} />, hitTarget) : null}
     <text ref={ref} className="select-none" style={{ userSelect: "none", WebkitUserSelect: "none" }} x={x} y={y} textLength={width > available ? available : undefined} lengthAdjust="spacingAndGlyphs"
-    stroke="none" fill="currentColor" fontSize={16} pointerEvents={interactive && !hitTarget ? 'all' : 'none'} aria-label="Measurement result">{text}</text>
+    stroke="none" fill="currentColor" fontSize={16} pointerEvents={interactive && !hitTarget ? 'all' : 'none'} aria-label="Measurement result" {...locateHandlers}>{text}</text>
   </>;
 }
 

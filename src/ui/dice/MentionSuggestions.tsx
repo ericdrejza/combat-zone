@@ -10,7 +10,8 @@ import { suggestionSuffix } from "@core/dice/suggestionMatching";
 
 const EMPTY_IDS: string[] = [];
 const EMPTY_BINDINGS: Record<string, string> = {};
-export const TARGET_PREVIEW_EVENT = "combat-zone:dice-target-preview";
+import { TARGET_PREVIEW_EVENT } from "@ui/canvas/locator/targetPreviewEvent";
+export { TARGET_PREVIEW_EVENT } from "@ui/canvas/locator/targetPreviewEvent";
 let currentPreviewOwner: symbol | undefined;
 export function previewDiceTarget(ids: string[] | string | null, owner?: symbol) {
   const actorIds = typeof ids === "string" ? [ids] : ids ?? [];

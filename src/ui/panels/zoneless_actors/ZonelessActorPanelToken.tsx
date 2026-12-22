@@ -2,6 +2,10 @@ import { ImageFocusFrame } from "@core/rendering/ImageFocusFrame";
 import { motion } from "motion/react";
 import type { DragEvent, MouseEvent, PointerEvent } from "react";
 import { useLayoutEffect, useRef } from "react";
+import { useSelector } from "react-redux";
+import type { RootState } from "@store/store";
+import { findEntities, findHighlight } from "@ui/canvas/locator/findEntities";
+import { useMotionPreference } from "@ui/motion_preferences/MotionPreferenceProvider";
 import { revealZonelessToken, useZonelessActorReveal } from "./zonelessActorReveal";
 
 import { ACTOR_LAYOUT_GROUP_COLORS, ACTOR_SIZE_MULTIPLIERS } from "@entities/actor/actorVisuals";
@@ -46,16 +50,24 @@ export function ZonelessActorPanelToken({
   ) => void;
 }) {
   const selected = selectedIds.includes(actor.id);
+  const locating = useSelector((state: RootState) => (state.interaction.actorLocate?.actorId === actor.id && state.interaction.actorLocate.zoneless) || (state.interaction.entityFind?.selected?.kind === "actor" && state.interaction.entityFind.selected.id === actor.id));
+  const preview = useSelector((state: RootState) => {
+    const find = state.interaction.actorLocate ? null : state.interaction.entityFind;
+    return findHighlight(find, findEntities(state.encounter.present, find), { kind: "actor", id: actor.id });
+  });
+  const highlight = locating ? "glow" : preview;
+  const glow = highlight === "glow";
+  const { animationsDisabled } = useMotionPreference();
   const tokenRef = useRef<HTMLButtonElement>(null);
   const reveal = useZonelessActorReveal();
   useLayoutEffect(() => {
-    if (!selected || reveal?.actorId !== actor.id) return;
+    if ((!selected && !locating) || reveal?.actorId !== actor.id) return;
     const show = () => { if (tokenRef.current) revealZonelessToken(tokenRef.current); };
     show();
     // Tabs retain hidden tokens; their owning sidebar reveals the tab later in this commit.
     const frame = requestAnimationFrame(show);
     return () => cancelAnimationFrame(frame);
-  }, [selected, reveal, actor.id]);
+  }, [selected, locating, reveal, actor.id]);
   const colors = ACTOR_LAYOUT_GROUP_COLORS[actor.layoutGroup];
   const imageUrl = useResolvedImageSource(actor.image);
 
@@ -64,7 +76,7 @@ export function ZonelessActorPanelToken({
       ref={tokenRef}
       aria-label={actor.name}
       aria-pressed={selected}
-      className={`group flex min-w-16 touch-none cursor-grab select-none flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 hover:bg-canvas active:cursor-grabbing ${
+      className={`group relative flex min-w-16 touch-none cursor-grab select-none flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 hover:bg-canvas active:cursor-grabbing ${
         selected ? "bg-canvas ring-2 ring-canvas-ink/30" : ""
       }`}
       draggable={false}
@@ -74,6 +86,9 @@ export function ZonelessActorPanelToken({
       onPointerDown={(event) => onPointerDown?.(actor.id, event)}
       type="button"
     >
+      {highlight ? <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-xl border-2"
+        style={{ borderColor: colors.outline, boxShadow: glow ? `0 0 8px ${colors.outline}` : undefined }} initial={false}
+        animate={{ opacity: animationsDisabled || !glow ? 1 : [1, 0.35, 1] }} transition={{ duration: 1, repeat: animationsDisabled || !glow ? 0 : Infinity }} /> : null}
       <span
         className={`flex ${actorSizeClass(actor)} items-center justify-center overflow-hidden text-[9px] font-bold ${
           actor.shape === "transparent" ? "" : `border-2 border-white shadow-sm ${actor.shape === "rectangle" ? "rounded-md" : "rounded-full"}`
