@@ -602,6 +602,8 @@ these back into `AGENT.md` or `DESIGN.md`.
       Health status, centered and height-capped against that upper group.
       Sizes are independent of Actor size; direct and stored images resolve through
       the shared image resolver. Multiple selected Actors retain inline thumbnails.
+      Actors without resolved artwork use the shared canvas token preview and
+      can navigate to their canvas placement without changing zoom or history.
 
 - [ ] Canvas tokens show only active catalog Buff icons at the upper left and
       Debuff icons at the upper right; badges wrap without changing placement or
@@ -1093,6 +1095,14 @@ these back into `AGENT.md` or `DESIGN.md`.
 - [x] Status edits actor-owned Rollables in one Save/Cancel history step. The
       reusable ordering interaction also persists counter and clock order-only
       changes with exact undo/redo.
+- [x] Rollables disable check mode without a check formula and can select an
+      assigned sound group and a specific audio cue, including repeating cues
+      played once. Random retains group playback. Unassigned sound links offer
+      repair in the editor; cue deletion and moves reconcile links with undo/redo.
+      Check and Effect dialogs show the saved Rollable name and formula below the
+      header, with evaluated dice below the total. Single-target Check and Effect
+      results share their target preview and result layout, with Check decisions
+      in the footer.
 - [x] Quoted/autocompleted Actor/Rollable mentions and target lists resolve stable
       IDs, disambiguate duplicates, and preview available canvas tokens with
       faction-colored Motion outlines.
@@ -1251,8 +1261,7 @@ these back into `AGENT.md` or `DESIGN.md`.
       pools and their parameter dice cannot be individually rerolled or restored.
       Log roll sections identify Check and Effect, retaining superseded applied
       effects as previous records.
-      Result formula rows display SquareFunction on the left while keeping the
-      formula centered.
+      Result formula rows remain below the header and wrap when necessary.
 
 - [x] Application dialogs show uniform-size tokens with names below and selected
       checks over the token area. A header UsersRound toggle controls faction
@@ -1262,7 +1271,7 @@ these back into `AGENT.md` or `DESIGN.md`.
       Health bars show live current/maximum HP with the mapped resource color or
       default health red. Applications at HP limits and zero-amount applications
       retain undoable receipts. Negative assignment amounts clamp to zero.
-      Completed applications remain open with confirmation and a Close button.
+      Completed applications remain open with confirmation and a Skip or Close button.
       Targeted effect cards offer a remaining-application button until eligible
       targets have applied their current effects, preselecting only unapplied targets.
 - [x] Scrolling stacked/tabbed/collapsed sidebars cannot move past footer controls.
@@ -1276,8 +1285,9 @@ these back into `AGENT.md` or `DESIGN.md`.
       Rollables expose configured formulas; attack adjudication shows the check
       total, and exact-original drafts disable the effect editor's Revert control.
       Check and Effect result dialogs show canvas token previews beside target names.
-      Clicking a preview locates the Actor with a dimmed canvas and pulsing token
-      outline, or reveals the Zoneless panel. A click or key restores the same dialog
+      Clicking a preview or the Apply dialog tile’s Locate button locates the Actor
+      with a dimmed canvas and pulsing token
+      outline, or reveals the Zoneless panel. A click or non-zoom key restores the same dialog
       without changing the selection or encounter history.
 - [x] Ctrl+F opens Find with named Actor, Zone and Ruler suggestions, reveals matching
       entities on the dimmed canvas, and centers only the chosen entity while
@@ -1294,6 +1304,15 @@ these back into `AGENT.md` or `DESIGN.md`.
       Defer and roll again. Focused or selected Success has
       a complete highlight on its own four sides. Per-Actor edited amounts expose a reset beside the value and
       retain independent drafts.
+- [x] Deferred targeted effects reopen the Effect result from the Log’s Resolve
+      effect(s) button. Split Apply applies original amounts to unapplied targets
+      immediately, or opens the editor if no targets are available or the amounts
+      require editing. The Pencil action opens the editor directly. Quick Apply
+      shows the application confirmation and commits HP and receipts atomically.
+      Quick and custom applications replay only affected Actors’ HP changes and audio
+      sequentially, with active highlighting, auto-scroll, focused Skip and Close.
+      Skip completes all bars and bypasses future sounds while current audio finishes.
+      Locate remains active through configured zoom shortcuts and Ctrl+wheel.
 - [x] An Effect result reached through a check offers Return to check result.
       Reopening preserves the check and effect rolls, prevents application while
       pending, reuses an unchanged effect on Success, and removes unapplied

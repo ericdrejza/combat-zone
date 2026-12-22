@@ -11,7 +11,7 @@ function collection(v: unknown): Obj[] {
 }
 export function validRollable(v: unknown): boolean {
   return obj(v) && text(v.id) && text(v.name) && typeof v.checkFormula === "string" && text(v.effectFormula) &&
-    ["shared", "perTarget", "ask"].includes(v.checkRollMode as string) && (v.effectRollMode === undefined || ["shared", "perTarget", "ask"].includes(v.effectRollMode as string)) && ["damage", "healing", "none"].includes(v.effectKind as string) && (v.audioGroupId === null || text(v.audioGroupId));
+    ["shared", "perTarget", "ask"].includes(v.checkRollMode as string) && (v.effectRollMode === undefined || ["shared", "perTarget", "ask"].includes(v.effectRollMode as string)) && ["damage", "healing", "none"].includes(v.effectKind as string) && (v.audioGroupId === null || text(v.audioGroupId)) && (v.audioCueId == null || text(v.audioCueId) && text(v.audioGroupId));
 }
 /** Older saved check-only definitions remain accepted only at their versioned boundary. */
 function validStoredRollable(value: unknown, legacy: boolean, version: number): boolean {
@@ -19,7 +19,7 @@ function validStoredRollable(value: unknown, legacy: boolean, version: number): 
   return validRollable(value) || legacy && obj(value) && typeof value.effectFormula === "string" && !value.effectFormula.trim() && text(value.checkFormula) &&
     validRollable({ ...value, effectFormula: value.checkFormula });
 }
-export function validateDiceMessages(value: unknown, legacy = false, version = 45): void {
+export function validateDiceMessages(value: unknown, legacy = false, version = 46): void {
   let budget = 500000;
   function node(v: unknown, depth = 0): void {
     if (--budget < 0 || depth > 64 || !obj(v) || !text(v.type) || !finite(v.value) || typeof v.valid !== "boolean") return fail();
@@ -113,15 +113,20 @@ export function validateDiceMessages(value: unknown, legacy = false, version = 4
     if (Array.isArray(message.rolls) && message.rolls.some(roll => obj(roll) && roll.targetId !== undefined && (!text(roll.targetId) || (roll.role !== "check" && (version < 40 || (roll.role !== "effect" && roll.assignmentFor === undefined)))))) return fail();
   }
 }
-export function validateDiceState(state: Obj, legacy = false, version = 45): void {
+export function validateDiceState(state: Obj, legacy = false, version = 46): void {
   validateDiceMessages(state.chatMessages, legacy, version);
   const groups = obj(state.audioCueGroups) && obj(state.audioCueGroups.byId) ? state.audioCueGroups.byId : {};
+  const cues = obj(state.audioCues) && obj(state.audioCues.byId) ? state.audioCues.byId : {};
   if (!obj(state.actors) || !obj(state.actors.byId)) return fail();
   for (const actor of Object.values(state.actors.byId)) {
     if (!obj(actor)) return fail();
     if (actor.rollables !== undefined) for (const rollable of collection(actor.rollables)) {
       if (!validStoredRollable(rollable, legacy, version)) return fail();
       if (rollable.audioGroupId !== null && (!obj(groups[rollable.audioGroupId as string]) || (groups[rollable.audioGroupId as string] as Obj).section !== "actor")) return fail();
+      if (rollable.audioCueId != null) {
+        const cue = cues[rollable.audioCueId as string];
+        if (!obj(cue) || !obj(cue.placement) || cue.placement.groupId !== rollable.audioGroupId || cue.type !== "effect") return fail();
+      }
     }
   }
   for (const application of collection(state.rollApplications)) if (!text(application.resultId) || !text(application.actorId) || !["damage", "healing"].includes(application.kind as string) || !Number.isSafeInteger(application.amount) || (application.amount as number) < (version >= 44 ? 0 : 1)) return fail();

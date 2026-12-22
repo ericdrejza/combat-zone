@@ -104,7 +104,8 @@ colors for both desktop/focus and touch-hold help.
 
 An Actor owns an ordered normalized collection of Rollables. Each definition
 has a stable ID, name, optional check formula, required effect formula, effect
-kind (None, Damage, or Healing), and optional link to an Actor audio group.
+kind (None, Damage, or Healing), and optional link to an assigned Actor audio group
+and specific cue. Check roll mode is disabled when the check formula is empty.
 Rollables are edited in Status; saving definitions and order is one history
 action. None is a general roll and never offers HP application.
 
@@ -115,9 +116,18 @@ and retain display-name snapshots. A launch snapshots the Rollable definition,
 so later editing or deletion does not change pending formulas or historical
 results. A deleted target cannot receive HP changes.
 
-Play a linked Actor audio group once at launch. Resolution, refresh, and
-undo/redo never replay it. Deleting the group or moving it outside Actor groups
-clears the link atomically. A Rollable with no check resolves its effect
+Play a linked Actor audio group once at launch. The Audio cue selector defaults
+to Random, retaining the group’s existing shuffle and eligible non-repeating
+effect playback. Choosing a specific effect plays only that cue once, even if
+it is configured to repeat. Resolution, refresh, and undo/redo never replay it.
+Deleting the group, moving it outside Actor groups, or deleting the selected cue
+clears the sound group and cue links atomically. Moving the selected cue follows
+it to the destination group when that group is assigned to the Actor; otherwise
+clear the sound links. Unassigning a group preserves existing Rollable links until
+the Rollable is edited. Launches skip unassigned groups. The Rollable editor
+warns about the unassigned group and offers an immediate undoable assignment
+to repair the link; saving an edited Rollable with an unrepaired link clears it.
+A Rollable with no check resolves its effect
 immediately. A check launches once and then offers Success/Failure resolution.
 If the resolution dialog is dismissed, retain a durable pending result with
 Resolve controls. Reopening resumes that result and never rerolls the original
@@ -127,9 +137,19 @@ hidden, Status-launched checks resolve in a main-window host; pending results ca
 cards. Successful checks and Rollables without a check open an Effect result
 dialog after the effect is rolled. Failed checks close without an effect result.
 The final dialog shows the effect total, result details, and header Reroll control.
-Every effect offers Defer. Damage and healing effects also offer their matching
-Apply action below a muted divider. Defer retains the rolled effect in the Log for later application;
-Apply opens the target selection dialog. Back (Undo2) in its header returns to
+Below the Check and Effect result headings, the captured Rollable name aligns
+left and a common formula aligns right. A long formula moves to its own row.
+The evaluated dice appear beneath the total in single-result dialogs. Single-target
+Check and Effect results share the centered Actor preview, total, dice spacing,
+and footer divider. A single Check has Defer on the left and Failure, Success,
+and the effect formula editor on the right.
+Every effect offers Defer. Damage and healing effects also offer a split Apply
+action below a muted divider. The main button immediately applies the rolled
+amounts to eligible unapplied targets, respecting HP limits and validation. The
+Pencil button opens the target and amount editor. If no eligible targets are
+preselected or an amount requires editing, the main button also opens that editor.
+Quick application opens the Apply dialog directly in its confirmation state. Defer and Escape retain the rolled effect in the Log for later
+application. Back (Undo2) in its header returns to
 the effect result, positioned immediately left of Group by faction. Defer in
 the lower-left footer closes the roll flow and retains the unapplied result,
 opposite Apply. The header Reroll control replaces only the
@@ -364,11 +384,15 @@ assignment is used for future applications.
 Clamp negative amounts to zero, including original roll totals and edited amounts.
 Zero is a valid application and retains a receipt without changing HP. Reapplying
 the same effect to an Actor already affected by it requires confirmation. Resolved
-Rollable effects with explicit targets show an Apply Damage or Apply Healing
-button at the bottom of the Log card while any eligible successful target has
-no receipt for its current effect result. The button opens the application
-dialog with only unapplied targets preselected and disappears after all
-eligible targets have applied the effect. Untargeted effects retain the existing
+Rollable effects with explicit targets show Resolve effect or Resolve effects
+at the bottom of the Log card while any eligible successful target has no
+receipt for its current effect result. The label reflects the number of
+outstanding rolled effects. The button reopens the Effect result dialog,
+and the Pencil button opens the application dialog with only unapplied targets
+preselected. Quick Apply uses those same targets and their saved amounts.
+The button disappears after all eligible targets have applied the effect.
+Pending checks offer Resolve check or Resolve checks according to the number
+of check rolls. Untargeted effects retain the existing
 per-result application controls.
 
 Store each application receipt with result ID, target Actor ID, kind, and
@@ -380,7 +404,10 @@ records a receipt even when the bounded HP value remains the same.
 The damage/healing application dialog uses wrapping Actor token tiles, ordered
 left-to-right within each faction. All token previews use the same display size,
 retaining image shape, crop, and mirroring, with the Actor name below. Selected
-tiles show a check over the token area rather than a checkbox beside the name.
+tiles show a check over the token area. A Locate icon button in each tile’s
+upper-left corner appears on hover or keyboard focus and remains available on touch.
+It temporarily hides the dialog and locates that Actor. A click or non-zoom key
+restores the same dialog with its selection and amount drafts intact.
 Actors without configured hit points cannot be selected; their names are muted
 and their hover/touch tooltip reads “No hit points configured,” without permanent
 helper text. A UsersRound toggle in the dialog's upper-right header controls
@@ -394,8 +421,16 @@ the effect result or closes the application dialog when opened from the Log.
 Defer sits at the left end of the footer, opposite Apply, and closes the roll
 flow with the result retained in the Log. Actor tiles show configured current and
 maximum HP in a health bar, using the mapped resource color or the default health
-red. After applying, the dialog displays Damage applied or Healing applied in place
-of Defer and replaces Apply with Close. The health bars reflect the committed HP.
+red. Quick and custom applications show only affected Actors in the confirmation
+with Damage applied or Healing applied in place of Defer. After the tiles mount,
+health bars slide smoothly at a constant proportional rate from their captured
+previous values to the committed values, taking longer for larger changes,
+in tile order (left-to-right, top-to-bottom), scrolling the tile list as needed.
+The active tile has a red damage or green healing highlight. Each Actor's
+animation and associated damage/status audio finish before the next begins.
+The focused Skip button completes all remaining health bars and skips future sounds
+while the current sound finishes. When the sequence finishes, Skip becomes Close.
+Applications with no animation or sound to play immediately show Close.
 
 Sidebar headers and footers stay fixed within their dock. Only the nested panel
 viewports and designated footer tab strips may scroll; the whole sidebar cannot
@@ -419,12 +454,8 @@ separated by a middle dot when a check exists. A non-None effect kind follows
 another dot in italics. Touch-hold exposes the same setup as text.
 
 Success/Failure adjudication is headed “Check result” with a prominent centered
-check total. The shared check and effect result dialogs have a details switch
-between Formula (the rolled formula) and Empirical (the evaluated dice and
-terms). Settings → Dice configures the default result details view, initially
-Empirical. Switching views only changes the display.
-Formula rows in result dialogs use a SquareFunction icon on the left with the
-formula centered. Each Log roll section has a muted Check or Effect label when
+check total. The saved formula sits below the header, and the evaluated dice
+and terms appear beneath the total. Each Log roll section has a muted Check or Effect label when
 applicable. In the empirical view and Log cards, hovering or focusing an individual
 eligible die shows a RefreshCw icon with “Click to reroll” help. Activating it
 re-evaluates the saved formula rules with a new face, preserving unrelated
@@ -481,14 +512,17 @@ decisions resolve. Mixed means target decisions differ. Per-target check cards
 identify each saved target and show its individual outcome; pending checks have
 no outcome suffix, and no aggregate total is added. The shared-check dialog is
 headed Check result with a separate total; independent checks use Check results with each
-target's name, token preview, and evaluated dice in separate columns in the top grid row and its total between Failure
+target's name, centered token preview, and right-aligned evaluated dice in separate
+columns in the top grid row. The outer columns have equal widths, expanding the
+dialog for longer names or dice expressions. Each total sits between Failure
 and Success in a separate grid row. Check and Effect result dialogs display
 a larger canvas token preview to the right of each target name, including
-shared results. Hovering a token replaces the pointer with the Lucide Crosshair icon and clicking it hides
+shared results. Hovering a token replaces the pointer with the Lucide Locate icon and clicking it hides
 the result dialog temporarily. Center the canvas on the Actor and dim the
 canvas around their uncovered token, with a pulsing glowing outline that
 respects reduced-motion preferences. The canvas status badge explains that a
-click or any key stops locating and restores the original dialog and focus.
+click or non-zoom key stops locating and restores the original dialog and focus.
+Configured zoom shortcuts and Ctrl+wheel remain available during Locate.
 Unplaced Actors are revealed in the Zoneless Actors panel instead. Locating
 leaves the roll, selection and encounter history intact. A removed Actor retains
 its saved target name. Resolve effect aligns right and is
@@ -506,5 +540,7 @@ results align the name, token preview, centered evaluated dice and total in cons
 across targets. Check and Effect result dialogs widen to accommodate evaluated dice expressions
 up to twice their initial width or the available viewport width. If an expression
 still cannot fit alongside the target name and preview, it occupies a separate
-centered row beneath them, with the token preview at the upper right. Roll again uses current
+centered row beneath them, with the token preview at the upper right. Effect formulas
+are centered without a leading icon, and evaluated dice wrap into centered rows
+when needed. Roll again uses current
 definitions and targets, prompting again when appropriate.

@@ -77,8 +77,16 @@ it('keeps the name and health together beside the image and responds to availabl
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
 
-it.each([[false, true], [true, false]])('adds no row image for dashboard=%s and withImage=%s', (dashboard, withImage) => {
-  setup(dashboard, withImage);
+it('keeps the preview out of the health row in docked Status', () => {
+  setup(false, true);
+  expect(screen.queryByRole('img')).not.toBeInTheDocument();
+});
+
+it('shows the fallback token in the dashboard and hides it when the row narrows', () => {
+  setup(true, false);
+  expect(screen.getByRole('img', { name: 'Alpha token' })).toBeInTheDocument();
+  width = 519;
+  fireEvent(window, new Event('resize'));
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
 

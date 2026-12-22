@@ -1,3 +1,5 @@
+import type { ChatMessage } from "@core/chat/types";
+import type { EncounterState } from "@core/encounter/types";
 import type { DiceResult, RollInvocation } from "./types";
 
 type EffectPlan = { formula: string; targetId?: string };
@@ -26,4 +28,23 @@ export function effectForActor(results: DiceResult[], actorId: string): DiceResu
 export function visibleRolls(rolls: DiceResult[]): Array<{ source: DiceResult; result: DiceResult }> {
   return rolls.filter(roll => roll.historical || !roll.assignmentFor || !rolls.some(source => !source.historical && source.id === roll.assignmentFor && source.targetId === roll.targetId))
     .map(source => ({ source, result: source.historical ? source : rolls.find(roll => !roll.historical && roll.assignmentFor === source.id && roll.targetId === source.targetId) ?? source }));
+}
+
+/** Current eligible target effects without an application receipt. */
+export function outstandingEffectApplications(state: EncounterState, message: ChatMessage) {
+  const invocation = message.invocation;
+  const kind = invocation?.rollable.effectKind;
+  if (invocation?.phase !== "resolved" || (kind !== "damage" && kind !== "healing")) return [];
+  const rolls = (message.rolls ?? []).filter(roll => roll.role === "effect" && !roll.historical);
+  return invocation.targets.flatMap(target => {
+    if (!state.actors.byId[target.id]?.hitPoints || (invocation.rollable.checkFormula && invocation.decisions[target.id] !== "hit")) return [];
+    const source = effectForActor(rolls, target.id);
+    if (source?.outcome !== "sum") return [];
+    const result = rolls.find(roll => roll.assignmentFor === source.id && roll.targetId === target.id) ?? source;
+    const applied = state.rollApplications.allIds.some(id => {
+      const receipt = state.rollApplications.byId[id];
+      return receipt.actorId === target.id && receipt.resultId === result.id && receipt.kind === kind;
+    });
+    return applied ? [] : [{ actorId: target.id, resultId: result.id }];
+  });
 }

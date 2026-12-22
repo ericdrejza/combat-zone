@@ -74,7 +74,11 @@ export function useSendDiceMessage() {
         if (effectMode === "perTarget" && invocation.targets.length > 20) throw new Error("Per-target effects support at most 20 targets.");
         if (invocation.rollable.effectRollMode !== undefined || effectMode !== "shared") invocation.effectRollMode = effectMode;
         if (!invocation.rollable.checkFormula && effectMode === "perTarget") formulas = invocation.targets.map(() => invocation.rollable.effectFormula);
-        playRollableAudio(encounter, invocation.rollable.audioGroupId, messageId);
+        const audioState = store.getState().encounter.present;
+        const groupId = invocation.rollable.audioGroupId;
+        if (groupId && audioState.actors.byId[invocation.actorId]?.audioGroupIds?.includes(groupId)) {
+          playRollableAudio(audioState, groupId, messageId, invocation.rollable.audioCueId);
+        }
       }
       const rolls = await rollWithPresentation(formulas, controller.signal, rollFormulas);
       return !controller.signal.aborted && publish(rolls);

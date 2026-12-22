@@ -11,12 +11,25 @@ import { setPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import { StatusPanel } from "@ui/panels/StatusPanel";
 
 beforeEach(() => { setPersistenceWritable(true); });
-function setup(empty = false) {
+function setup(empty = false, sound = false, unassigned = false) {
   resetAppStore();
   const state = diceEncounter();
   state.actors.byId.a.rollables = empty ? { allIds: [], byId: {} } : {
     allIds: ["slash", "heal"], byId: { slash: { ...slash }, heal: { ...slash, id: "heal", name: "Restore", checkFormula: "", checkRollMode: "shared", effectKind: "healing" } }
   };
+  if (sound) {
+    state.actors.byId.a.audioGroupIds = ["g", "other"];
+    state.audioCueGroups = { allIds: ["g", "other", "unassigned"], byId: {
+      g: { id: "g", name: "Attack", section: "actor", repeat: false },
+      other: { id: "other", name: "Other", section: "actor", repeat: false },
+      unassigned: { id: "unassigned", name: "Unassigned", section: "actor", repeat: false }
+    } };
+    state.audioCues = { allIds: ["cue"], byId: { cue: { id: "cue", libraryNodeId: "asset", placement: { type: "group", groupId: "g" }, type: "effect", volume: .5, repeat: false, repeatDelay: { minimumDelaySeconds: 0, maximumDelaySeconds: 0 }, triggers: [], triggersEnabled: false } } };
+  }
+  if (unassigned) {
+    state.actors.byId.a.audioGroupIds = ["other"];
+    Object.assign(state.actors.byId.a.rollables!.byId.slash, { audioGroupId: "g", audioCueId: "cue" });
+  }
   store.dispatch(loadEncounterState(state));
   store.dispatch(setActiveTool("select"));
   store.dispatch(selectEntity({ entityType: "actor", ids: ["a"] }));
@@ -102,6 +115,11 @@ it("opens notation help from either formula without saving or losing the draft",
 it('saves the per-Rollable check mode in one history step and restores it with undo/redo', async () => {
   setup();
   const mode = screen.getByRole('combobox', { name: 'Check roll mode' }); expect(mode).toHaveValue('shared');
+  const check = screen.getByRole("textbox", { name: "Check roll" });
+  fireEvent.change(check, { target: { value: "" } });
+  expect(mode).toBeDisabled();
+  fireEvent.change(check, { target: { value: "d20+5" } });
+  expect(mode).toBeEnabled();
   fireEvent.change(mode, { target: { value: 'ask' } });
   expect(store.getState().encounter.present.actors.byId.a.rollables!.byId.slash.checkRollMode).toBe('shared');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -126,4 +144,55 @@ it('saves the effect roll mode and restores the original mode through history', 
   expect(current()).toBe('shared');
   act(() => store.dispatch(redoEncounterChange()));
   expect(current()).toBe('perTarget');
+});
+
+it("selects a specific sound cue, resets it on group change, and saves with undo/redo", async () => {
+  setup(false, true);
+  const group = screen.getByRole("combobox", { name: "Sound group" });
+  const cue = screen.getByRole("combobox", { name: "Audio cue" });
+  expect(cue).toBeDisabled();
+  expect(within(group).queryByRole("option", { name: "Unassigned" })).not.toBeInTheDocument();
+  fireEvent.change(group, { target: { value: "g" } });
+  expect(cue).toBeEnabled();
+  expect(cue).toHaveValue("");
+  fireEvent.change(cue, { target: { value: "cue" } });
+  fireEvent.change(group, { target: { value: "other" } });
+  expect(cue).toHaveValue("");
+  fireEvent.change(group, { target: { value: "g" } });
+  fireEvent.change(cue, { target: { value: "cue" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  const current = () => store.getState().encounter.present.actors.byId.a.rollables!.byId.slash;
+  expect(current()).toMatchObject({ audioGroupId: "g", audioCueId: "cue" });
+  act(() => store.dispatch(undoEncounterChange()));
+  expect(current().audioGroupId).toBeNull();
+  act(() => store.dispatch(redoEncounterChange()));
+  expect(current()).toMatchObject({ audioGroupId: "g", audioCueId: "cue" });
+});
+
+it("repairs a preserved unassigned sound link directly from the editor", async () => {
+  setup(false, true, true);
+  const group = screen.getByRole("combobox", { name: "Sound group" });
+  const cue = screen.getByRole("combobox", { name: "Audio cue" });
+  expect(group).toHaveValue("g");
+  expect(cue).toBeDisabled();
+  const repair = screen.getByRole("button", { name: "Assign Attack to Goblin Chief" });
+  fireEvent.click(repair);
+  await waitFor(() => expect(cue).toBeEnabled());
+  expect(group).toHaveValue("g");
+  expect(cue).toHaveValue("cue");
+  expect(store.getState().encounter.present.actors.byId.a.audioGroupIds).toEqual(["other", "g"]);
+  act(() => store.dispatch(undoEncounterChange()));
+  expect(cue).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Assign Attack to Goblin Chief" })).toBeInTheDocument();
+});
+
+it("clears an unrepaired sound link only when its Rollable is edited and saved", async () => {
+  setup(false, true, true);
+  fireEvent.change(screen.getByRole("textbox", { name: "Rollable name" }), { target: { value: "Strike" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(store.getState().encounter.present.actors.byId.a.rollables!.byId.slash).toMatchObject({ name: "Strike", audioGroupId: null, audioCueId: null });
+  act(() => store.dispatch(undoEncounterChange()));
+  expect(store.getState().encounter.present.actors.byId.a.rollables!.byId.slash).toMatchObject({ name: "Slash", audioGroupId: "g", audioCueId: "cue" });
 });

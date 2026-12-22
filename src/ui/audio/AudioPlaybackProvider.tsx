@@ -44,7 +44,7 @@ type AudioPlaybackContextValue = {
   pauseAll: () => void;
   play: (cue: AudioCue, sourceUrl: string, instanceId?: string) => Promise<void>;
   playRegistered: (cueId: string, instanceId?: string) => void;
-  playTriggeredBatch: (requests: AudioTriggerRequest[]) => void;
+  playTriggeredBatch: (requests: AudioTriggerRequest[]) => Promise<void>;
   resumeAll: () => void;
   registerCueSource: (cue: AudioCue, sourceUrl: string, assetId?: string) => () => void;
   setMusicGroups: (groups: Array<{ cueIds: string[]; groupId: string; repeat: boolean }>) => void;
@@ -77,8 +77,10 @@ export function AudioPlaybackProvider({ children }: PropsWithChildren) {
   const stop = useCallback((cueId: string) => {
     // Stop each physical sound once, including every cue sharing that sound.
     const audioToStop = new Set([...entries.current.values()].filter((entry) => entry.cue.id === cueId).map((entry) => entry.audio));
+    const onStopped = new Set<() => void>();
     for (const [key, entry] of entries.current) {
       if (!audioToStop.has(entry.audio)) continue;
+      if (entry.onStop) onStopped.add(entry.onStop);
       if (entry.timer) clearTimeout(entry.timer);
       entries.current.delete(key);
     }
@@ -86,6 +88,7 @@ export function AudioPlaybackProvider({ children }: PropsWithChildren) {
       audio.pause();
       try { audio.currentTime = 0; } catch { /* Metadata may not be ready. */ }
     }
+    onStopped.forEach(finish => finish());
     refresh();
   }, [refresh]);
 
@@ -286,8 +289,12 @@ export function AudioPlaybackProvider({ children }: PropsWithChildren) {
   return <AudioPlaybackContext.Provider value={value}>{children}</AudioPlaybackContext.Provider>;
 }
 
+export function useOptionalAudioPlayback(): AudioPlaybackContextValue | null {
+  return useContext(AudioPlaybackContext);
+}
+
 export function useAudioPlayback(): AudioPlaybackContextValue {
-  const context = useContext(AudioPlaybackContext);
+  const context = useOptionalAudioPlayback();
   if (!context) throw new Error("Audio playback requires AudioPlaybackProvider.");
   return context;
 }

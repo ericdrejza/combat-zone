@@ -15,12 +15,13 @@ import { parseDiceFormula } from "@core/dice/parser";
 import { CheckDecisionButton, MODIFIED_SUCCESS_OUTLINE, SUCCESS_COLOR } from "./CheckDecisionButton";
 import { DiceResultTree } from "./DiceResultTree";
 import { RollResultValue } from "./RollResultValue";
-import { readResultDetailsView, useDicePresentation } from "./dicePreferences";
+import { useDicePresentation } from "./dicePreferences";
 import { EffectResultDialog } from "./EffectResultDialog";
 import { DICE_BUTTON, DICE_CARD_BUTTON_FEEDBACK, DICE_DEFER_COLOR, DICE_INPUT, DiceIconButton } from "./DiceIconButton";
 import { rollWithPresentation } from "./rollWithPresentation";
 import { useIndividualDieReroll } from "./useIndividualDieReroll";
-import { RollFormula } from "./RollFormula";
+import { RollResultHeading } from "./RollResultHeading";
+import { PendingEffectApplication } from "./PendingEffectApplication";
 import { useFitDiceRows } from "./useFitDiceRows";
 import { RollTargetNames } from "./RollTargetNames";
 import { useLocateActor } from "@ui/canvas/locator/useLocateActor";
@@ -29,7 +30,7 @@ import { useLocateActor } from "@ui/canvas/locator/useLocateActor";
 const SPLIT_BUTTON_FOCUS = "ring-inset enabled:focus:!border-canvas-ink enabled:focus:ring-2 enabled:focus:!ring-canvas-ink";
 
 /** Only freshly launched rolls open automatically; saved pending rolls resume explicitly. */
-export function RollResolution({ message, reopenedCheck }: { message: ChatMessage; reopenedCheck?: string }) {
+export function RollResolution({ message, reopenedCheck, disabled = false }: { message: ChatMessage; reopenedCheck?: string; disabled?: boolean }) {
   const session = useSelector((s: RootState) => s.encounterLog.encounterSession);
   const [open, setOpen] = useState(() => newlyLaunchedRolls.has(message.id) ? { id: message.id, session } : null);
   const lastOpenedCheck = useRef<string>();
@@ -42,11 +43,12 @@ export function RollResolution({ message, reopenedCheck }: { message: ChatMessag
     setOpen({ id: message.id, session });
   }, [reopenedCheck, message.id, session]);
   const { readOnly } = usePersistence();
-  const openCheck = (id: string) => {
+  const openResult = (id: string) => {
     if (!requestRollResolution(id)) { newlyLaunchedRolls.delete(id); setOpen({ id, session }); }
   };
   return <>
-    {message.invocation?.phase === "pending" ? <div className="mt-2"><button type="button" className={`${DICE_BUTTON} ${DICE_CARD_BUTTON_FEEDBACK}`} disabled={readOnly} onClick={() => openCheck(message.id)}>Resolve Success / Failure</button></div> : null}
+    {message.invocation?.phase === "pending" ? <div className="mt-2"><button type="button" className={`${DICE_BUTTON} ${DICE_CARD_BUTTON_FEEDBACK}`} disabled={readOnly || disabled} onClick={() => openResult(message.id)}>{message.invocation.checkRollMode === "perTarget" ? "Resolve checks" : "Resolve check"}</button></div> : null}
+    {message.invocation?.phase === "resolved" ? <PendingEffectApplication message={message} disabled={disabled} onResolve={() => openResult(message.id)} /> : null}
     {openMessage && open ? <ActiveRollDialog message={openMessage} onClose={() => setOpen(null)} onNextCheck={id => setOpen({ id, session })} /> : null}
   </>;
 }
@@ -69,7 +71,6 @@ export function ResolutionDialog({ message, onClose, onNextCheck }: { message: C
   const existingEffects = message.rolls?.filter(result => result.role === "effect" && !result.assignmentFor && !result.historical) ?? [];
   const formulas = invocation.effectFormulas ?? {};
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [sumView, setSumView] = useState(() => readResultDetailsView() === "empirical");
   const dicePresentation = useDicePresentation();
   const [editTarget, setEditTarget] = useState<string | null>(null);
   const edit = editTarget !== null;
@@ -199,12 +200,17 @@ export function ResolutionDialog({ message, onClose, onNextCheck }: { message: C
   }
   const checkResult = message.rolls?.find(result => result.role === "check");
   const attackResult = checkResult?.node.value;
+  const singleTarget = targets.length === 1;
   const resolveLabel = planEffects(invocation, decisions, formulas, existingEffects).length > 1 ? "Resolve effects" : "Resolve effect";
   const title = edit ? "Edit effect roll" : invocation.checkRollMode === "perTarget" ? "Check results" : "Check result";
   const deferGroup = <div className="flex items-stretch" role="group" aria-label="Defer">
     <button type="button" className={`${DICE_BUTTON} ${DICE_DEFER_COLOR} ${SPLIT_BUTTON_FOCUS} !rounded-r-none`} disabled={busy || dieReroll.busy} onClick={onClose}>Defer</button>
     <DiceIconButton className={`${DICE_DEFER_COLOR} !rounded-l-none !border-l-0`} label="Defer and roll again" disabled={disabled} onClick={() => void rerollCheck(true)}><Dices className="h-4 w-4" /></DiceIconButton>
   </div>;
+  const errors = <>
+    {error ? <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+    {dieReroll.error ? <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{dieReroll.error}</p> : null}
+  </>;
   return <StatusDialog dialogRef={dialogRef} suspended={actorLocate.locating} title={edit || invocation.checkRollMode === "perTarget" ? title : title + ": " + (attackResult ?? "—")} titleContent={title} headerClassName={edit ? "" : "!mb-0 !items-center"} onClose={onClose} compact compactWidth="content" headerActions={!edit ? <DiceIconButton label="Reroll" disabled={disabled} onClick={() => void rerollCheck()}><RefreshCw className="h-4 w-4" /></DiceIconButton> : undefined}>
     {edit ? <><label>Effect roll<input className={`${DICE_INPUT} mt-2`} aria-label="Effect roll" value={formula} disabled={disabled} onChange={e => setFormula(e.target.value)} /></label>
       <div className="mt-3 flex items-center justify-between gap-2">
@@ -213,39 +219,42 @@ export function ResolutionDialog({ message, onClose, onNextCheck }: { message: C
         <DiceIconButton label={targets.length > 1 ? "Save modified effect roll" : "Roll"} disabled={disabled || !formula.trim()} onClick={saveEffectFormula}><Dices className="h-4 w-4" /></DiceIconButton>
       </div>
     </> : <>
-      {invocation.checkRollMode !== "perTarget" ? <RollResultValue label="Check result" result={checkResult} formula={invocation.rollable.checkFormula} sumView={sumView} onChange={setSumView} onReroll={dieReroll.forResult(checkResult)} /> : null}
-      {invocation.targets.length && invocation.checkRollMode !== "perTarget" ? <hr className="my-4 border-canvas-line" /> : null}
-      {invocation.checkRollMode === "perTarget" ? <RollFormula formula={checkResult?.formula ?? invocation.rollable.checkFormula} className="mt-3" /> : null}
+      <RollResultHeading name={invocation.rollable.name} formula={checkResult?.formula ?? invocation.rollable.checkFormula} />
+      {invocation.checkRollMode !== "perTarget" ? <RollResultValue label="Check result" result={checkResult} onReroll={dieReroll.forResult(checkResult)} separateTargetRows={!singleTarget}
+        targetPreview={singleTarget && invocation.targets.length ? <RollTargetNames targets={invocation.targets} locateDisabled={busy || dieReroll.busy} onLocate={actorLocate.locate} /> : undefined} /> : null}
+      {!singleTarget && invocation.checkRollMode !== "perTarget" ? <hr className="my-4 border-canvas-line" /> : null}
+      {singleTarget ? errors : null}
       <div ref={rows}>{targets.map((t, index) => {
         const modified = decisions[t.id] === "hit" && committedFormula(t.id) !== originalFormula;
         const independent = invocation.checkRollMode === "perTarget";
         const targetResult = independent ? message.rolls?.find(result => result.role === "check" && result.targetId === t.id) : undefined;
-        return <div data-check-target={t.id} className={`flex flex-wrap items-center justify-between gap-2 ${invocation.targets.length ? "my-3 gap-y-3" : ""} ${invocation.checkRollMode === "perTarget" ? "border-t border-canvas-line pt-3" : ""}`} key={t.id}>
-        {t.id !== "untargeted" ? independent
-          ? <div data-dice-fit="8" className="dice-check-fit grid w-full grid-cols-[minmax(4rem,1fr)_3rem_minmax(0,max-content)] items-center gap-2">
+        return <div data-check-target={t.id} className={`flex flex-wrap items-center justify-between gap-2 ${singleTarget ? "mt-4 border-t border-canvas-line pt-3" : "my-3 gap-y-3"} ${invocation.checkRollMode === "perTarget" ? "border-t border-canvas-line pt-3" : ""}`} key={t.id}>
+        {!singleTarget ? independent
+          ? <div data-dice-fit="4" data-dice-fit-balanced className="dice-check-fit grid w-full grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-2">
               <RollTargetNames targets={[t]} columns locateDisabled={busy || dieReroll.busy} onLocate={actorLocate.locate} />
-              <div className="dice-fit-expression min-w-0 overflow-x-auto text-right text-sm text-canvas-muted"><div data-dice-expression className="mx-auto w-max">{targetResult ? <DiceResultTree node={targetResult.node} image={dicePresentation === "images"} onReroll={dieReroll.forResult(targetResult)} /> : null}</div></div>
+              <div className="dice-fit-expression dice-effect-expression min-w-0 text-right text-sm text-canvas-muted"><div data-dice-expression className="ml-auto w-max max-w-full">{targetResult ? <DiceResultTree node={targetResult.node} image={dicePresentation === "images"} onReroll={dieReroll.forResult(targetResult)} /> : null}</div></div>
             </div>
           : <RollTargetNames targets={[t]} locateDisabled={busy || dieReroll.busy} onLocate={actorLocate.locate} /> : null}
         <div data-check-options className={`w-full items-center gap-2 ${independent ? "grid grid-cols-[auto_minmax(0,1fr)_auto]" : "flex flex-wrap justify-between"}`} onKeyDown={navigateOptions}>
-          {t.id === "untargeted" ? deferGroup : null}
-          <CheckDecisionButton decision="miss" selected={decisions[t.id] === "miss"} disabled={disabled} onClick={event => decide(t.id, "miss", event, index)} />
-          {independent ? <span className="min-w-0 break-all text-center text-3xl font-bold" aria-live="polite" aria-label={`Check result ${targetResult?.node.value ?? "—"}`}>{targetResult?.node.value ?? "—"}</span> : null}
-          <div className={`flex min-w-0 flex-wrap items-center justify-end gap-2 ${independent ? "max-w-[min(12rem,45vw)]" : "ml-auto flex-1 basis-[9rem]"}`}>
-            {modified ? <span className="min-w-0 max-w-full break-words font-mono text-xs text-canvas-muted">* {committedFormula(t.id)}</span> : null}
-            <div className={`flex shrink-0 items-stretch ${modified ? MODIFIED_SUCCESS_OUTLINE : ""}`} role="group" aria-label={`Success ${t.name}`}>
-              <CheckDecisionButton decision="hit" selected={decisions[t.id] === "hit"} modified={modified} initialFocus={t.id === targets[0].id} disabled={disabled} onClick={event => decide(t.id, "hit", event, index)} />
-              <DiceIconButton className={`${SUCCESS_COLOR} !rounded-l-none !border-l-0`} label={`Edit effect roll for ${t.name}`} disabled={disabled} onClick={() => { setError(""); setEditTarget(t.id); }}><Pencil className="h-3 w-3" /></DiceIconButton>
+          {singleTarget ? deferGroup : null}
+          <div className={singleTarget ? "ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2" : "contents"}>
+            <CheckDecisionButton decision="miss" selected={decisions[t.id] === "miss"} disabled={disabled} onClick={event => decide(t.id, "miss", event, index)} />
+            {independent ? <span className="min-w-0 break-all text-center text-3xl font-bold" aria-live="polite" aria-label={`Check result ${targetResult?.node.value ?? "—"}`}>{targetResult?.node.value ?? "—"}</span> : null}
+            <div className={`flex min-w-0 flex-wrap items-center justify-end gap-2 ${independent ? "max-w-[min(12rem,45vw)]" : singleTarget ? "ml-auto max-w-full" : "ml-auto flex-1 basis-[9rem]"}`}>
+              {modified ? <span className="min-w-0 max-w-full break-words font-mono text-xs text-canvas-muted">* {committedFormula(t.id)}</span> : null}
+              <div className={`flex shrink-0 items-stretch ${modified ? MODIFIED_SUCCESS_OUTLINE : ""}`} role="group" aria-label={`Success ${t.name}`}>
+                <CheckDecisionButton decision="hit" selected={decisions[t.id] === "hit"} modified={modified} initialFocus={t.id === targets[0].id} disabled={disabled} onClick={event => decide(t.id, "hit", event, index)} />
+                <DiceIconButton className={`${SUCCESS_COLOR} !rounded-l-none !border-l-0`} label={`Edit effect roll for ${t.name}`} disabled={disabled} onClick={() => { setError(""); setEditTarget(t.id); }}><Pencil className="h-3 w-3" /></DiceIconButton>
+              </div>
             </div>
           </div>
         </div>
       </div>; })}</div>
-      {invocation.targets.length ? <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-canvas-line pt-3">
+      {!singleTarget ? <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-canvas-line pt-3">
         {deferGroup}
-        {targets.length > 1 ? <button ref={resolveButton} type="button" className={DICE_BUTTON} disabled={disabled || targets.some(t => !decisions[t.id])} onClick={() => void finish()}>{resolveLabel}</button> : null}
+        <button ref={resolveButton} type="button" className={DICE_BUTTON} disabled={disabled || targets.some(t => !decisions[t.id])} onClick={() => void finish()}>{resolveLabel}</button>
       </div> : null}
     </>}
-    {error ? <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-    {dieReroll.error ? <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{dieReroll.error}</p> : null}
+    {edit || !singleTarget ? errors : null}
   </StatusDialog>;
 }

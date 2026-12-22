@@ -105,6 +105,9 @@ html[data-drag-grabbing] * {
   grid-column: 1 / -1;
   text-align: center;
 }
+.dice-check-fit[data-dice-stacked] [data-dice-expression] {
+  margin-inline: auto;
+}
 .dice-effect-fit[data-dice-stacked] {
   grid-template-columns: minmax(0, 1fr) 4rem 3rem;
 }
@@ -135,5 +138,10 @@ html[data-drag-grabbing] * {
 }
 
 [data-dice-stacked] [data-dice-expression] > span {
+  justify-content: center;
+}
+
+/* Keep wrapped dice centered at every level of the expression tree. */
+.dice-effect-expression [data-dice-expression] .inline-flex {
   justify-content: center;
 }

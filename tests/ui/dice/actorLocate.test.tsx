@@ -10,7 +10,7 @@ import { renderApp } from "@tests/ui/renderApp";
 import { evaluateDice } from "@core/dice/evaluate";
 import { resolveInvocation } from "@core/dice/resolveInvocation";
 import { rollFormulas } from "@core/dice/workerClient";
-import { requestRollResolution } from "@ui/dice/resolutionRequests";
+import { requestRollApplication, requestRollResolution } from "@ui/dice/resolutionRequests";
 
 vi.mock("@core/dice/workerClient", () => ({ rollFormulas: vi.fn(), rerollDie: vi.fn() }));
 beforeEach(() => {
@@ -48,7 +48,16 @@ it("temporarily suspends check and effect dialogs while locating a canvas actor"
   expect(screen.queryByRole("dialog", { name: "Check result: 16" })).not.toBeInTheDocument();
   expect(store.getState().interaction.actorLocate).toEqual({ actorId: "c", zoneless: false });
   expect(view.container.querySelector('[data-actor-locate-overlay="c"]')).toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent("Click or press any key to stop locating");
+  expect(screen.getByRole("status")).toHaveTextContent("Click or press any non-zoom key to stop locating");
+  const viewport = view.container.querySelector("[data-canvas-zoom]")!;
+  const initialZoom = Number(viewport.getAttribute("data-canvas-zoom"));
+  fireEvent.keyDown(window, { key: "+" });
+  expect(Number(viewport.getAttribute("data-canvas-zoom"))).toBeGreaterThan(initialZoom);
+  fireEvent.keyDown(window, { key: "Control", ctrlKey: true });
+  const keyboardZoom = Number(viewport.getAttribute("data-canvas-zoom"));
+  fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -100 });
+  expect(Number(viewport.getAttribute("data-canvas-zoom"))).toBeGreaterThan(keyboardZoom);
+  expect(store.getState().interaction.actorLocate?.actorId).toBe("c");
   await user.click(screen.getByLabelText("SVG encounter workspace"));
   expect(store.getState().interaction.actorLocate).toBeNull();
   expect(screen.getByRole("dialog", { name: "Check result: 16" })).toBe(check);
@@ -66,6 +75,24 @@ it("temporarily suspends check and effect dialogs while locating a canvas actor"
   expect(screen.getByRole("dialog", { name: "Effect result: 11" })).toBe(effect);
   expect(view.container.querySelector("[data-actor-locate-overlay]")).not.toBeInTheDocument();
   await waitFor(() => expect(within(effect).getByRole("button", { name: "Locate Guard" })).toHaveFocus());
+
+  fireEvent.click(within(effect).getByRole("button", { name: "Edit damage application" }));
+  const apply = await screen.findByRole("dialog", { name: "Apply damage" });
+  fireEvent.click(within(apply).getByRole("button", { name: "Edit amount for Guard" }));
+  fireEvent.change(within(apply).getByRole("spinbutton", { name: "Amount for Guard" }), { target: { value: "7" } });
+  fireEvent.click(within(apply).getByRole("checkbox", { name: "Scout" }));
+  const beforeLocate = store.getState().encounter;
+  const locate = within(apply).getByRole("button", { name: "Locate Guard" });
+  fireEvent.click(locate);
+  expect(screen.queryByRole("dialog", { name: "Apply damage" })).not.toBeInTheDocument();
+  expect(view.container.querySelector('[data-actor-locate-overlay="b"]')).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Apply damage" })).toBe(apply);
+  expect(within(apply).getByRole("spinbutton", { name: "Amount for Guard" })).toHaveValue(7);
+  expect(within(apply).getByRole("checkbox", { name: "Guard" })).toBeChecked();
+  expect(within(apply).getByRole("checkbox", { name: "Scout" })).not.toBeChecked();
+  expect(store.getState().encounter).toBe(beforeLocate);
+  await waitFor(() => expect(locate).toHaveFocus());
 });
 
 it("reveals an unplaced target in the Zoneless panel and restores the same check", async () => {
@@ -99,6 +126,32 @@ it("reveals zoneless targets in the compact drawer and returns to the hosted dia
     fireEvent.keyDown(window, { key: " " });
     expect(screen.getByRole("dialog", { name: "Check result: 16" })).toBe(check);
     expect(store.getState().interaction.actorLocate).toBeNull();
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
+it("preserves a directly opened Apply dialog when locating a zoneless actor in a compact drawer", async () => {
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn((query: string) => ({ matches: query === "(width < 1024px)", media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList));
+  try {
+    renderApp();
+    const state = diceEncounter();
+    const result = evaluateDice("d6", () => .5);
+    act(() => store.dispatch(loadEncounterState(state)));
+    act(() => {
+      store.dispatch(sendChatMessage({ id: "locate-apply", message: "/r d6", timestamp: 1, sender: { id: "gm", name: "GM", color: null }, rolls: [result] }));
+      requestRollApplication("locate-apply", { result, kind: "healing" });
+    });
+    const apply = await screen.findByRole("dialog", { name: "Apply healing" });
+    fireEvent.click(within(apply).getByRole("checkbox", { name: "Guard" }));
+    fireEvent.click(within(apply).getByRole("button", { name: "Locate Guard" }));
+    expect(store.getState().interaction.actorLocate).toEqual({ actorId: "b", zoneless: true });
+    const drawer = await screen.findByRole("dialog", { name: "Zoneless panel" });
+    expect(within(drawer).getByRole("button", { name: "Guard" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Apply healing" })).toBe(apply);
+    expect(within(apply).getByRole("checkbox", { name: "Guard" })).toBeChecked();
   } finally {
     window.matchMedia = original;
   }

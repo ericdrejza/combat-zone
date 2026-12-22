@@ -11,8 +11,8 @@ export function TargetRollResult({ targets, result, label, showFormula, onReroll
     {showFormula ? <RollFormula formula={result.formula} className="col-span-4" /> : null}
     <div data-dice-fit="12.5" className="dice-effect-fit col-span-4 grid grid-cols-subgrid items-center">
       {targets.length ? <RollTargetNames targets={targets} columns locateDisabled={locateDisabled} onLocate={onLocate} /> : <div className="dice-fit-shared col-span-2 min-w-0 break-words">Shared effect</div>}
-      <div className="dice-fit-expression flex min-w-0 overflow-x-auto text-sm text-canvas-muted">
-        <div data-dice-expression className="mx-auto w-max shrink-0">
+      <div className="dice-fit-expression dice-effect-expression flex min-w-0 justify-center text-sm text-canvas-muted">
+        <div data-dice-expression className="mx-auto w-max max-w-full shrink-0">
           <DiceResultTree node={result.node} image={mode === "images"} onReroll={onReroll} />
         </div>
       </div>

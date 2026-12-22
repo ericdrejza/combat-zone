@@ -12,4 +12,5 @@ export type PlaybackEntry = {
   remainingDelay: number | null;
   status: Exclude<AudioPlaybackStatus, "idle" | "error">;
   timer: ReturnType<typeof setTimeout> | null;
+  onStop?: () => void;
 };

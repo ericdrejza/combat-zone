@@ -11,10 +11,11 @@ import { snapshotReferences } from "@core/dice/referenceSnapshots";
 import { ChatMessageText } from "@ui/dice/ChatMessageText";
 import { CanvasViewportContext, type CanvasViewportValue } from "@ui/canvas/CanvasViewportContext";
 import { ActorStatusNavigationProvider } from "@ui/panels/status_panel/ActorStatusNavigationProvider";
+import { ActorStatusName } from "@ui/panels/status_panel/ActorStatusName";
 import { ActorStatusImage } from "@ui/panels/status_panel/ActorStatusImage";
 
 beforeEach(() => localStorage.clear());
-function setup(spatial = false) {
+function setup(spatial = false, fallback = false) {
   const state = createZone(diceEncounter(), { id: 'z', name: 'Courtyard', polygon: [{ x: 100, y: 100 }, { x: 500, y: 100 }, { x: 500, y: 500 }, { x: 100, y: 500 }] });
   state.actors.byId.b.currentZoneId = spatial ? 'zoneless' : 'z';
   if (spatial) { state.movementRules.zoneLocked = false; state.actors.byId.b.spatialPosition = { x: 720, y: 460 }; }
@@ -28,7 +29,8 @@ function setup(spatial = false) {
   const message = '@Guard @Courtyard @Scout';
   render(<Provider store={store}><CanvasViewportContext.Provider value={viewport}>
     <ChatMessageText message={message} references={snapshotReferences(state, message)} />
-    <ActorStatusNavigationProvider><ActorStatusImage actor={state.actors.byId.b} src="/token.png" className="" /></ActorStatusNavigationProvider>
+    <ActorStatusNavigationProvider>{fallback ? <ActorStatusName actor={state.actors.byId.b} /> : <ActorStatusImage actor={state.actors.byId.b} src="/token.png" className="" />}
+      <ActorStatusName actor={state.actors.byId.c} /></ActorStatusNavigationProvider>
   </CanvasViewportContext.Provider></Provider>);
   return { viewport, history: store.getState().encounter };
 }
@@ -44,6 +46,15 @@ it.each([false, true])('selects on click and navigates like Status images only o
   if (spatial) expect(imageCall[0]).toEqual({ x: 720, y: 460 });
   expect(viewport.setZoomAtPoint).not.toHaveBeenCalled(); expect(store.getState().encounter).toBe(history);
 });
+it('navigates using the fallback token and disables navigation for an unplaced actor', () => {
+  const { viewport, history } = setup(true, true);
+  expect(screen.getByRole('button', { name: 'Scout is not on the canvas' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Center viewport on Guard' }));
+  expect(viewport.panToPoint).toHaveBeenCalledWith({ x: 720, y: 460 }, { animate: true });
+  expect(viewport.setZoomAtPoint).not.toHaveBeenCalled();
+  expect(store.getState().encounter).toBe(history);
+});
+
 it('selects a Zone on click and centers its geometry on double-click', () => {
   const { viewport } = setup(); const reference = screen.getByRole('button', { name: '@Courtyard' });
   fireEvent.click(reference); expect(store.getState().interaction.selection.selectedIds).toEqual(['z']);

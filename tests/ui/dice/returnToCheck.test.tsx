@@ -43,7 +43,7 @@ it.each([false, true])('returns to the original check and reuses its rolled effe
   expect(last().invocation?.phase).toBe('pending');
   expect(screen.queryByRole('button', { name: /Apply damage/i })).not.toBeInTheDocument();
   fireEvent.keyDown(returned, { key: 'Escape' });
-  fireEvent.click(screen.getByRole('button', { name: 'Resolve Success / Failure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve check' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Check result: 16' })).getByRole('button', { name: 'Success' }));
   await screen.findByRole('dialog', { name: 'Effect result: 11' });
   expect(last()).toEqual(original);
@@ -66,7 +66,7 @@ it('reuses a retained effect for revised targets and discards it when all target
   effect = await screen.findByRole('dialog', { name: 'Effect result: 11' });
   expect(last().rolls).toEqual(rolls);
   expect(last().invocation?.decisions).toEqual({ b: 'miss', c: 'hit' });
-  fireEvent.click(within(effect).getByRole('button', { name: /Apply damage/i }));
+  fireEvent.click(within(effect).getByRole('button', { name: 'Edit damage application' }));
   const apply = screen.getByRole('dialog', { name: /Apply damage/i });
   expect(within(apply).getByRole('checkbox', { name: 'Scout' })).toBeChecked();
   expect(within(apply).queryByRole('checkbox', { name: 'Guard' })).not.toBeInTheDocument();

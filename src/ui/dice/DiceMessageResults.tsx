@@ -7,7 +7,6 @@ import type { ChatMessage } from "@core/chat/types";
 import { DiceResultTree } from "./DiceResultTree";
 import { RollApplicationControls } from "./RollApplicationControls";
 import { RollResolution } from "./RollResolution";
-import { PendingEffectApplication } from "./PendingEffectApplication";
 import { useIndividualDieReroll } from "./useIndividualDieReroll";
 import { useState } from "react";
 import { requestRollResolution } from "./resolutionRequests";
@@ -36,5 +35,5 @@ export function DiceMessageResults({ message }: { message: ChatMessage }) {
     </div>
     {result.presentationNote ? <p className="text-xs text-canvas-muted">{result.presentationNote}</p> : null}
     {result.capped ? <p className="text-xs text-amber-700 dark:text-amber-400">Extra-roll limit reached; keeping the results so far. Use ~m after a repeating modifier to change its maximum extra rolls, for example d6!~5. See Settings → Dice.</p> : null}
-  </section>)}{dieReroll.error ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">{dieReroll.error}</p> : null}{message.invocation ? <RollResolution message={message} reopenedCheck={reopenedCheck} /> : null}{applied ? <p className="pt-2 text-center text-xs text-canvas-muted">Applied to {applied} target{applied === 1 ? "" : "s"}</p> : null}{message.invocation?.phase === "resolved" && message.invocation.targets.length > 0 ? <PendingEffectApplication message={message} disabled={dieReroll.busy} /> : null}</div>;
+  </section>)}{dieReroll.error ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">{dieReroll.error}</p> : null}{applied ? <p className="pt-2 text-center text-xs text-canvas-muted">Applied to {applied} target{applied === 1 ? "" : "s"}</p> : null}{message.invocation ? <RollResolution message={message} reopenedCheck={reopenedCheck} disabled={dieReroll.busy} /> : null}</div>;
 }

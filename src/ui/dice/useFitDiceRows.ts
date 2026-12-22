@@ -16,7 +16,14 @@ export function useFitDiceRows(ref: RefObject<HTMLDivElement>) {
         const expression = row.querySelector<HTMLElement>("[data-dice-expression]");
         // Measure the unwrapped expression even after a row has fallen back.
         if (expression) expression.style.maxWidth = "none";
-        const width = (expression?.scrollWidth ?? 0) + Number(row.dataset.diceFit) * rem;
+        let contentWidth = expression?.scrollWidth ?? 0;
+        if (row.hasAttribute("data-dice-fit-balanced")) {
+          const name = row.querySelector<HTMLElement>(".dice-fit-name");
+          if (name) name.style.width = "max-content";
+          contentWidth = 2 * Math.max(4 * rem, contentWidth, name?.scrollWidth ?? 0);
+          if (name) name.style.width = "";
+        }
+        const width = contentWidth + Number(row.dataset.diceFit) * rem;
         if (expression) expression.style.maxWidth = "";
         return { row, width };
       });

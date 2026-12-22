@@ -3,7 +3,7 @@ import { diceEncounter, slash } from "./fixtures";
 import { resolveInvocation } from "@core/dice/resolveInvocation";
 import { applyRollResult, saveRollables } from "@entities/actor/rollableMutations";
 import { DEFAULT_COMBAT_RULES } from "@entities/actor/actorResources";
-import { deleteAudioCueGroup, moveAudioCueGroup } from "@entities/audio/audioMutations";
+import { createAudioCue, deleteAudioCue, deleteAudioCueGroup, moveAudioCue, moveAudioCueGroup } from "@entities/audio/audioMutations";
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
 import reducer, { commitEncounterChange, loadEncounterState, sendChatMessage, resolveChatRoll, rerollChatEffect, returnChatRollToCheck, undoEncounterChange, redoEncounterChange, setChatRollDecisions } from "@store/encounterSlice";
 import { setPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
@@ -93,6 +93,7 @@ describe("Rollables and application history", () => {
   it("clears audio links on group deletion or section move and restores them on undo", () => {
     const state = diceEncounter();
     state.audioCueGroups = { allIds: ["g"], byId: { g: { id: "g", name: "Attack", section: "actor", repeat: false } } };
+    state.actors.byId.a.audioGroupIds = ["g"];
     state.actors.byId.a.rollables!.byId.slash.audioGroupId = "g";
     const initial = reducer(undefined, loadEncounterState(state));
     for (const next of [deleteAudioCueGroup(state, "g"), moveAudioCueGroup(state, "g", "zone")]) {
@@ -115,4 +116,29 @@ it.each(["", "   "])("requires an effect roll even when a check exists (%j)", ef
   const state = diceEncounter();
   expect(() => saveRollables(state, "a", [{ ...slash, checkFormula: "d20", checkRollMode: "shared", effectFormula }])).toThrow(/effect roll/);
   expect(state.actors.byId.a.rollables!.byId.slash).toEqual(slash);
+});
+
+it("clears a deleted sound cue and follows a moved cue only to an assigned Actor group", () => {
+  let state = diceEncounter();
+  state.audioCueGroups = { allIds: ["g", "assigned", "unassigned"], byId: Object.fromEntries(["g", "assigned", "unassigned"].map(id => [id, { id, name: id, section: "actor" as const, repeat: false }])) };
+  state.actors.byId.a.audioGroupIds = ["g", "assigned"];
+  state = createAudioCue(state, { id: "cue", libraryNodeId: "asset", placement: { type: "group", groupId: "g" }, type: "effect" });
+  state = saveRollables(state, "a", [{ ...slash, audioGroupId: "g", audioCueId: "cue" }]);
+  const initial = reducer(undefined, loadEncounterState(state));
+  const invocation = resolveInvocation(state, '@"Goblin Chief"/Slash');
+  const sent = reducer(initial, sendChatMessage({ id: "m", timestamp: 1, message: "attack", sender: { id: "gm", name: "GM", color: null }, invocation, rolls: [evaluateDice("d20", () => .5)] }));
+  const current = (next: typeof state) => next.actors.byId.a.rollables!.byId.slash;
+  for (const [next, expected] of [
+    [deleteAudioCue(state, "cue"), { audioGroupId: null, audioCueId: null }],
+    [moveAudioCue(state, "cue", { type: "group", groupId: "assigned" }), { audioGroupId: "assigned", audioCueId: "cue" }],
+    [moveAudioCue(state, "cue", { type: "group", groupId: "unassigned" }), { audioGroupId: null, audioCueId: null }],
+    [deleteAudioCueGroup(state, "g"), { audioGroupId: null, audioCueId: null }],
+  ] as const) {
+    expect(current(next)).toMatchObject(expected);
+    const changed = commit(sent, { ...next, chatMessages: sent.present.chatMessages });
+    expect(changed.present.chatMessages.byId.m.invocation?.rollable.audioCueId).toBe("cue");
+    const undone = reducer(changed, undoEncounterChange());
+    expect(current(undone.present)).toEqual(current(state));
+    expect(current(reducer(undone, redoEncounterChange()).present)).toMatchObject(expected);
+  }
 });

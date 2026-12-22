@@ -1,4 +1,4 @@
-import { clearRollableAudioLink } from "@entities/actor/rollableAudioLinks";
+import { clearRollableAudioLink, moveRollableAudioCueLink } from "@entities/actor/rollableAudioLinks";
 import type { EncounterState } from "@core/encounter/types";
 import type { EntityCollection, EntityId } from "@core/state/entityCollection";
 import { DEFAULT_AUDIO_REPEAT_DELAY_SETTINGS, type AudioCue, type AudioCueGroup, type AudioCueGroupSection, SECTION_AUDIO_TRIGGERS } from "./types";
@@ -64,7 +64,8 @@ export function deleteAudioCue(state: EncounterState, cueId: string): EncounterS
   if (!state.audioCues.byId[cueId]) return state;
   const byId = { ...state.audioCues.byId };
   delete byId[cueId];
-  return { ...state, audioCues: { byId, allIds: state.audioCues.allIds.filter((id) => id !== cueId) } };
+  return { ...state, audioCues: { byId, allIds: state.audioCues.allIds.filter((id) => id !== cueId) },
+    actors: { ...state.actors, byId: Object.fromEntries(Object.entries(state.actors.byId).map(([id, actor]) => [id, moveRollableAudioCueLink(actor, cueId, null)])) } };
 }
 
 export function createAudioCueGroup(state: EncounterState, input: { id: string; name?: string; repeat?: boolean; section: AudioCueGroupSection }): EncounterState {
@@ -132,7 +133,8 @@ export function moveAudioCue(state: EncounterState, cueId: string, placement: Au
   const allIds = state.audioCues.allIds.filter((id) => id !== cueId);
   const beforeIndex = beforeCueId ? allIds.indexOf(beforeCueId) : -1;
   allIds.splice(beforeIndex >= 0 ? beforeIndex : allIds.length, 0, cueId);
-  return { ...state, audioCues: { byId: { ...state.audioCues.byId, [cueId]: moved }, allIds } };
+  return { ...state, audioCues: { byId: { ...state.audioCues.byId, [cueId]: moved }, allIds },
+    actors: cue.placement.groupId === placement.groupId ? state.actors : { ...state.actors, byId: Object.fromEntries(Object.entries(state.actors.byId).map(([id, actor]) => [id, moveRollableAudioCueLink(actor, cueId, section === "actor" ? placement.groupId : null)])) } };
 }
 
 /** Moves a group between sections and normalizes its cues for the destination. */

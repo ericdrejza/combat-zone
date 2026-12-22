@@ -173,3 +173,27 @@ it("persists superseded raw assignment results with their original receipts", as
   delete invalid.chatMessages.byId.m.rolls![2].historical;
   expect(() => assertEncounterState(invalid)).toThrow();
 });
+
+it("persists a selected audio cue and validates its group at both repository and cloud boundaries", async () => {
+  const state = savedDice();
+  state.audioCueGroups = { allIds: ["g"], byId: { g: { id: "g", name: "Attack", section: "actor", repeat: false } } };
+  state.audioCues = { allIds: ["cue"], byId: { cue: { id: "cue", libraryNodeId: "asset", placement: { type: "group", groupId: "g" }, type: "effect", volume: .5, repeat: false, repeatDelay: { minimumDelaySeconds: 0, maximumDelaySeconds: 0 }, triggers: [], triggersEnabled: false } } };
+  state.actors.byId.a.audioGroupIds = ["g"];
+  const rollable = state.actors.byId.a.rollables!.byId.slash;
+  rollable.audioGroupId = "g";
+  const legacy = structuredClone(state);
+  Object.assign(legacy, { schemaVersion: 45 });
+  expect(migrateEncounterState(legacy)).toEqual(state);
+  rollable.audioCueId = "cue";
+  state.chatMessages.byId.m.invocation!.rollable = structuredClone(rollable);
+  const repo = new InMemoryWorkspaceRepository();
+  const record = await repo.createEncounter(state);
+  expect((await repo.getEncounter(state.id))?.state).toEqual(state);
+  const payload = { schemaVersion: CLOUD_RECORD_SCHEMA_VERSION, encounterId: state.id, folderId: null, state: JSON.parse(JSON.stringify(state)), assetIds: [] };
+  expect(validateEncounter(payload).state).toEqual(state);
+  const invalid = structuredClone(state);
+  invalid.actors.byId.a.rollables!.byId.slash.audioCueId = "missing";
+  expect(() => validateEncounter({ ...payload, state: JSON.parse(JSON.stringify(invalid)) })).toThrow();
+  await expect(repo.saveEncounter(invalid, { expectedRevision: record.revision })).rejects.toThrow();
+  expect((await repo.getEncounter(state.id))?.state).toEqual(state);
+});

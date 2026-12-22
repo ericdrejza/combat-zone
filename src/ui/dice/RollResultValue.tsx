@@ -1,19 +1,18 @@
+import type { ReactNode } from "react";
 import type { DiceResult } from "@core/dice/types";
 import type { DieRerollHandler } from "./DiceResultTree";
 import { RollResultDetails } from "./RollResultDetails";
 
-/** Shared layout for the check and effect result dialogs. */
-export function RollResultValue({ label, result, formula, sumView, onChange, onReroll }: {
-  label: string;
-  result?: DiceResult;
-  formula: string;
-  sumView: boolean;
-  onChange: (sumView: boolean) => void;
-  onReroll?: DieRerollHandler;
+/** Shared layout for check and effect results with one displayed total. */
+export function RollResultValue({ label, result, onReroll, targetPreview, separateTargetRows = false }: {
+  label: string; result?: DiceResult; onReroll?: DieRerollHandler; targetPreview?: ReactNode; separateTargetRows?: boolean;
 }) {
   const value = result?.node.value ?? "—";
-  return <div className="pb-7 pt-5 text-center">
-    <p className="font-display text-4xl font-bold leading-none" aria-live="polite" aria-label={`${label} ${value}`}>{value}</p>
-    <RollResultDetails result={result} formula={result?.formula ?? formula} sumView={sumView} onChange={onChange} onReroll={onReroll} />
-  </div>;
+  return <>
+    {targetPreview ? <div className="mt-3 flex justify-center">{targetPreview}</div> : null}
+    <div className={`pt-5 text-center ${separateTargetRows ? "pb-7" : "pb-1"}`}>
+      <p className="font-display text-4xl font-bold leading-none" aria-live="polite" aria-label={`${label} ${value}`}>{value}</p>
+      <div className={separateTargetRows ? "mt-3" : "mt-6"}><RollResultDetails result={result} onReroll={onReroll} /></div>
+    </div>
+  </>;
 }

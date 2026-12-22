@@ -46,6 +46,7 @@ function Harness() {
   const trigger = (ids: string[]) => playback.playTriggeredBatch(ids.map((cueId) => ({ cueId, instanceId: `movement-${++sequence}` })));
   return <>
     <button onClick={() => trigger(["zone", "actor"])}>Trigger both</button>
+    <button onClick={() => playback.playTriggeredBatch([{ cueId: "actor", instanceId: "rollable:one", explicit: true }])}>Launch Rollable cue</button>
     <button onClick={() => trigger(["zone", "zone", "actor"])}>Trigger duplicate events</button>
     <button onClick={() => trigger(["zone", "actor", "other"])}>Trigger all</button>
     <button onClick={() => void playback.play(zoneCue, "sound.mp3")}>Manual play</button>
@@ -161,6 +162,20 @@ describe("movement trigger batch playback", () => {
     act(() => FakeAudio.instances[1].dispatchEvent(new Event("error")));
     status("zone", "idle");
     status("actor", "idle");
+  });
+
+  it("plays an explicitly selected repeating Rollable cue once", async () => {
+    vi.useFakeTimers();
+    setup();
+    await click("Enable actor repeat");
+    await click("Launch Rollable cue");
+    expect(FakeAudio.instances).toHaveLength(1);
+    expect(FakeAudio.instances[0].play).toHaveBeenCalledOnce();
+    status("actor", "playing");
+    act(() => FakeAudio.instances[0].dispatchEvent(new Event("ended")));
+    status("actor", "idle");
+    await act(async () => vi.advanceTimersByTimeAsync(10000));
+    expect(FakeAudio.instances).toHaveLength(1);
   });
 
   it("preserves live repeat changes after the original shared sound finishes", async () => {

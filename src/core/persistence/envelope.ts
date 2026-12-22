@@ -694,6 +694,11 @@ export function migrateEncounterState(value: unknown): unknown {
     // Superseded raw-roll assignments can now be retained as historical results.
     (migrated as UnknownRecord).schemaVersion = 45;
   }
+  if (migrated.schemaVersion === 45) {
+    assertEncounterState(migrated, "encounter", 45);
+    // Existing Rollables omit the cue ID and retain group playback.
+    (migrated as UnknownRecord).schemaVersion = 46;
+  }
   return migrated;
 }
 

@@ -46,7 +46,7 @@ export function CanvasToolStatusBadge({
       ? edgeStatuses.join("; ")
       : null;
 
-  const info = locatingName ? `Locating ${locatingName}. Click or press any key to stop locating.` : audioSourceName !== null ? `Applying audio properties from ${audioSourceName}` : activeToolId === 'ruler' ? rulerHint : movementSummary ??
+  const info = locatingName ? `Locating ${locatingName}. Click or press any non-zoom key to stop locating.` : audioSourceName !== null ? `Applying audio properties from ${audioSourceName}` : activeToolId === 'ruler' ? rulerHint : movementSummary ??
     actorStatus ??
     zoneStatus ??
     edgeStatus ??

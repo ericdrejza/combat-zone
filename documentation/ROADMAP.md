@@ -164,8 +164,9 @@ After completing a numbered section (## X.), move the completed section to the e
       shared selection/history, writer enforcement, window focus/closure, and
       dialogs and touch tooltips in the owning window.
 
-- [x] Show each selected Actor's optional token beside its Status name with
-      shared asset resolution and a fixed thumbnail size independent of Actor size.
+- [x] Show each selected Actor's token beside its Status name with shared asset
+      resolution, a canvas-token fallback for missing artwork, viewport navigation,
+      and a fixed thumbnail size independent of Actor size.
 
 - [x] Group the popout name and health controls beside the token, capping its
       size to that group's height and available width, centering it vertically,
@@ -599,14 +600,20 @@ Implementation plan: [Focus light](plans/focus_light.md).
       edits, saved target assignment rerolls, and keyboard adjudication with
       responsive empirical multi-result rows.
 - [x] Reuse Actor token previews beside target names in Check and Effect result dialogs.
-- [x] Locate Actors from result-dialog previews with a dimmed canvas, pulsing
+- [x] Refine result headings and formula presentation; support Rollable-specific
+      audio cues, assigned-group filtering and repair of unassigned sound links.
+- [x] Locate Actors from result-dialog previews and application tiles with a dimmed canvas, pulsing
       outline, Zoneless panel fallback, and click/key return to the same dialog.
 - [x] Add Ctrl+F canvas Find for named Actors, Zones and Rulers with live matching and
       selection-based navigation while retaining the active tool.
 - [x] Allow repeated target assignment rerolls after HP applications, preserving
       previous result records and receipts on the original Log card.
-- [x] Offer an Apply action at the bottom of targeted effect cards while any
-      eligible unapplied target remains, with only those targets preselected.
+- [x] Offer Resolve effect(s) at the bottom of targeted effect cards while any
+      eligible unapplied target remains. Split Apply provides immediate application
+      and a separate editor with only those targets preselected.
+- [x] Present quick and custom HP applications as sequential Actor confirmations,
+      with health animations, audio, active highlighting, auto-scroll and Skip/Close.
+      Keep Locate active through viewport zoom shortcuts and Ctrl+wheel.
 - [x] Add individual die rerolls in empirical views and eligible Log cards,
       preserving unrelated faces and recalculating formula rules. Align the
       formula icon at the left of centered result formulas.

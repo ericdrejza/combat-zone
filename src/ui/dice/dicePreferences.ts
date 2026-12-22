@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 export type DicePresentation = "text" | "images" | "3d";
-export type ResultDetailsView = "formula" | "empirical";
 export const DICE_PREFERENCES_KEY = "combat-zone.dice-presentation";
+// Retain the legacy key for application-owned preference cleanup.
 export const DICE_RESULT_DETAILS_KEY = "combat-zone.dice-result-details-view";
 const EVENT = "combat-zone:dice-preferences";
 export function readDicePresentation(): DicePresentation {
@@ -13,16 +13,6 @@ export function saveDicePresentation(value: DicePresentation) {
 }
 export function useDicePresentation() {
   return useDicePreference(readDicePresentation);
-}
-export function readResultDetailsView(): ResultDetailsView {
-  try { return localStorage.getItem(DICE_RESULT_DETAILS_KEY) === "formula" ? "formula" : "empirical"; } catch { return "empirical"; }
-}
-export function saveResultDetailsView(value: ResultDetailsView) {
-  try { localStorage.setItem(DICE_RESULT_DETAILS_KEY, value); } catch { /* Storage may be unavailable. */ }
-  window.dispatchEvent(new Event(EVENT));
-}
-export function useResultDetailsView() {
-  return useDicePreference(readResultDetailsView);
 }
 function useDicePreference<T>(read: () => T) {
   const [mode, setMode] = useState(read);

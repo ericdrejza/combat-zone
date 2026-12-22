@@ -373,8 +373,9 @@ clamps to the nearest available scroll position at canvas edges. The image is a
 keyboard-accessible button with action help; an Actor without a canvas placement
 has a disabled navigation action. Navigation does not mutate encounter history.
 
-Each selected Actor's name shows its token image to the right when available,
-in Status. For a single Actor in docked Status, a 64px image occupies
+Each selected Actor's name shows its token preview to the right in Status.
+When artwork is unavailable, the preview uses the Actor's canvas token shape,
+faction colors and name. Both previews offer the same viewport navigation. For a single Actor in docked Status, a 64px image occupies
 the right-hand space beside the name and Health status label without adding
 height or moving Health status down. It sits vertically centered between the
 panel header's bottom border and the Health status icons. In the popout, the
@@ -388,7 +389,7 @@ against that upper group, leaving hit points below without changing its position
 Sizing and visibility follow the actual container dimensions and window
 resizing. Multiple selected Actors use inline 20px thumbnails.
 All sizes are independent of Actor size and follow the Actor's image shape
-and horizontal mirroring. Actors without an image show only their name.
+and horizontal mirroring.
 
 The Actor, Zone, and Encounter counter section is labeled “Counters”.
 

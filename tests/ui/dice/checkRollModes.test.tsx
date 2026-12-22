@@ -12,7 +12,6 @@ import { loadEncounterState } from "@store/encounterSlice";
 import { setPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import { LogPanel } from "@ui/panels/LogPanel";
 import { RollResolutionHost } from "@ui/dice/RollResolutionHost";
-import { DICE_RESULT_DETAILS_KEY, saveResultDetailsView } from "@ui/dice/dicePreferences";
 import type { CheckRollSetting } from "@core/dice/types";
 vi.mock("@core/dice/workerClient", () => ({ rollFormulas: vi.fn(), rerollDie: vi.fn() }));
 const mockRoll = vi.mocked(rollFormulas);
@@ -26,7 +25,6 @@ function setup(mode: CheckRollSetting, text = message, targetCount = 0, host = f
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 }
 beforeEach(() => {
-  localStorage.removeItem(DICE_RESULT_DETAILS_KEY);
   setPersistenceWritable(true); mockRoll.mockReset();
   mockRoll.mockImplementation(async formulas => formulas.map((formula, index) => evaluateDice(formula, () => index ? .1 : .5)));
   vi.mocked(rerollDie).mockImplementation(async (result, index, _signal, restoreIndex) => rerollIndividualDie(result, index, () => .9, undefined, restoreIndex));
@@ -35,6 +33,7 @@ it('focuses Success on opening so Enter resolves a successful single-target chec
   const user = userEvent.setup();
   setup('shared', '@"Goblin Chief"/Slash -> @Guard');
   const dialog = await screen.findByRole('dialog', { name: 'Check result: 16' });
+  expect(within(dialog).getByText('Slash')).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: 'Success' })).toHaveFocus();
   await user.keyboard('{Enter}');
   await waitFor(() => expect(last().invocation?.phase).toBe('resolved'));
@@ -48,7 +47,7 @@ it.each(['shared', 'perTarget'] as const)('focuses the first Success button for 
   expect(within(dialog).getByRole('img', { name: 'Guard token' })).toBeInTheDocument();
   expect(within(dialog).getByRole('img', { name: 'Scout token' })).toBeInTheDocument();
   fireEvent.keyDown(dialog, { key: 'Escape' });
-  fireEvent.click(screen.getByRole('button', { name: 'Resolve Success / Failure' }));
+  fireEvent.click(screen.getByRole('button', { name: mode === 'shared' ? 'Resolve check' : 'Resolve checks' }));
   expect(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Success' })[0]).toHaveFocus();
   expect(last().invocation?.decisions).toEqual({});
 });
@@ -60,7 +59,7 @@ it('rolls per target, resumes partial decisions, and applies a single effect to 
   fireEvent.click(within(dialog).getAllByRole('button', { name: 'Success' })[0]);
   fireEvent.keyDown(dialog, { key: 'Escape' });
   expect(screen.queryByText('· Success')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Resolve Success / Failure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve checks' }));
   dialog = screen.getByRole('dialog', { name: 'Check results' });
   expect(within(dialog).getAllByRole('button', { name: 'Success' })[0]).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(dialog).getAllByRole('button', { name: 'Failure' })[1]);
@@ -71,7 +70,7 @@ it('rolls per target, resumes partial decisions, and applies a single effect to 
   const effect = within(screen.getByRole('dialog', { name: 'Effect result: 11' }));
   expect(effect.getByRole('img', { name: 'Guard token' })).toBeInTheDocument();
   expect(effect.queryByRole('img', { name: 'Scout token' })).not.toBeInTheDocument();
-  fireEvent.click(effect.getByRole('button', { name: /Apply damage/i }));
+  fireEvent.click(effect.getByRole('button', { name: 'Edit damage application' }));
   const apply = screen.getByRole('dialog', { name: /Apply damage/i });
   expect(within(apply).getByRole('checkbox', { name: 'Guard' })).toBeChecked();
   expect(within(apply).queryByRole('checkbox', { name: 'Scout' })).not.toBeInTheDocument();
@@ -167,23 +166,13 @@ it.each([false, true])('rerolls the current check in place without adding a chat
   expect(screen.getByRole('dialog', { name: 'Check result: 8' })).toBe(dialog);
 });
 
-it('switches between the check formula and its rolled terms without rolling again', async () => {
-  saveResultDetailsView('formula');
+it('shows the saved formula and evaluated dice together without rolling again', async () => {
   setup('shared', '@"Goblin Chief"/Slash');
   const dialog = await screen.findByRole('dialog', { name: 'Check result: 16' });
   const view = within(dialog);
-  const toggle = view.getByRole('switch', { name: 'Empirical view' });
   expect(view.getByText('d20+5')).toBeInTheDocument();
-  fireEvent.click(toggle);
-  expect(toggle).toHaveAttribute('aria-checked', 'true');
   expect(view.getByRole('button', { name: /d20: 11, kept.*click to reroll/i })).toBeInTheDocument();
-  expect(view.getByText('5', { exact: true })).toBeInTheDocument();
-  fireEvent.click(view.getByRole('button', { name: 'Formula view' }));
-  expect(toggle).toHaveAttribute('aria-checked', 'false');
-  expect(view.getByText('d20+5')).toBeInTheDocument();
-  fireEvent.click(view.getByRole('button', { name: 'Empirical view' }));
-  expect(toggle).toHaveAttribute('aria-checked', 'true');
-  expect(view.getByRole('button', { name: /d20: 11, kept.*click to reroll/i })).toBeInTheDocument();
+  expect(view.queryByRole('switch', { name: 'Empirical view' })).not.toBeInTheDocument();
   expect(mockRoll).toHaveBeenCalledTimes(1);
 });
 
@@ -208,7 +197,7 @@ it.each([false, true])('defer controls retain a targeted pending check when reop
   const saved = last();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Defer' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Resolve Success / Failure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve checks' }));
   dialog = screen.getByRole('dialog', { name: 'Check results' });
   const defer = within(dialog).getByRole('group', { name: 'Defer' });
   expect(within(defer).getByRole('button', { name: 'Defer and roll again' })).toBeEnabled();
@@ -216,7 +205,7 @@ it.each([false, true])('defer controls retain a targeted pending check when reop
   fireEvent.click(within(defer).getByRole('button', { name: 'Defer' }));
   expect(last()).toEqual(saved);
   expect(mockRoll).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Resolve Success / Failure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve checks' }));
   dialog = screen.getByRole('dialog', { name: 'Check results' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Defer and roll again' }));
   await waitFor(() => expect(last().id).not.toBe(saved.id));
@@ -240,11 +229,11 @@ it('defers a targeted check and rolls a new independent check for each target', 
 it.each([false, true])('shows the effect result and rerolls only the effect (host: %s)', async host => {
   setup('shared', '@"Goblin Chief"/Slash', 0, host);
   const check = await screen.findByRole('dialog', { name: 'Check result: 16' });
-  expect(within(check).getByRole('switch', { name: 'Empirical view' })).toHaveAttribute('aria-checked', 'true');
+  expect(within(check).getByRole('button', { name: /click to reroll/i })).toBeInTheDocument();
   const checkRoll = last().rolls![0];
   fireEvent.click(within(check).getByRole('button', { name: 'Success' }));
   const effect = await screen.findByRole('dialog', { name: 'Effect result: 11' });
-  expect(within(effect).getByRole('switch', { name: 'Empirical view' })).toHaveAttribute('aria-checked', 'true');
+  expect(within(effect).getAllByRole('button', { name: /click to reroll/i })).toHaveLength(2);
   expect(within(effect).queryByRole('button', { name: 'Success' })).not.toBeInTheDocument();
   mockRoll.mockImplementationOnce(async formulas => formulas.map(formula => evaluateDice(formula, () => .1)));
   fireEvent.click(within(effect).getByRole('button', { name: 'Reroll' }));
@@ -257,8 +246,7 @@ it.each([false, true])('shows the effect result and rerolls only the effect (hos
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-it('uses the saved Formula preference for an edited effect result', async () => {
-  saveResultDetailsView('formula');
+it('shows the edited effect formula and its empirical roll', async () => {
   setup('shared', '@"Goblin Chief"/Slash');
   const check = await screen.findByRole('dialog', { name: 'Check result: 16' });
   expect(within(check).getByText('d20+5')).toBeInTheDocument();
@@ -267,7 +255,7 @@ it('uses the saved Formula preference for an edited effect result', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
   const effect = await screen.findByRole('dialog', { name: 'Effect result: 3' });
   expect(within(effect).getByText('d4')).toBeInTheDocument();
-  expect(within(effect).getByRole('switch', { name: 'Empirical view' })).toHaveAttribute('aria-checked', 'false');
+  expect(within(effect).getByRole('button', { name: /d4: 3, kept.*click to reroll/i })).toBeInTheDocument();
   fireEvent.click(within(effect).getByRole('button', { name: 'Reroll' }));
   await waitFor(() => expect(mockRoll).toHaveBeenCalledTimes(3));
   expect(mockRoll.mock.calls[2][0]).toEqual(['d4']);

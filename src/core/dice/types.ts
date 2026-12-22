@@ -31,6 +31,8 @@ export type Rollable = {
   id: string; name: string; checkFormula: string; effectFormula: string; checkRollMode: CheckRollSetting;
   effectRollMode?: CheckRollSetting;
   effectKind: "damage" | "healing" | "none"; audioGroupId: string | null;
+  /** Absent or null uses the linked group’s existing playback selection. */
+  audioCueId?: string | null;
 };
 export type RollInvocation = {
   actorId: string; actorName: string; rollable: Rollable;

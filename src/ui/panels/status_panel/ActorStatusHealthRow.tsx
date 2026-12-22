@@ -4,6 +4,7 @@ import type { Actor } from '@entities/actor/types';
 import { ActorStatusImage } from './ActorStatusImage';
 import { useStatusDashboard } from './StatusDashboardContext';
 import { healthRowImageSize } from './healthRowImageSize';
+import { ActorStatusLocateButton } from './ActorStatusLocateButton';
 
 type ImagePlacement = { size: number; wrapped: boolean; left: number; height: number };
 
@@ -16,11 +17,11 @@ export function ActorStatusHealthRow({ actor, displayName, names, children }: { 
   const name = useRef<HTMLDivElement>(null);
   const healthRow = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<ImagePlacement | null>(null);
-  const hasImage = Boolean(imageUrl);
+  const actorId = actor?.id;
   useLayoutEffect(() => {
     const element = row.current;
     const group = content.current;
-    if (!element || !group || !dashboard || !hasImage) { setPlacement(null); return; }
+    if (!element || !group || !dashboard || !actorId) { setPlacement(null); return; }
     const ownerWindow = element.ownerDocument.defaultView;
     const controls = Array.from(healthRow.current?.children ?? []);
     let canceled = false;
@@ -45,16 +46,16 @@ export function ActorStatusHealthRow({ actor, displayName, names, children }: { 
     ownerWindow?.addEventListener('resize', measure);
     void element.ownerDocument.fonts?.ready.then(measure);
     return () => { canceled = true; observer?.disconnect(); ownerWindow?.removeEventListener('resize', measure); };
-  }, [dashboard, hasImage, actor?.id, displayName]);
+  }, [dashboard, actorId, displayName]);
   return <div ref={row} className={dashboard ? 'relative flex items-center gap-6' : undefined}>
     <div ref={content} className={`space-y-4 ${dashboard ? 'w-fit min-w-0 max-w-full shrink-0' : ''}`}>
       <div ref={name} className={dashboard ? 'w-fit max-w-full' : undefined}>{names}</div>
       <div ref={healthRow} className={dashboard ? 'flex flex-wrap items-start gap-x-6 gap-y-4' : 'space-y-4'}>{children}</div>
     </div>
-    {dashboard && actor && imageUrl && placement ? <div
+    {dashboard && actor && placement ? <div
       className={placement.wrapped ? 'absolute right-0 top-0 flex items-center justify-center' : 'flex min-w-0 flex-1 self-stretch items-center justify-center'}
       style={placement.wrapped ? { left: placement.left, height: placement.height } : undefined}>
-      <ActorStatusImage actor={actor} displayName={displayName} src={imageUrl} size={placement.size} className="shrink-0" />
+      {imageUrl ? <ActorStatusImage actor={actor} displayName={displayName} src={imageUrl} size={placement.size} className="shrink-0" /> : <ActorStatusLocateButton actor={actor} displayName={displayName} size={placement.size} className="shrink-0" />}
     </div> : null}
   </div>;
 }

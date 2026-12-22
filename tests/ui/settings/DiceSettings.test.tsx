@@ -32,16 +32,13 @@ it('reports clipboard failure and allows retrying the same formula', async () =>
   expect(within(card).getByRole('status')).not.toBeEmptyDOMElement();
 });
 
-it('defaults result details to Empirical, saves Formula, and resets the preference', async () => {
+it('resets the dice presentation preference', async () => {
   const user = userEvent.setup();
-  const { DICE_RESULT_DETAILS_KEY, readResultDetailsView } = await import('@ui/dice/dicePreferences');
-  localStorage.removeItem(DICE_RESULT_DETAILS_KEY);
   render(<DiceSettings />);
-  const view = screen.getByRole('combobox', { name: 'Default result details view' });
-  expect(view).toHaveValue('empirical');
-  await user.selectOptions(view, 'formula');
-  expect(readResultDetailsView()).toBe('formula');
+  const view = screen.getByRole('combobox', { name: 'Dice presentation' });
+  await user.selectOptions(view, 'images');
+  expect(view).toHaveValue('images');
   await user.click(screen.getByRole('button', { name: 'Reset dice preferences' }));
-  expect(view).toHaveValue('empirical');
-  expect(readResultDetailsView()).toBe('empirical');
+  expect(view).toHaveValue('text');
+  expect(screen.queryByRole('combobox', { name: 'Default result details view' })).not.toBeInTheDocument();
 });
