@@ -2,16 +2,16 @@
 
 ## 1. Product Vision
 
-A real-time encounter management tool for tabletop RPG Game Masters that enables zone-based tactical abstraction of combat while preserving narrative flexibility.
+- A real-time encounter management tool for tabletop RPG Game Masters that enables zone-based tactical abstraction of combat while preserving narrative flexibility.
 
-Zone movement offers tactical abstraction through:
+- Zone movement offers tactical abstraction through:
 
-- Zones (polygonal spatial regions)
-- Engagement groups (melee clusters)
-- Flexible movement edges (graph relationships)
-- Actor-based participation (creatures, objects, objectives)
+  - Zones (polygonal spatial regions)
+  - Engagement groups (melee clusters)
+  - Flexible movement edges (graph relationships)
+  - Actor-based participation (creatures, objects, objectives)
 
-The goal is to reduce GM cognitive load while maintaining clarity for players.
+- The goal is to reduce GM cognitive load while maintaining clarity for players.
 
 ## 2. Core Principles
 
@@ -38,22 +38,16 @@ The goal is to reduce GM cognitive load while maintaining clarity for players.
 
 ### 2.5 Everything is an Entity
 
-All canvas elements are entities:
+- All canvas elements are entities:
 
-- Zones
-- Actors
-- Engagements
-- Edges
-- Annotations
+  - Zones
+  - Actors
+  - Engagements
+  - Edges
+  - Annotations
 
 ## 3. System Overview
 
 ### 3.1 Workspace Structure
 
-Workspace
-├── Asset Library
-│ ├── Actor Templates
-│ ├── Backgrounds
-│ └── Tokens
-├── Encounter Templates
-└── Active Encounters
+- Workspace ├── Asset Library │ ├── Actor Templates │ ├── Backgrounds │ └── Tokens ├── Encounter Templates └── Active Encounters

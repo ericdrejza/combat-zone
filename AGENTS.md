@@ -10,8 +10,9 @@ Your job is to implement a production-quality application based strictly on
 That document is the **single source of truth for product and
 domain decisions** — entities, properties, layout strategies, interaction
 rules, MVP scope. Do not redefine or restate domain facts here. If you
-believe `documentation/DESIGN.md` is wrong, incomplete, or ambiguous for something you're
-about to build, **stop and ask** rather than assuming or inventing behavior.
+believe the design is wrong, incomplete, or ambiguous for something you are
+about to build, **stop and ask** rather than assuming or inventing behavior,
+unless the user has provided a clear new requirement that resolves it.
 
 Only look at `documentation/ARCHITECTURE.md` if there is an architecture related
 information you need but do not have from the context.
@@ -21,6 +22,18 @@ boundaries, and process rules. It intentionally does not repeat what's
 already in `documentation/DESIGN.md` or `documentation/ARCHITECTURE.md`.
 
 ## GOLDEN RULE: DO NOT ASSUME DESIGN DECISIONS
+
+Design describes the current direction for the application and may be ahead of
+the implementation. That is expected; do not remove planned design solely
+because it has not been implemented. When making changes, update the relevant
+files under `documentation/design/` as necessary so the design and implementation
+stay aligned. New implementation must not silently contradict the design:
+
+- For a minor divergence resolved by a clear new user requirement, update the
+  relevant design documents to match as part of the work without asking again.
+- If a divergence is significant, ambiguous, or not resolved by the user's
+  requirement, stop and ask the user before choosing a direction. Once resolved,
+  update the relevant design documents and preserve unrelated planned behavior.
 
 If you hit a decision point that isn't explicitly covered by
 `documentation/DESIGN.md`, `documentation/ARCHITECTURE.md`, or
@@ -70,7 +83,7 @@ first — this table is a locked decision, not a suggestion.
 ## PERSISTENCE RULES
 
 Persistence product behavior and repository contracts live in
-`documentation/design/state_and_validation.md` §11. Keep this file limited to
+`documentation/design/state/persistence.md` §11. Keep this file limited to
 the following engineering contracts:
 
 - Persist through the `WorkspaceRepository` boundary. UI and Redux code must
