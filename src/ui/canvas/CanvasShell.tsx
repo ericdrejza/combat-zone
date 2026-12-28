@@ -1,3 +1,5 @@
+import { RollableTargetingActions } from "@ui/dice/RollableTargetingActions";
+import { useRollableTargeting } from "@ui/dice/RollableTargetingProvider";
 import { RollResolutionHost } from "@ui/dice/RollResolutionHost";
 import { DiceTray } from "@ui/dice/DiceTray";
 import { useGrabbingCursor } from "@hooks/useGrabbingCursor";
@@ -116,7 +118,10 @@ export function CanvasShell({
     (state: RootState) => state.interaction.touchMultiSelect
   );
   const compactLayout = useCompactLayout();
-  const showMobileControls = useMobileControls(compactLayout);
+  const touchControls = useMobileControls(false);
+  const showMobileControls = compactLayout || touchControls;
+  const targeting = useRollableTargeting()?.draft;
+  const showTouchTargetingActions = touchControls && Boolean(targeting);
   const [actorDrag, setActorDrag] = useState<ActorDragState | null>(null);
   const [edgeDrag, setEdgeDrag] = useState<EdgeDragState | null>(null);
   const [hoveredActorId, setHoveredActorId] = useState<string | null>(null);
@@ -324,6 +329,11 @@ export function CanvasShell({
   const { handleActorReturnComplete, resetActorReturnCompletion } =
     useActorReturnCompletion(actorDrag, () => setActorDrag(null));
 
+  const isZoneEditing = activeToolId === "zone" && Boolean(shapeDraft || zoneDraftPoints.length || vertexDrag || zoneDrag);
+  const zonelessOnCanvas = !compactLayout && zonelessVisible && !isZoneEditing;
+  const panelLauncherVisible = compactLayout && !locatingCanvasActor && compactPanels?.length !== 0;
+  const centerTouchTargetingActions = showTouchTargetingActions && (panelLauncherVisible || zonelessOnCanvas);
+
   return (
     <ActorSurfaceProvider readBackground={backgroundLuminance.readBackgroundPixel}>
     <section
@@ -420,20 +430,24 @@ export function CanvasShell({
       {gridCalibrationActive ? <GridCalibrationOverlay /> : null}
       {keyboardMovement.dialog}
       <ActorHealthKeyboard />
-      {compactLayout ? <div className="absolute left-3 top-3 z-30"><EncounterHistoryControls /></div> : null}
       <EntityFindBar />
-      <CanvasToolStatusBadge
-        belowHistoryControls={compactLayout}
-        movementSummary={keyboardMovement.summary}
-        activeToolId={activeToolId}
-        actorNames={canvasStatus.actorNames}
-        edgeStatuses={canvasStatus.edgeStatuses}
-        zoneStatuses={canvasStatus.zoneStatuses}
-        zoneShapeMode={zoneShapeMode}
-      />
+      <div className={`pointer-events-none absolute flex h-[30%] items-start ${compactLayout ? "inset-x-3 top-3 gap-3" : "inset-x-4 top-4"}`}>
+        {compactLayout ? <div className="pointer-events-auto relative z-30 shrink-0"><EncounterHistoryControls /></div> : null}
+        <CanvasToolStatusBadge
+          compact={compactLayout}
+          movementSummary={keyboardMovement.summary}
+          activeToolId={activeToolId}
+          actorNames={canvasStatus.actorNames}
+          edgeStatuses={canvasStatus.edgeStatuses}
+          zoneStatuses={canvasStatus.zoneStatuses}
+          zoneShapeMode={zoneShapeMode}
+        />
+      </div>
       {showMobileControls ? (
-        <div className="absolute bottom-3 left-2 right-2 flex items-end gap-2">
-          <div className="relative z-30 flex shrink-0 items-center gap-2">
+        <div className={`absolute bottom-3 left-2 right-2 items-end gap-2 ${centerTouchTargetingActions
+          ? "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+          : "flex"}`}>
+          <div className={`relative z-30 flex items-center gap-2 ${showTouchTargetingActions ? "min-w-0 flex-wrap" : "shrink-0"}`}>
             <RulerLockButton />
             <TouchSelectionToggle toolId={activeToolId} />
             <CompactSelectionDeleteButton
@@ -448,11 +462,16 @@ export function CanvasShell({
               selection={selection}
             /> : null}
           </div>
+          {showTouchTargetingActions ? (
+            <div className={`relative z-30 flex min-w-max ${centerTouchTargetingActions ? "justify-center" : "ml-auto"}`}>
+              <RollableTargetingActions touch />
+            </div>
+          ) : null}
           {!compactLayout ? (
-            <div className="relative z-30 flex min-w-0 flex-1 justify-center">
+            <div className={showTouchTargetingActions && !zonelessOnCanvas ? "hidden" : "relative z-30 flex min-w-0 flex-1 justify-center"}>
               <ZonelessActorPanel
                 visible={zonelessVisible}
-                isZoneEditing={activeToolId === "zone" && Boolean(shapeDraft || zoneDraftPoints.length || vertexDrag || zoneDrag)}
+                isZoneEditing={isZoneEditing}
                 canvasBackgroundLuminance={backgroundLuminance.canvas}
                 isActorDragActive={Boolean(actorDrag?.hasMoved)}
                 isInBottomRow
@@ -462,7 +481,7 @@ export function CanvasShell({
             </div>
           ) : null}
           {compactLayout ? (
-            <div className="relative z-50 ml-auto shrink-0">
+            <div className={showTouchTargetingActions && !panelLauncherVisible ? "hidden" : "relative z-50 ml-auto shrink-0"}>
               <CompactPanelLauncher
                 inline
                 suspended={locatingCanvasActor}
@@ -481,7 +500,7 @@ export function CanvasShell({
       {!compactLayout && !showMobileControls ? (
         <ZonelessActorPanel
           visible={zonelessVisible}
-          isZoneEditing={activeToolId === "zone" && Boolean(shapeDraft || zoneDraftPoints.length || vertexDrag || zoneDrag)}
+          isZoneEditing={isZoneEditing}
           canvasBackgroundLuminance={backgroundLuminance.canvas}
           isActorDragActive={Boolean(actorDrag?.hasMoved)}
           onActorCreationDragOver={handleActorCreationDragOverZoneless}

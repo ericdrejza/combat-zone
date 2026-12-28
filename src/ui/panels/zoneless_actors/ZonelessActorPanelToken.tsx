@@ -1,3 +1,4 @@
+import { useRollableTargeting } from "@ui/dice/RollableTargetingProvider";
 import { ImageFocusFrame } from "@core/rendering/ImageFocusFrame";
 import { motion } from "motion/react";
 import type { DragEvent, MouseEvent, PointerEvent } from "react";
@@ -49,6 +50,11 @@ export function ZonelessActorPanelToken({
     event: PointerEvent<HTMLButtonElement>
   ) => void;
 }) {
+  const targeting = useRollableTargeting();
+  const picking = Boolean(targeting?.draft);
+  const targeted = Boolean(targeting?.draft?.targetIds.includes(actor.id));
+  const touchMultiSelect = useSelector((state: RootState) => state.interaction.touchMultiSelect);
+  const pointerBatch = useRef(false);
   const selected = selectedIds.includes(actor.id);
   const locating = useSelector((state: RootState) => (state.interaction.actorLocate?.actorId === actor.id && state.interaction.actorLocate.zoneless) || (state.interaction.entityFind?.selected?.kind === "actor" && state.interaction.entityFind.selected.id === actor.id));
   const preview = useSelector((state: RootState) => {
@@ -75,17 +81,26 @@ export function ZonelessActorPanelToken({
     <button
       ref={tokenRef}
       aria-label={actor.name}
-      aria-pressed={selected}
-      className={`group relative flex min-w-16 touch-none cursor-grab select-none flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 hover:bg-canvas active:cursor-grabbing ${
+      aria-pressed={picking ? targeted : selected}
+      className={`group relative flex min-w-16 touch-none select-none flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 hover:bg-canvas ${picking ? "rollable-targeting-cursor" : "cursor-grab active:cursor-grabbing"} ${
         selected ? "bg-canvas ring-2 ring-canvas-ink/30" : ""
       }`}
       draggable={false}
-      onClick={(event) => onSelect(actor.id, event)}
+      onClick={event => {
+        const batch = event.shiftKey || event.ctrlKey || (event.detail !== 0 && pointerBatch.current);
+        pointerBatch.current = false;
+        if (!picking) onSelect(actor.id, event);
+        else targeting?.pick(actor.id, batch ? "toggle" : "immediate");
+      }}
       onDragEnd={onDragEnd}
-      onDragStart={(event) => onDragStart(actor.id, event)}
-      onPointerDown={(event) => onPointerDown?.(actor.id, event)}
+      onDragStart={picking ? undefined : event => onDragStart(actor.id, event)}
+      onPointerDown={event => {
+        pointerBatch.current = event.button === 0 && (event.shiftKey || event.ctrlKey || (event.pointerType === "touch" && touchMultiSelect));
+        if (!picking) onPointerDown?.(actor.id, event);
+      }}
       type="button"
     >
+      {targeted ? <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-xl ring-2 ring-canvas-ink" /> : null}
       {highlight ? <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-xl border-2"
         style={{ borderColor: colors.outline, boxShadow: glow ? `0 0 8px ${colors.outline}` : undefined }} initial={false}
         animate={{ opacity: animationsDisabled || !glow ? 1 : [1, 0.35, 1] }} transition={{ duration: 1, repeat: animationsDisabled || !glow ? 0 : Infinity }} /> : null}

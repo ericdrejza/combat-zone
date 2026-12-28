@@ -1073,6 +1073,14 @@ these back into `AGENT.md` or `DESIGN.md`.
 
 ## Dice rolling and Actor Rollables (#35)
 
+- [x] #129. Damage and Healing Rollables in Status offer crosshair targeting on
+      the canvas and in the Zoneless panel. A plain Actor pick launches immediately.
+      Clicking a Zone or Engagement picks its Actors, and box selection picks
+      individual Actor tokens. Shift-click, Ctrl-click, and touch multi-select stage targets for
+      Space, Enter, or the checkmark.
+      Escape, right-click, and the X cancel. Picking preserves normal selection
+      and history, including when launching from compact Status or its popout.
+
 - [x] `/roll`, `/r`, and multiple inline rolls preserve the message and show each
       face, modifier effect, and total/count below it. Invalid messages remain in
       the composer and publish no partial results; worker limits terminate work.

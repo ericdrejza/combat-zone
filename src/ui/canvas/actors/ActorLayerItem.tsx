@@ -1,4 +1,4 @@
-import { memo, type MutableRefObject } from "react";
+import { memo, useState, type MutableRefObject } from "react";
 import type { ActorLayerProps } from "./ActorLayer";
 import { ActorTargetPreview } from "@ui/canvas/locator/ActorTargetPreview";
 import { usePlayerAudience, useSceneId } from '@ui/player_view/PlayerSceneSource';
@@ -28,6 +28,8 @@ type ActorItemProps = Pick<ActorLayerProps, 'activeToolId' | 'actorDrag' | 'enco
   name: string;
   projectionRotation?: number;
   selected: boolean;
+  rollableTargeting: boolean;
+  rollableTargeted: boolean;
   audioDropTargeted: boolean;
   surfaceZones: RootState['encounter']['present']['zones'];
   callbacks: MutableRefObject<ActorLayerProps>;
@@ -38,9 +40,10 @@ export const ActorLayerItem = memo(function ActorLayerItem({
   activeToolId = 'actor', actorDrag, liveDrag, encounter, backgroundLuminanceByZoneId,
   canvasBackgroundLuminance, showFactionOutlines, zoneActorTranslation,
   placement: { actor, incomingPoint: placementIncomingPoint, point, radius },
-  name, selected, audioDropTargeted, surfaceZones, callbacks, projectionRotation
+  name, selected, rollableTargeting, rollableTargeted, audioDropTargeted, surfaceZones, callbacks, projectionRotation
 }: ActorItemProps) {
   const player = usePlayerAudience();
+  const [pointerOver, setPointerOver] = useState(false);
   const clipPrefix = useSceneId('');
   const { animationsDisabled } = useMotionPreference();
   const readBackground = useActorBackgroundPixel();
@@ -104,6 +107,10 @@ export const ActorLayerItem = memo(function ActorLayerItem({
           className={`select-none ${cursor}`}
           data-entity-id={actor.id}
           data-entity-type="actor"
+          onPointerEnter={player ? undefined : event => {
+            if (event.pointerType !== "touch") setPointerOver(true);
+          }}
+          onPointerLeave={player ? undefined : () => setPointerOver(false)}
           onMouseEnter={
             activeToolId === "zone"
               ? undefined
@@ -167,6 +174,9 @@ export const ActorLayerItem = memo(function ActorLayerItem({
             transition={actorTransition}
           />}
           </ActorTrim>
+          {rollableTargeting && !hidden && (pointerOver || rollableTargeted) ? <ActorTargetPreview
+            actorId={actor.id} radius={radius} color={colors.outline}
+            rectangle={actor.shape === "rectangle"} active pulse={false} glow={rollableTargeted} /> : null}
           {!player ? <ActorTargetPreview actorId={actor.id} radius={radius} color={colors.outline} rectangle={actor.shape === "rectangle"} /> : null}
         </ActorDragMotionGroup>
       )}

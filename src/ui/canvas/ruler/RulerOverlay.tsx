@@ -26,7 +26,8 @@ import { useRulerInteraction } from './useRulerInteraction';
 import { RulerContextWheel } from './RulerContextWheel';
 
 /** Locked artifacts stay in the overlay layer across tools; only editable points accept drags. */
-export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag, zoneActorTranslation }: {
+export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag, zoneActorTranslation, targeting = false }: {
+  targeting?: boolean;
   encounter: EncounterState; hitTarget?: SVGGElement | null; placements?: ActorRenderPlacement[];
   actorDrag?: ActorDragState | null; zoneActorTranslation?: ActorPlacementTranslation | null;
 }) {
@@ -38,8 +39,8 @@ export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag,
   const editingRulerId = editingRuler?.id ?? null;
   const active = activeToolId === 'ruler', { preferences } = useMovementPreferences();
   const { preferences: canvas } = useCanvasPreferences();
-  useRulerShortcuts(active, options, isSquareTopology(encounter.grid.type));
-  const interaction = useRulerInteraction({ encounter, active, options, draft, editingId: editingRulerId });
+  useRulerShortcuts(active && !targeting, options, isSquareTopology(encounter.grid.type));
+  const interaction = useRulerInteraction({ encounter, active: active && !targeting, options, draft, editingId: editingRulerId });
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const close = useCallback(() => { setMenu(null); dispatch(setRulerAppearancePreview(null)); }, [dispatch]);
   useEffect(() => { if (!active) close(); }, [active, close]);
@@ -66,7 +67,7 @@ export function RulerOverlay({ encounter, hitTarget, placements = [], actorDrag,
   }
   if (!active && !lockedRulers.length) return null;
   return <>
-    <PlayerSceneSource layer="rulers" scene={<CanvasCropLayer clip={getEncounterCanvasClip(encounter)?.grid} canvasSize={encounter.canvasSize}><g aria-label="Ruler measurement" className="text-canvas-ink">
+    <PlayerSceneSource layer="rulers" scene={<CanvasCropLayer clip={getEncounterCanvasClip(encounter)?.grid} canvasSize={encounter.canvasSize}><g aria-label="Ruler measurement" className={`text-canvas-ink ${targeting ? "pointer-events-none [&_*]:!pointer-events-none" : ""}`}>
       {active ? <EditorSceneOnly><rect aria-label="Ruler drawing surface" width={encounter.canvasSize.width} height={encounter.canvasSize.height} fill="transparent" style={{ touchAction: 'none' }} className="cursor-crosshair"
         {...interaction.canvas} onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} /></EditorSceneOnly> : null}
       {lockedRulers.filter(ruler => ruler.id !== editingRulerId).map(ruler => <g key={ruler.id} data-ruler-id={ruler.id} style={appearancePreview?.encounterId === encounter.id && appearancePreview.id === ruler.id

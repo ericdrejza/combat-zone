@@ -1,3 +1,4 @@
+import { ROLLABLE_TARGETING_FOCUS_EVENT } from "@ui/dice/RollableTargetingProvider";
 import { AnimatePresence, motion } from "motion/react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -136,6 +137,16 @@ export function CompactPanelLauncher({
     window.addEventListener(COMPACT_CANVAS_TRANSFER_EVENT, closeForCanvasTransfer);
     return () => window.removeEventListener(COMPACT_CANVAS_TRANSFER_EVENT, closeForCanvasTransfer);
   }, [closeMenu, setDrawer]);
+
+  useEffect(() => {
+    function exposeCanvas() {
+      closeMenu();
+      setDrawerOpen(false);
+      onDrawerChange?.(false);
+    }
+    window.addEventListener(ROLLABLE_TARGETING_FOCUS_EVENT, exposeCanvas);
+    return () => window.removeEventListener(ROLLABLE_TARGETING_FOCUS_EVENT, exposeCanvas);
+  }, [closeMenu, onDrawerChange]);
 
   function openMenuWithFocus() {
     if (menuOpen) {

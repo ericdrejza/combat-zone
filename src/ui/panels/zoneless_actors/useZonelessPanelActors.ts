@@ -1,3 +1,4 @@
+import { useRollableTargeting } from "@ui/dice/RollableTargetingProvider";
 import { useEffect, useMemo, useRef } from "react";
 import type { DragEvent, MouseEvent, PointerEvent } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -22,7 +23,8 @@ export function useZonelessPanelActors() {
   const suppressClickRef = useRef(false);
   const zonelessActors = useMemo(() => getZonelessActors(actors, zoneLocked), [actors, zoneLocked]);
   const groups = useMemo(() => getGroupedActors(zonelessActors), [zonelessActors]);
-  const canSelect = ["actor", "select", "grid"].includes(activeTool);
+  const targetingActive = Boolean(useRollableTargeting()?.draft);
+  const canSelect = !targetingActive && ["actor", "select", "grid"].includes(activeTool);
   const selectedIds = selection.selectedEntityType === "actor" ? selection.selectedIds : [];
   const transferIds = (id: string) => selectedIds.includes(id)
     ? zonelessActors.filter(actor => selectedIds.includes(actor.id)).map(actor => actor.id)
@@ -86,7 +88,7 @@ export function useZonelessPanelActors() {
   }
 
   return {
-    zonelessActors, groups, selectedIds, canSelect, selectActors,
+    zonelessActors, groups, selectedIds, canSelect, targetingActive, selectActors,
     handleSelect, handleDragStart, handleDragEnd, startPointerTransfer
   };
 }

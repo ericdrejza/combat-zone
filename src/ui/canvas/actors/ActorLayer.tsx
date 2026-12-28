@@ -1,3 +1,4 @@
+import { useRollableTargeting } from "@ui/dice/RollableTargetingProvider";
 import { useRef } from 'react';
 import { useCanvasPreferences } from '@ui/canvas_preferences/useCanvasPreferences';
 import { usePlayerAudience } from '@ui/player_view/PlayerSceneSource';
@@ -43,6 +44,7 @@ export function ActorLayer(props: ActorLayerProps) {
     showFactionOutlines, surfaceZones = encounter.zones, zoneActorTranslation = null
   } = props;
   const player = usePlayerAudience();
+  const targeting = useRollableTargeting()?.draft;
   const { preferences } = useCanvasPreferences();
   const projectionRotation = encounter.grid.type === 'isometric' && preferences.projectIsometricTokens
     ? encounter.grid.rotation : undefined;
@@ -61,6 +63,8 @@ export function ActorLayer(props: ActorLayerProps) {
       zoneActorTranslation={zoneActorTranslation?.zoneId === actor.currentZoneId ? zoneActorTranslation : null}
       name={previewedName(namePreview, encounter.id, 'actor', actor.id, actor.name)}
       selected={!player && selection.selectedEntityType === 'actor' && selection.selectedIds.includes(actor.id)}
+      rollableTargeting={!player && Boolean(targeting)}
+      rollableTargeted={!player && Boolean(targeting?.targetIds.includes(actor.id))}
       audioDropTargeted={audioDropActorId === actor.id}
       backgroundLuminanceByZoneId={backgroundLuminanceByZoneId}
       canvasBackgroundLuminance={canvasBackgroundLuminance}

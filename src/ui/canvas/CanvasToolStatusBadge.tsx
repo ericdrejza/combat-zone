@@ -1,8 +1,10 @@
+import { useRollableTargeting } from "@ui/dice/RollableTargetingProvider";
+import { RollableTargetingTip } from "@ui/dice/RollableTargetingTip";
 import { useSelector } from "react-redux";
 import type { RootState } from "@store/store";
 import { useRulerToolHint } from './ruler/useRulerToolHint';
 type CanvasToolStatusBadgeProps = {
-  belowHistoryControls?: boolean;
+  compact?: boolean;
   movementSummary?: string;
   actorNames: string[];
   activeToolId: string;
@@ -12,7 +14,7 @@ type CanvasToolStatusBadgeProps = {
 };
 
 export function CanvasToolStatusBadge({
-  belowHistoryControls = false,
+  compact = false,
   movementSummary,
   actorNames,
   activeToolId,
@@ -20,6 +22,7 @@ export function CanvasToolStatusBadge({
   zoneStatuses,
   zoneShapeMode
 }: CanvasToolStatusBadgeProps) {
+  const targeting = Boolean(useRollableTargeting()?.draft);
   const audioSourceName = useSelector((state: RootState) => {
     const brush = state.interaction.audioPaintBrush;
     if (!brush) return null;
@@ -53,11 +56,11 @@ export function CanvasToolStatusBadge({
     (activeToolId === "zone" ? `Zone shape: ${zoneShapeMode}` : null);
 
   return (
-    <div hidden={info == null} role={locatingName ? "status" : undefined} className={`pointer-events-none absolute left-4 ${locatingName ? "z-50" : ""}
-      ${belowHistoryControls ? "top-16" : "top-4"} max-h-[30%] max-w-[calc(100%-2rem)] overflow-y-auto break-words rounded-xl border border-canvas-line bg-canvas-panel/90
-      mr-4 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-canvas-muted`}
+    <div hidden={!targeting && info == null} role={!targeting && locatingName ? "status" : undefined} className={`relative ${targeting ? "pointer-events-auto z-30" : "pointer-events-none"} ${locatingName ? "z-50" : ""}
+      max-h-full min-w-0 overflow-y-auto break-words rounded-xl border border-canvas-line bg-canvas-panel/90 ${compact ? "min-h-10 content-center" : ""}
+      px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-canvas-muted`}
     >
-      {info}
+      {targeting ? <RollableTargetingTip /> : info}
     </div>
   );
 }

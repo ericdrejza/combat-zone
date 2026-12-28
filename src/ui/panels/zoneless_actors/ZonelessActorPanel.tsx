@@ -31,7 +31,7 @@ export function ZonelessActorPanel({
   onActorCreationDrop,
   visible = true
 }: ZonelessActorPanelProps) {
-  const { zonelessActors, groups: groupedActors, selectedIds, canSelect, selectActors,
+  const { zonelessActors, groups: groupedActors, selectedIds, canSelect, targetingActive, selectActors,
     handleSelect, handleDragStart, handleDragEnd, startPointerTransfer } = useZonelessPanelActors();
   const { zonelessHeaderClickExpansion } = useInterfacePreferences();
   const { animationsDisabled } = useMotionPreference();
@@ -54,7 +54,7 @@ export function ZonelessActorPanel({
           : "rounded-lg"
       } ${
         isActorDragActive ? "border-canvas-ink ring-2 ring-canvas-ink/20" : ""
-      } ${isResizing ? "select-none" : ""}`}
+      } ${isResizing ? "select-none" : ""} ${targetingActive ? "rollable-targeting-panel" : ""}`}
       data-drop-target="zoneless-actors"
       onPointerEnter={event => { if (event.pointerType !== "touch") setHovered(true); }}
       onPointerLeave={() => setHovered(false)}

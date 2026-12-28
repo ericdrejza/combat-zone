@@ -1,3 +1,4 @@
+import { RollableTargetingTip } from "@ui/dice/RollableTargetingTip";
 import { useZonelessActorDropHandlers } from "./zonelessActorDropHandlers";
 import { GroupByFactionButton } from "./GroupByFactionButton";
 import { useState } from "react";
@@ -29,6 +30,7 @@ export function CompactZonelessActorPanel() {
   return (
     <div className="min-h-full space-y-3" data-drop-target="zoneless-actors"
       onDragOver={handleActorCreationDragOverZoneless} onDrop={handleActorCreationDropToZoneless}>
+      <RollableTargetingTip compact />
       <div className="flex items-center gap-2">
         <SelectAllZonelessButton disabled={!canSelect || !zonelessActors.length} onSelect={() => selectActors(zonelessActors)} />
         <GroupByFactionButton grouped={groupByFaction} onChange={setGroupByFaction} />

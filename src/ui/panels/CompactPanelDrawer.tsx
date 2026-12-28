@@ -1,3 +1,4 @@
+import { useRollableTargeting } from "@ui/dice/RollableTargetingProvider";
 import { motion } from "motion/react";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -17,11 +18,14 @@ export function CompactPanelDrawer({
   renderPanelContent,
   renderPanelHeaderActions
 }: CompactPanelDrawerProps) {
+  const targeting = useRollableTargeting()?.draft;
+  const zoneless = panel.id === "zoneless";
   return (
     <motion.aside
       aria-label={`${panel.title} panel`}
       aria-modal="true"
-      className="pointer-events-auto absolute inset-y-0 right-0 isolate flex w-[min(24rem,calc(100vw-3.5rem))] max-w-[24rem] flex-col border-l border-canvas-line bg-canvas-panel shadow-2xl pb-[4.5rem]"
+      data-rollable-targeting-drawer={zoneless || undefined}
+      className={`pointer-events-auto absolute inset-y-0 right-0 isolate flex w-[min(24rem,calc(100vw-3.5rem))] max-w-[24rem] flex-col border-l border-canvas-line bg-canvas-panel shadow-2xl pb-[4.5rem] ${zoneless && targeting ? "rollable-targeting-panel" : ""}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

@@ -14,6 +14,7 @@ import { DIRECT_MANIPULATION_TRANSITION } from "./canvasMotion";
 
 type CanvasOverlaysProps = {
   boxSelection: LocalBoxSelectionState | null;
+  boxSelectionLabel?: string;
   polygonDraftColor: string;
   shapeDraft: ShapeDraftState | null;
   zoneDraftPoints: LayoutPoint[];
@@ -22,6 +23,7 @@ type CanvasOverlaysProps = {
 
 export function CanvasOverlays({
   boxSelection,
+  boxSelectionLabel = "Zone box selection",
   polygonDraftColor,
   shapeDraft,
   zoneDraftPoints,
@@ -93,7 +95,8 @@ export function CanvasOverlays({
     boxSelectionBounds ? (
       <motion.rect
         key="zone-box-selection"
-        aria-label="Zone box selection"
+        aria-label={boxSelectionLabel}
+        pointerEvents="none"
         animate={{
           height: boxSelectionBounds.height,
           strokeDasharray: "6 6",

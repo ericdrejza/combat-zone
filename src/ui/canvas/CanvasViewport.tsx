@@ -1,3 +1,4 @@
+import { useRollableTargeting } from "@ui/dice/RollableTargetingProvider";
 import {
   type MouseEvent,
   type PointerEvent,
@@ -27,6 +28,7 @@ type CanvasViewportProps = PropsWithChildren<{
 
 export function CanvasViewport({ canvasSize, children }: CanvasViewportProps) {
   const viewport = useCanvasViewport();
+  const targeting = useRollableTargeting();
   const { ctrlWheelZoomEnabled } = useKeybinds();
   const elementRef = useRef<HTMLDivElement | null>(null);
   const panStartRef = useRef<PanStart | null>(null);
@@ -142,10 +144,15 @@ export function CanvasViewport({ canvasSize, children }: CanvasViewportProps) {
       pendingContextMenu.current = pannedRef.current ? null : event.nativeEvent;
       return;
     }
-    if (!pannedRef.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    pannedRef.current = false;
+    if (pannedRef.current) {
+      event.preventDefault();
+      event.stopPropagation();
+      pannedRef.current = false;
+    } else if (targeting?.draft) {
+      event.preventDefault();
+      event.stopPropagation();
+      targeting.cancel();
+    }
   }
 
   function handleWheel(event: WheelEvent<HTMLDivElement>) {
@@ -176,7 +183,7 @@ export function CanvasViewport({ canvasSize, children }: CanvasViewportProps) {
       ref={setViewportRef}
       aria-label="Canvas viewport"
       className={`scrollbar-hidden h-full w-full overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-canvas-ink ${
-        panStartRef.current ? "cursor-grabbing" : ""
+        targeting?.draft ? "rollable-targeting-cursor" : panStartRef.current ? "cursor-grabbing" : ""
       }`}
       data-canvas-zoom={viewport.zoom}
       onContextMenuCapture={handleContextMenu}

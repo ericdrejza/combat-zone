@@ -1,8 +1,11 @@
 # Canvas layout and panels
 
+Positive/Confirm/Affirm type buttons should always be on the right.
+
 ### 7.1 Canvas Layout
 
 - [Toolbar] [Left Panel] [Canvas] [Right Panel] [Bottom Status / Initiative / Log]
+- On compact screens, the canvas hint sits to the right of Undo and Redo with a gap between the controls and the hint. Its minimum height matches the buttons, and the hint grows when its text wraps.
 
 - Panels:
 

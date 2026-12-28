@@ -1,3 +1,4 @@
+import { useRollableTargetingGestures } from "./handlers/useRollableTargetingGestures";
 import type { CanvasWorkspaceProps } from './canvasWorkspaceTypes';
 import { FocusLightLayer } from './focus/FocusLightLayer';
 import { useFocusSurface } from './focus/useFocusSurface';
@@ -127,6 +128,7 @@ export function CanvasWorkspace({
     event.stopPropagation();
     return true;
   }
+  const targeting = useRollableTargetingGestures(actorRenderPlacements, zoneActorTranslation, allowsPoint);
   useFocusSurface(canvasRef, (point, element) => {
     const mapped = canvasFocusPoint(point, element);
     return mapped && allowsPoint(mapped) ? mapped : null;
@@ -136,34 +138,44 @@ export function CanvasWorkspace({
       <motion.svg
         aria-label="SVG encounter workspace"
         data-focus-surface
-        className={`h-full min-h-0 w-full ${backgroundGridClip ? 'bg-canvas' : 'bg-canvas-panel'}${paintCursorClass}`}
+        className={`h-full min-h-0 w-full ${backgroundGridClip ? 'bg-canvas' : 'bg-canvas-panel'}${targeting.active ? ' rollable-targeting-cursor' : paintCursorClass}`}
         ref={(svg) => {
           canvasRef.current = svg;
         }}
         onClickCapture={event => {
-          if (rejectClippedEvent(event)) return;
+          if (targeting.click(event) || rejectClippedEvent(event)) return;
           if (colorSampler.active) { colorSampler.captureClick(event); return; }
           if (calibrating) { event.stopPropagation(); dispatch(addGridCalibrationPoint(toSvgPoint(event, event.currentTarget))); }
         }}
         onClick={handleCanvasClick}
         onContextMenuCapture={rejectClippedEvent}
         onContextMenu={event => { if (colorSampler.captureContextMenu(event)) return; if (calibrating) { event.preventDefault(); dispatch(removeGridCalibrationPoint()); } else handleCanvasContextMenu(event); }}
-        onMouseDownCapture={event => { if (!rejectClippedEvent(event)) colorSampler.captureDown(event); }}
-        onPointerDownCapture={event => { if (!rejectClippedEvent(event)) colorSampler.captureDown(event); }}
+        onMouseDownCapture={event => {
+          if (targeting.active && event.button === 0) { event.preventDefault(); event.stopPropagation(); }
+          else if (!rejectClippedEvent(event)) colorSampler.captureDown(event);
+        }}
+        onPointerDownCapture={event => {
+          targeting.down(event);
+          if (!targeting.active && !rejectClippedEvent(event)) colorSampler.captureDown(event);
+        }}
+        onPointerMoveCapture={targeting.move}
+        onPointerUpCapture={targeting.up}
+        onPointerCancelCapture={targeting.pointerCancel}
         // SVG zones and Motion-managed children can intercept native drag
         // events. Capture keeps the canvas the authoritative drop surface.
         onDragEnterCapture={event => { if (!rejectClippedEvent(event)) handleCanvasDragOver(event); else event.dataTransfer.dropEffect = 'none'; }}
         onDragOverCapture={event => { if (!rejectClippedEvent(event)) handleCanvasDragOver(event); else event.dataTransfer.dropEffect = 'none'; }}
         onDropCapture={event => { if (!rejectClippedEvent(event)) handleCanvasDrop(event); }}
-        onDoubleClickCapture={rejectClippedEvent}
+        onDoubleClickCapture={event => { if (!targeting.doubleClick(event)) rejectClippedEvent(event); }}
         onDoubleClick={handleCanvasDoubleClick}
         onMouseDown={calibrating ? undefined : handleCanvasMouseDown}
         onMouseMove={event => {
+          if (targeting.active) return;
           if (rejectClippedEvent(event)) { if (tracing) setTracerPointer(null); return; }
           if (tracing) setTracerPointer(toSvgPoint(event, event.currentTarget));
           handleCanvasMouseMove(event);
         }}
-        onMouseUp={handleCanvasMouseUp}
+        onMouseUp={targeting.active ? undefined : handleCanvasMouseUp}
         onPointerDown={(event) => {
           if (!calibrating && event.pointerType !== "mouse") {
             handleCanvasMouseDown(event);
@@ -234,7 +246,7 @@ export function CanvasWorkspace({
             {layer.id === "actors" ? (
               <g
                 className={
-                  activeToolId === "zone" ? "pointer-events-none" : undefined
+                  activeToolId === "zone" && !targeting.active ? "pointer-events-none" : undefined
                 }
               >
                 <EditorSceneOnly><g ref={setRulerHitTarget} aria-label="Ruler hit targets" className="outline-none" /></EditorSceneOnly>
@@ -262,7 +274,8 @@ export function CanvasWorkspace({
             ) : null}
             {layer.id === "uiOverlays" ? (
               <EditorSceneOnly><CanvasOverlays
-                boxSelection={boxSelection}
+                boxSelection={targeting.active ? targeting.box : boxSelection}
+                boxSelectionLabel={targeting.active ? "Rollable target box" : undefined}
                 polygonDraftColor={polygonDraftColor}
                 shapeDraft={shapeDraft}
                 zoneDraftPoints={zoneDraftPoints}
@@ -276,7 +289,7 @@ export function CanvasWorkspace({
           {tracerPreview ? <polyline data-cell-tracer-preview points={tracerPreview.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke={polygonDraftColor} strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" /> : null}
           {keyboardOverlay}
         </CanvasCropLayer>
-        <RulerOverlay encounter={encounter} hitTarget={rulerHitTarget} placements={actorRenderPlacements} actorDrag={actorDrag} zoneActorTranslation={zoneActorTranslation} />
+        <RulerOverlay targeting={targeting.active} encounter={encounter} hitTarget={rulerHitTarget} placements={actorRenderPlacements} actorDrag={actorDrag} zoneActorTranslation={zoneActorTranslation} />
         <CanvasCropLayer clip={backgroundGridClip?.grid} canvasSize={encounter.canvasSize}><FocusLightLayer /></CanvasCropLayer>
         {audioDropTarget === "encounter" ? <rect
           aria-hidden="true"

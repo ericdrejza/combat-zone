@@ -507,6 +507,8 @@ Implementation plan: [Focus light](plans/focus_light.md).
 
 ## Dice rolling and Actor Rollables (#35)
 
+- [x] #129. Target Damage and Healing Rollables from the canvas or Zoneless panel,
+      with batch confirmation and cancellation.
 - [x] Suggest spaced entity/Rollable names from compact unquoted reference
       fragments while keeping sent-reference resolution strict.
 

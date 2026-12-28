@@ -1,0 +1,10 @@
+.rollable-targeting-panel,
+.rollable-targeting-cursor,
+svg.rollable-targeting-cursor * {
+  cursor: url("@assets/images/crosshair_cursor.svg") 12 12, crosshair !important;
+}
+
+/* Backgrounds inherit the targeting cursor, while controls can set their own cursor. */
+:where(.rollable-targeting-panel) :where(button, a[href], input, select, textarea, summary, [role="button"], [role="switch"]):not(:where(.rollable-targeting-cursor)) {
+  cursor: auto;
+}

@@ -29,6 +29,7 @@ import { CanvasViewportProvider } from "./canvas/CanvasViewportContext";
 import type { DockPanelDefinition, DockSide, DropTarget } from "./panels/PanelsShell";
 import { LibraryPanel, LibraryPanelHeaderActions } from "./panels/LibraryPanel";
 import { LogPanel, LogPanelHeaderActions } from "./panels/LogPanel";
+import { RollableTargetingProvider } from "./dice/RollableTargetingProvider";
 import { ChatReferenceShortcutProvider } from "./dice/ChatReferenceShortcutProvider";
 import { InitiativePanel } from "./panels/InitiativePanel";
 import { InitiativePopoutProvider } from "./panels/initiative/InitiativePopoutProvider";
@@ -528,6 +529,7 @@ function AppContent() {
         });
       }} />
       <InitiativePopoutProvider>
+      <RollableTargetingProvider>
       <StatusPopoutProvider>
       <PlayerWorkspace>
       <Toolbar
@@ -644,6 +646,7 @@ function AppContent() {
         <EncounterRenameDialog onClose={() => setEncounterRenameOpen(false)} />
       ) : null}
       </StatusPopoutProvider>
+      </RollableTargetingProvider>
       </InitiativePopoutProvider>
       </ZoneResizeApprovalProvider>
       </PlayerViewProvider></FocusLightProvider>

@@ -66,6 +66,10 @@ interaction rules from §5.2–§5.5. Toolbar presentation is in
   - Multi-select supported
   - Familiar modifier keys (Shift, Ctrl, Box select)
 
+### Actor target outlines
+
+Use the Actor’s faction outline color for an editor-only targeting preview. The outline is rectangular for rectangular tokens and round for other token shapes. In a pointing interaction, show a steady outline while the cursor hovers an eligible Actor. Add a glow to that same outline when the Actor joins the pending target selection. The selected variant remains visible after the cursor leaves. Deselecting an Actor removes the glow immediately and restores the steady outline if the cursor is still over the Actor. It uses the faction color and a white halo for contrast. Both variants follow the rendered token and leave its hit area unchanged.
+
 ### Find and locate entities
 
   - Ctrl+F opens Find on the GM canvas with a search field and a close control. The canvas dims and case-insensitive substring matches for named Actors, Zones and locked Ruler artifacts remain uncovered, including Actor resource bars, conditions, token labels and ruler measurement captions. The preselected suggestion has a steady outline; hovering or focusing a suggestion gives its entity a glowing outline. Choosing a suggestion completes the field, highlights only that entity, and pans to its location while preserving zoom. Returning focus to the search field restores matching suggestions and their previews without another pan. Repeating Ctrl+F focuses the field and selects its current text. Unplaced Actors are revealed in the Zoneless Actors panel. Enter selects the located entity, switching to Select if the current tool cannot select an Actor or Zone. For Ruler artifacts, Enter or clicking the located artifact opens its saved Properties target. A different unfinished ruler measurement remains active and the located artifact stays highlighted until that measurement is finished. Selecting any entity, pressing Escape, or using the close control ends Find. The active tool and ordinary canvas interactions remain available throughout Find, which is session-only and does not change encounter history.

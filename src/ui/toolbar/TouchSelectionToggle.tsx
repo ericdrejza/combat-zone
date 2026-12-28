@@ -1,3 +1,4 @@
+import { useRollableTargeting } from "@ui/dice/RollableTargetingProvider";
 import { ListPlus } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -12,6 +13,7 @@ type TouchSelectionToggleProps = {
 
 /** Touch modifier for toggling selection without a keyboard. */
 export function TouchSelectionToggle({ toolId }: TouchSelectionToggleProps) {
+  const targeting = useRollableTargeting();
   const dispatch = useDispatch();
   const enabled = useSelector(
     (state: RootState) => state.interaction.touchMultiSelect
@@ -22,18 +24,19 @@ export function TouchSelectionToggle({ toolId }: TouchSelectionToggleProps) {
       : false
   );
 
-  if (!selectable || toolId === "ruler") {
+  if (!targeting?.draft && (!selectable || toolId === "ruler")) {
     return null;
   }
 
   return (
     <TouchTooltip label="Touch multi-select">
       <button
+        data-rollable-targeting-control
         aria-checked={enabled}
         aria-label="Touch multi-select"
-        className={`flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full border p-2 shadow-sm transition ${
+        className={`flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full border p-2 shadow-sm focus-visible:ring-2 focus-visible:ring-canvas-ink ${
           enabled
-            ? "border-canvas-ink bg-canvas-ink text-canvas-on-ink"
+            ? "border-canvas-ink bg-canvas-ink text-canvas-on-ink hover:bg-canvas-ink/80"
             : "border-canvas-line bg-canvas-surface text-canvas-ink hover:bg-canvas"
         }`}
         onClick={() => dispatch(setTouchMultiSelect(!enabled))}
