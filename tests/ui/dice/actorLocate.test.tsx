@@ -101,8 +101,7 @@ it("reveals an unplaced target in the Zoneless panel and restores the same check
   fireEvent.click(within(dialog).getByRole("button", { name: "Locate Guard" }));
   expect(store.getState().interaction.actorLocate).toEqual({ actorId: "b", zoneless: true });
   expect(screen.queryByRole("dialog", { name: "Check result: 16" })).not.toBeInTheDocument();
-  const panelToken = await screen.findByRole("button", { name: "Guard" });
-  expect(panelToken).toHaveAttribute("aria-pressed", "false");
+  const panelToken = await screen.findByRole("button", { name: "Guard", pressed: false });
   fireEvent.click(panelToken);
   expect(screen.getByRole("dialog", { name: "Check result: 16" })).toBe(dialog);
   expect(store.getState().interaction.actorLocate).toBeNull();

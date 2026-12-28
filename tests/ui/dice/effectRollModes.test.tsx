@@ -49,7 +49,7 @@ it('rerolls one die in an applied effect without changing its prior application 
   fireEvent.click(apply.getByRole('button', { name: 'Close' }));
   const before = store.getState().encounter.present;
   const effect = within(screen.getAllByRole('region', { name: 'Roll result: 2d6+3' })[0]);
-  expect(effect.getByText('Effect')).toBeInTheDocument();
+  expect(effect.getByText('Effect · Damage')).toBeInTheDocument();
   fireEvent.click(effect.getByRole('button', { name: /d6: 4, rerolled.*click to restore/i }));
   await waitFor(() => expect(last().rolls![0].node.value).toBe(11));
   expect(last().rolls![0].id).toBe(original[0].id);
@@ -305,7 +305,7 @@ it.each(['raw', 'effect'] as const)('keeps target rerolls available after repeat
   const after = store.getState().encounter.present;
   expect(after.rollApplications.allIds).toHaveLength(3);
   expect(after.rollApplications.byId[after.rollApplications.allIds.at(-1)!]).toMatchObject({ resultId: next.id, actorId: 'c' });
-  expect(screen.getByText(raw ? 'Previous result' : 'Previous effect')).toBeInTheDocument();
+  expect(screen.getByText(raw ? 'Previous result' : /^Previous effect\b/)).toBeInTheDocument();
   act(() => store.dispatch(undoEncounterChange()));
   expect(store.getState().encounter.present.rollApplications).toEqual(before.rollApplications);
   act(() => store.dispatch(redoEncounterChange()));

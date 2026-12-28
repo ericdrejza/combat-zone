@@ -5,7 +5,8 @@ import { DiceTotal } from "@ui/dice/DiceTotal";
 
 it('shows label sums on hover and removes the tooltip on leave', () => {
   render(<DiceTotal result={evaluateDice('2[Fire]+4[Fire]+3[Cold]', () => .5)} />);
-  const total = screen.getByText('Total: 9');
+  const total = screen.getByRole('paragraph');
+  expect(total).toHaveTextContent('Total: 9');
   expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   fireEvent.mouseEnter(total);
   const tooltip = screen.getByRole('tooltip');
@@ -16,7 +17,8 @@ it('shows label sums on hover and removes the tooltip on leave', () => {
 });
 it('exposes Other via keyboard focus and dismisses with Escape or blur', () => {
   render(<DiceTotal result={evaluateDice('d6[Fire]+3', () => .5)} />);
-  const total = screen.getByText('Total: 7');
+  const total = screen.getByRole('paragraph');
+  expect(total).toHaveTextContent('Total: 7');
   fireEvent.focus(total);
   expect(screen.getByRole('tooltip')).toHaveTextContent('Other:3');
   fireEvent.keyDown(total, { key: 'Escape' });
@@ -26,13 +28,13 @@ it('exposes Other via keyboard focus and dismisses with Escape or blur', () => {
 });
 it('shows final contributions instead of listing a multiplier as Other', () => {
   render(<DiceTotal result={evaluateDice('(2[Fire]+3[Cold])*2', () => .5)} />);
-  fireEvent.mouseEnter(screen.getByText('Total: 10'));
+  fireEvent.mouseEnter(screen.getByRole('paragraph'));
   expect(screen.getByRole('tooltip')).toHaveTextContent('Fire:4Cold:6');
   expect(screen.getByRole('tooltip')).not.toHaveTextContent('Other');
 });
 it.each(['d6+3', 'd6[Fire]', 'd6[Fire]+d4[Fire]'])('does not show a tooltip for %s', formula => {
   render(<DiceTotal result={evaluateDice(formula, () => .5)} />);
-  const total = screen.getByText(/^Total:/);
+  const total = screen.getByRole('paragraph');
   fireEvent.mouseEnter(total);
   expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   expect(total).not.toHaveAttribute('tabindex');

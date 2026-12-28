@@ -1246,9 +1246,10 @@ these back into `AGENT.md` or `DESIGN.md`.
       field spacing is consistent. Counter/Clock add uses the Edit dialog,
       including encounter-owned Clocks, preserving atomic saves and undo/redo.
 
-- [x] Roll totals and Apply controls share a line when space permits and wrap
-      when needed. Results omit enclosing parentheses around the whole expression
-      while retaining nested arithmetic and function-call grouping.
+- [x] Log roll labels and outcomes share a header that wraps when needed.
+      The formula and dice follow in order, with available Apply controls
+      aligned with the bottom of the dice. Results omit enclosing parentheses around the
+      whole expression while retaining nested arithmetic and function-call grouping.
 
 - [x] `/rr formula count` independently rolls 1–20 times, supports parenthesized
       formulas, and rejects invalid batches atomically. Rolled cards expose a
@@ -1256,8 +1257,8 @@ these back into `AGENT.md` or `DESIGN.md`.
       it creates a new card using current references/definitions and preserves
       old results and applications. Rollable replays retain the source Actor ID
       after renaming, including when another Actor uses the former name.
-      Damage precedes Healing, and Apply controls
-      justify opposite totals. Basic guide examples omit caps; Extra roll limits
+      Damage precedes Healing when both Apply controls are shown.
+      Basic guide examples omit caps; Extra roll limits
       retains the cap explanation and examples.
 
 - [x] Eligible empirical dice offer individual rerolls with RefreshCw hover and
@@ -1271,6 +1272,11 @@ these back into `AGENT.md` or `DESIGN.md`.
       Log roll sections identify Check and Effect, retaining superseded applied
       effects as previous records.
       Result formula rows remain below the header and wrap when necessary.
+
+- [x] Targeted Log rolls with a check group each Actor's check and effect in
+      target order under one clickable Actor reference. Dice and controls stay
+      visible. Shared rolls have a single full result with labeled totals in
+      the applicable target stacks. Failures show No effect after resolution.
 
 - [x] Application dialogs show uniform-size tokens with names below and selected
       checks over the token area. A header UsersRound toggle controls faction

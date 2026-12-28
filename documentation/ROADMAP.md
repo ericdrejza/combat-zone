@@ -633,6 +633,8 @@ Implementation plan: [Focus light](plans/focus_light.md).
 - [x] Retain and restore previous die faces, identify Check and Effect Log
       sections, reopen resolved checks, preserve applied effects and receipts,
       and exclude dice-dependent count and size pools from individual rerolls.
+- [x] Stack Log checks and effects by target, with one full result per shared roll.
+- [x] Align Log roll labels with their outcomes and group the formula and dice below.
 - [x] Highlight committed check decisions, pulse the focused uncommitted choice,
       review saved target formulas, and focus the singular/plural resolve action
       when keyboard adjudication is complete.
