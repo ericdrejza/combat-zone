@@ -542,10 +542,21 @@ Implementation plan: [Focus light](plans/focus_light.md).
 - [x] Refine chat completion with saved-caret four-way keyboard navigation,
       toolbar entity icons, an editor-anchored Send button, initiative/selection
       priorities for bare references, and tool-aware canvas reference picking.
+- [x] Build ordered Log target lists through canvas batch selection, Zone
+      double-clicks, and Engagement picks, preserving Actor identities and
+      removing deselected Actors.
 
 - [x] Initially highlight the first match for every Log suggestion, including
       slash commands and Actor Rollables, preview its remaining text
       inline, and support sent-reference outline previews and tool-aware selection.
+
+- [x] Make Check and Effect target labels Actor references with crosshair icons,
+      and offer Tab-only inline target-arrow completion in the Log draft.
+
+- [x] Include the crosshair in the target reference, center Log resolution
+      controls, and use the available height for the Log tab. Show faction
+      colors and parent scope underlines, style valid items in open reference
+      lists, and retain suggestion navigation when adding spaces.
 - [x] Stabilize Log completion by updating the draft and suffix in the same render
       and retaining a matching suggestion while typing or deleting its prefix.
 - [x] Recall unique own single-line messages with Up/Down, preserving draft/caret,

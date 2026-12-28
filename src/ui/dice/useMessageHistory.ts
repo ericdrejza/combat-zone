@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useSelector } from "react-redux";
 import type { RootState } from "@store/store";
 import { LOCAL_CHAT_SENDER_ID } from "@core/chat/types";
@@ -10,8 +10,8 @@ export type MessageDraft = {
   start: number; end: number; direction: "forward" | "backward" | "none";
 };
 /** Recalled edits are session-only; sent messages and encounter history remain untouched. */
-export function useMessageHistory({ inputRef, bindings, enabled, onRestore }: {
-  inputRef: RefObject<HTMLTextAreaElement>; bindings: Record<string, string>; enabled: boolean;
+export function useMessageHistory({ bindings, enabled, onRestore }: {
+  bindings: Record<string, string>; enabled: boolean;
   onRestore: (draft: MessageDraft) => void;
 }) {
   const messages = useSelector((state: RootState) => state.encounter.present.chatMessages);
@@ -26,14 +26,7 @@ export function useMessageHistory({ inputRef, bindings, enabled, onRestore }: {
   const currentId = useRef<string | null>(null);
   const original = useRef<MessageDraft | null>(null);
   const edits = useRef(new Map<string, MessageDraft>());
-  const pending = useRef<MessageDraft | null>(null);
-  useLayoutEffect(() => {
-    const input = inputRef.current, draft = pending.current;
-    if (!input || !draft || input.value !== draft.text) return;
-    pending.current = null;
-    input.setSelectionRange(draft.start, draft.end, draft.direction);
-  });
-  function reset() { currentId.current = null; original.current = null; edits.current.clear(); pending.current = null; }
+  function reset() { currentId.current = null; original.current = null; edits.current.clear(); }
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (!enabled || !["ArrowUp", "ArrowDown"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return false;
     const input = event.currentTarget;
@@ -50,12 +43,7 @@ export function useMessageHistory({ inputRef, bindings, enabled, onRestore }: {
     const message = own[nextIndex];
     const draft = message ? edits.current.get(message.id) ?? { text: message.message, bindings: messageBindings(message), start: message.message.length, end: message.message.length, direction: "none" as const } : original.current;
     currentId.current = message?.id ?? null;
-    if (draft) {
-      pending.current = draft;
-      onRestore(draft);
-      // Identical text can skip a React update; restore its selection immediately.
-      if (input.value === draft.text) { pending.current = null; input.setSelectionRange(draft.start, draft.end, draft.direction); }
-    }
+    if (draft) onRestore(draft);
     return true;
   }
   return { handleKeyDown, reset };

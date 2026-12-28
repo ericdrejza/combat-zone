@@ -12,7 +12,7 @@ export function PendingEffectApplication({ message, disabled, onResolve }: { mes
   const outstanding = outstandingEffectApplications(encounter, message);
   const count = new Set(outstanding.map(item => item.resultId)).size;
   if (!count) return null;
-  return <div role="group" aria-label="Remaining effect application" className="mt-2">
+  return <div role="group" aria-label="Remaining effect application" className="mt-2 flex justify-center">
     <button type="button" className={`${DICE_BUTTON} ${DICE_CARD_BUTTON_FEEDBACK}`} disabled={readOnly || disabled} onClick={onResolve}>
       {count === 1 ? "Resolve effect" : "Resolve effects"}
     </button>

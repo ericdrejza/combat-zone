@@ -422,7 +422,8 @@ function AppContent() {
   }
 
   function renderPanelContent(
-    panel: DockPanelDefinition | CompactPanelDefinition
+    panel: DockPanelDefinition | CompactPanelDefinition,
+    fillHeight = false
   ) {
     if (panel.id === "library") {
       return (
@@ -444,7 +445,7 @@ function AppContent() {
     }
 
     if (panel.id === "log") {
-      return <LogPanel />;
+      return <LogPanel fillHeight={fillHeight} />;
     }
 
     if (panel.id === "initiative") {

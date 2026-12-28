@@ -69,7 +69,7 @@ export function LogPanelHeaderActions() {
 }
 
 /** Combines durable chat and optional session audit entries chronologically. */
-export function LogPanel() {
+export function LogPanel({ fillHeight = false }: { fillHeight?: boolean }) {
   const [rollAgainError, setRollAgainError] = useState<{ session: number; message: string } | null>(null);
   const { deleteMessage, writable } = useLogDeletionActions();
   const systemEntries = useSelector((state: RootState) => state.encounterLog.entries);
@@ -122,11 +122,11 @@ export function LogPanel() {
   };
 
   return (
-    <div className="min-w-0">
+    <div className={fillHeight ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
     {entries.length === 0 ? <p className="text-sm text-canvas-muted">No messages yet.</p> : null}
     <ol
       aria-label="Encounter log"
-      className="max-h-80 space-y-2 overflow-y-auto pr-1"
+      className={`space-y-2 overflow-y-auto pr-1 ${fillHeight ? "min-h-0 flex-1" : "max-h-80"}`}
       onScroll={handleListScroll}
       ref={listRef}
     >

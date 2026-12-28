@@ -1,5 +1,5 @@
 import { Provider } from "react-redux";
-import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 import { store } from "@store/store";
@@ -72,7 +72,7 @@ it('gives suggestions priority over message history', () => {
   arrow(input, 'ArrowDown');
   expect(screen.getByRole('option', { name: '/r' })).toHaveAttribute('aria-selected', 'true');
 });
-it('suppresses suggestions throughout recall until the user types or deletes again', async () => {
+it('keeps the suggestion tray hidden during recall until the user types or deletes again', async () => {
   const user = userEvent.setup();
   const input = setup([message('actor', '@Gu'), message('command', '/ro')]);
   input.focus(); arrow(input, 'ArrowUp'); expect(input).toHaveValue('/ro');
@@ -82,6 +82,33 @@ it('suppresses suggestions throughout recall until the user types or deletes aga
   arrow(input, 'ArrowDown'); expect(input).toHaveValue('/ro');
   await user.keyboard('{Backspace}');
   expect(screen.getByRole('option', { name: '/roll' })).toBeInTheDocument();
+});
+it('offers the target arrow again when recalling a complete Rollable without targets', async () => {
+  const rollable = '@"Goblin Chief"/Slash';
+  const targeted = rollable + ' -> @Guard';
+  const input = setup([message('rollable', rollable), message('targeted', targeted)]);
+  const preview = () => screen.queryByText('->', { selector: '[data-chat-draft-preview] span' });
+  const user = userEvent.setup();
+  act(() => input.focus());
+  arrow(input, 'ArrowUp');
+  expect(input).toHaveValue(targeted);
+  expect(preview()).not.toBeInTheDocument();
+  arrow(input, 'ArrowUp');
+  expect(input).toHaveValue(rollable);
+  expect(input.selectionStart).toBe(rollable.length);
+  expect(input).toHaveAttribute('aria-autocomplete', 'inline');
+  expect(preview()).toBeInTheDocument();
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  expect(preview()).not.toBeInTheDocument();
+  arrow(input, 'ArrowDown');
+  expect(input).toHaveValue(targeted);
+  arrow(input, 'ArrowUp');
+  expect(preview()).toBeInTheDocument();
+  await user.keyboard('{Tab}');
+  expect(input).toHaveValue(rollable + '->');
+  expect(preview()).not.toBeInTheDocument();
+  expect(store.getState().encounter.present.chatMessages.byId.rollable.message).toBe(rollable);
 });
 it('starts fresh after sending and includes the newly sent message', () => {
   const input = setup(); draft(input, 'Keep'); arrow(input, 'ArrowUp');

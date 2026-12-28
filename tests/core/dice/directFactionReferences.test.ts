@@ -8,6 +8,7 @@ import { snapshotReferences } from "@core/dice/referenceSnapshots";
 import { factionSelectors } from "@core/dice/factionSelectors";
 import { messageBindings } from "@core/dice/messageBindings";
 import type { ChatMessage } from "@core/chat/types";
+import { ACTOR_LAYOUT_GROUP_COLORS } from "@entities/actor/actorVisuals";
 
 it('offers populated factions directly and scopes Actor suggestions to their members across zones', () => {
   const state = scopedReferenceEncounter();
@@ -34,6 +35,9 @@ it('creates faction controls for direct, ordinary scoped, and scoped list refere
   for (const text of ['@heroes', '@Zone1.heroes', '@Zone1.[heroes,enemies]']) {
     const selectors = factionSelectors(state, text, snapshotReferences(state, text));
     expect(selectors.map(selector => selector.actorIds)).toEqual(text === '@heroes' ? [['a', 'c', 'd']] : text.includes('[') ? [['a', 'd'], ['b']] : [['a', 'd']]);
+    expect(selectors.map(selector => selector.color)).toEqual(text.includes('[')
+      ? [ACTOR_LAYOUT_GROUP_COLORS.hero.fill, ACTOR_LAYOUT_GROUP_COLORS.enemy.fill]
+      : [ACTOR_LAYOUT_GROUP_COLORS.hero.fill]);
   }
 });
 it('requires a root choice when a faction shares a name with an Actor/Zone and retains that choice on replay', () => {

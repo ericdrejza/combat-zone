@@ -7,6 +7,7 @@ import type { Dispatch } from 'redux';
 
 import { duplicateActor } from '@entities/actor/actorMutations';
 import { deleteSelectedEntities } from '@interaction/selection/deleteSelectedEntities';
+import { notifyCanvasActorSelection } from '@interaction/selection/canvasActorSelectionEvent';
 import {
   clearActorPaintBrush,
   clearZonePaintBrush,
@@ -129,6 +130,7 @@ export function useCanvasKeyboard({
             ids: encounter.actors.allIds
           })
         );
+        if (encounter.actors.allIds.length) notifyCanvasActorSelection({ kind: "all", ids: encounter.actors.allIds });
         return;
       }
 

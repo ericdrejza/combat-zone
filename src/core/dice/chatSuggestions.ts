@@ -1,6 +1,7 @@
 import type { EncounterState } from "@core/encounter/types";
 import { resolveEntityReference } from "./references";
-import { formatReferenceName, referenceQuote, splitReference } from "./referenceSyntax";
+import { formatReferenceName, isRollInvocation, referenceQuote, splitReference } from "./referenceSyntax";
+import { resolveInvocation } from "./resolveInvocation";
 import { completionEnd, fragmentName, ranked, referenceSuggestions } from "./referenceCompletion";
 import { DICE_COMMANDS } from "./commands";
 export type ChatSuggestion = {
@@ -8,6 +9,18 @@ export type ChatSuggestion = {
   key: string; name: string; detail?: string; text: string; start: number; end: number;
   actorIds: string[]; binding?: { key: string; id: string };
 };
+
+/** Offer target syntax only after a complete, unambiguous Rollable invocation. */
+export function targetArrowSuffix(state: EncounterState, draft: string, caret: number, bindings: Record<string, string>): string {
+  if (caret !== draft.length || !isRollInvocation(draft) || splitReference(draft, "->").length !== 1) return "";
+  try {
+    resolveInvocation(state, draft, bindings);
+    return draft === draft.trimEnd() ? "->" : "-> ";
+  } catch {
+    return "";
+  }
+}
+
 /** Commands, Rollables, and hierarchical entity paths share ranking and replacement semantics. */
 export function chatSuggestions(state: EncounterState, draft: string, caret = draft.length, sourceId?: string, selectedActorIds: readonly string[] = [], bindings: Record<string, string> = {}): ChatSuggestion[] {
   const before = draft.slice(0, caret);

@@ -73,6 +73,21 @@ it('keeps a chosen rollable when editing a shared prefix', async () => {
   await user.keyboard('{Tab}'); expect(input).toHaveValue('@"Goblin Chief"/Slash');
 });
 
+it('keeps the previewed option and tray scroll when inserting only a space', async () => {
+  const user = userEvent.setup(); const input = setup();
+  await user.type(input, '@');
+  await user.keyboard('{ArrowUp}');
+  selected(/Guard/);
+  const tray = screen.getByRole('listbox');
+  tray.scrollTop = 40;
+  await user.keyboard(' ');
+  expect(input).toHaveValue('@ ');
+  selected(/Guard/);
+  expect(screen.getByRole('listbox').scrollTop).toBe(40);
+  await user.keyboard('{Tab}');
+  expect(input).toHaveValue('@Guard ');
+});
+
 it('commits the typed prefix and remaining completion together on every edit', async () => {
   const container = document.createElement('div');
   document.body.appendChild(container);

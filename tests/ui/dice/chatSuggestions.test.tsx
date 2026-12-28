@@ -21,7 +21,50 @@ function setup() {
 function type(input: HTMLElement, value: string) { fireEvent.change(input, { target: { value } }); }
 function messages() { return store.getState().encounter.present.chatMessages; }
 
-it.each(['Tab', 'Enter', ' '])('accepts the first entity immediately with %s without sending', key => {
+const slashDraft = '@"Goblin Chief"/Slash';
+const arrowPreview = () => screen.queryByText('->', { selector: '[data-chat-draft-preview] span' });
+
+it.each(['', ' '])('inserts a target arrow with Tab and mirrors the surrounding spacing (%j)', async spacing => {
+  const input = setup(); const user = userEvent.setup();
+  type(input, slashDraft + spacing);
+  const arrow = spacing ? '-> ' : '->';
+  expect(arrowPreview()?.textContent).toBe(arrow);
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  expect(input).toHaveValue(slashDraft + spacing);
+  await user.keyboard('{Tab}');
+  expect(input).toHaveValue(slashDraft + spacing + arrow);
+  await user.keyboard('@Gu{Tab}');
+  expect(input).toHaveValue(slashDraft + spacing + arrow + '@Guard');
+  expect(screen.getByRole('button', { name: '@Guard' })).toBeInTheDocument();
+});
+
+it('dismisses the arrow with Escape and when deleting the whitespace after the Rollable', async () => {
+  const input = setup() as HTMLTextAreaElement; const user = userEvent.setup();
+  type(input, slashDraft);
+  await user.keyboard('{Escape}');
+  expect(arrowPreview()).not.toBeInTheDocument();
+  expect(input).toHaveValue(slashDraft);
+  await user.keyboard(' ');
+  expect(arrowPreview()).toBeInTheDocument();
+  await user.keyboard('{Backspace}');
+  expect(arrowPreview()).not.toBeInTheDocument();
+  expect(input).toHaveValue(slashDraft);
+  await user.keyboard(' ');
+  input.setSelectionRange(slashDraft.length, slashDraft.length + 1);
+  await user.keyboard('{Delete}');
+  expect(arrowPreview()).not.toBeInTheDocument();
+  expect(input).toHaveValue(slashDraft);
+});
+
+it('sends the Rollable without adding the suggested arrow on Enter', async () => {
+  const input = setup(); const user = userEvent.setup();
+  type(input, slashDraft);
+  expect(arrowPreview()).toBeInTheDocument();
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(messages().byId[messages().allIds[0]]?.message).toBe(slashDraft));
+});
+
+it.each(['Tab', 'Enter'])('accepts the first entity immediately with %s without sending', key => {
   const input = setup(); type(input, '@Gu');
   expect(screen.getByRole('option', { name: /Guard/ })).toHaveAttribute('aria-selected', 'true');
   expect(input).toHaveAttribute('aria-autocomplete', 'both');
@@ -62,7 +105,7 @@ it('completes quoted names and scoped faction prefixes immediately', () => {
   expect(messages().allIds).toHaveLength(0);
 });
 
-it.each(['Tab', 'Enter', ' '])('completes slash commands with %s after arrow navigation without sending', key => {
+it.each(['Tab', 'Enter'])('completes slash commands with %s after arrow navigation without sending', key => {
   const input = setup(); type(input, '/');
   fireEvent.keyDown(input, { key: 'ArrowUp' });
   expect(screen.getByRole('option', { name: '/roll' })).toHaveAttribute('aria-selected', 'true');
@@ -70,7 +113,7 @@ it.each(['Tab', 'Enter', ' '])('completes slash commands with %s after arrow nav
   expect(input).toHaveValue('/roll ');
   expect(messages().allIds).toHaveLength(0);
 });
-it.each(['Tab', 'Enter', ' '])('immediately completes commands and actor rollables with %s without sending', key => {
+it.each(['Tab', 'Enter'])('immediately completes commands and actor rollables with %s without sending', key => {
   const input = setup();
   for (const [draft, name, suffix, completed] of [
     ['/ro', '/roll', 'll', '/roll '],
@@ -89,6 +132,21 @@ it.each(['Tab', 'Enter', ' '])('immediately completes commands and actor rollabl
     expect(messages().allIds).toHaveLength(0);
     expect(input).not.toHaveAttribute('aria-activedescendant');
   }
+});
+
+it.each(['/ro', '@"Goblin Chief"/Sl'])('types a space in %s while navigating suggestions', async draft => {
+  const input = setup(); const user = userEvent.setup();
+  type(input, draft);
+  await user.keyboard('{ArrowUp} ');
+  expect(input).toHaveValue(draft + ' ');
+  expect(messages().allIds).toHaveLength(0);
+});
+
+it('blocks native Space activation on suggestion options', () => {
+  const input = setup();
+  type(input, '@Gu');
+  expect(fireEvent.keyDown(screen.getByRole('option', { name: /Guard/ }), { key: ' ' })).toBe(false);
+  expect(input).toHaveValue('@Gu');
 });
 
 it('selects substring rollable matches without an inline suffix and dismisses command completion', () => {

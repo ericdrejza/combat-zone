@@ -66,6 +66,26 @@ it('leaves ambiguous draft references plain while rendering other valid referenc
   expect(screen.getByRole('button', { name: '@"Goblin Chief"' })).toBeInTheDocument();
 });
 
+it('styles valid scoped list items before the closing bracket or the next valid name', () => {
+  const { input } = setup();
+  enter(input, '@Zone1.[heroes, enemies].["Hero Two", Missing, Guard, "Unfinished', 0);
+  expect(screen.getByRole('button', { name: '"Hero Two"' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Guard' }));
+  expect(store.getState().interaction.selection.selectedIds).toEqual(['b']);
+  expect(screen.queryByRole('button', { name: /Missing|Unfinished/ })).not.toBeInTheDocument();
+  expect(input).toHaveValue('@Zone1.[heroes, enemies].["Hero Two", Missing, Guard, "Unfinished');
+});
+
+it('styles an explicitly chosen ambiguous list item while the list is still open', () => {
+  const { input } = setup({ duplicate: true });
+  enter(input, '@[Guard');
+  expect(screen.queryByRole('button', { name: 'Guard' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('option', { name: /Guard.*Zone2/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guard' }));
+  expect(store.getState().interaction.selection.selectedIds).toEqual(['c']);
+  expect(input).toHaveValue('@[Guard');
+});
+
 it('fills a partial reference at the draft caret using a sent actor identity, even with duplicate names', async () => {
   const user = userEvent.setup(); const { input } = setup({ published: true, duplicate: true });
   enter(input, 'Hello @Nope, welcome', 11);

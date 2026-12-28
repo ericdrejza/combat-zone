@@ -8,6 +8,7 @@ import type { LayoutPoint } from '@core/layout/types';
 import { prepareValidatedEncounterChangeForRuntime } from '@core/validation/runtimeEncounterChange';
 import { mergeEngagements } from '@entities/engagement/engagementMutations';
 import { selectEntity } from '@interaction/interactionState';
+import { notifyCanvasActorSelection } from '@interaction/selection/canvasActorSelectionEvent';
 import { commitEncounterChange } from '@store/encounterSlice';
 import { logEncounterValidationBlock } from '@store/encounterLogSlice';
 import type { AppDispatch } from '@store/store';
@@ -41,6 +42,7 @@ export function useEngagementDrag(
         toggle
       })
     );
+    if (engagement?.participantIds.length) notifyCanvasActorSelection({ kind: "engagement", ids: engagement.participantIds, toggle });
   };
   const handleEngagementDragStart = (
     engagementId: string,

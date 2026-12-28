@@ -80,17 +80,17 @@ for (const quote of ['"', "'"]) {
     expect(store.getState().encounter.present.chatMessages.allIds).toHaveLength(0);
   });
 
-  it(`still completes a ${quote}-quoted single-word suggestion with Space`, async () => {
+  it(`keeps Space literal for a ${quote}-quoted single-word suggestion`, async () => {
     const input = setup(); const user = userEvent.setup();
     fireEvent.change(input, { target: { value: `@${quote}Sco` } });
     input.focus(); input.setSelectionRange(input.value.length, input.value.length); fireEvent.select(input);
     await user.keyboard(' ');
-    expect(input).toHaveValue(`@${quote}Scout${quote}`);
+    expect(input).toHaveValue(`@${quote}Sco `);
   });
 }
 
-it('still completes an unquoted multiword suggestion with Space', async () => {
+it('keeps Space literal for an unquoted multiword suggestion', async () => {
   const input = setup(); const user = userEvent.setup();
   await user.type(input, '@Gob'); await user.keyboard(' ');
-  expect(input).toHaveValue('@"Goblin Chief"');
+  expect(input).toHaveValue('@Gob ');
 });

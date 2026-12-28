@@ -1178,7 +1178,7 @@ these back into `AGENT.md` or `DESIGN.md`.
       to the original content even when the dragged row extends its overflow.
 
 - [x] Chat suggests all supported slash commands, ranks prefix matches first,
-      and accepts focused suggestions with Tab, Enter, or Space. Keyboard focus
+      and accepts focused suggestions with Tab or Enter. Keyboard focus
       previews Actors like hover. Plain references send without dice errors;
       ambiguous entity names require a choice. Zone/faction/member completion
       respects membership, faction targets use plural names, overlapping targets
@@ -1193,10 +1193,13 @@ these back into `AGENT.md` or `DESIGN.md`.
       Actor, then selected Actors; typed names use matching order. Canvas picks
       respect the active tool, fill Actor/Zone references, expand Engagement
       participants into lists without nested brackets, and return focus to chat.
+- [x] Canvas batch gestures add each Actor once in gesture order. Deselecting
+      removes the affected Actors. A Zone click selects the Zone reference,
+      while a Zone double-click adds its Actors to the active draft list.
 
 - [x] All Log suggestions (slash commands, Actor Rollables, and entity references)
       initially select the first suggestion for immediate
-      Tab/Space/Enter completion without sending. Prefix matches preview their
+      Tab or Enter completion without sending. Prefix matches preview their
       untyped suffix without changing the draft. Typing/deletion retains a matching
       current prefix suggestion and updates the draft/preview together, switching
       to the best match when invalidated. Sent references show a pointer,
@@ -1205,10 +1208,8 @@ these back into `AGENT.md` or `DESIGN.md`.
       active, including Audio when its scope changes with selection. Deleted
       references do not select replacement entities or change encounter history.
 
-- [x] Space refines single- or double-quoted references when any matching suggestion
-      is multiword, including when the highlighted match is single-word.
-      Tab/Enter/click still accept; unquoted references and quoted references with
-      only single-word matches retain Space completion. Single-quoted references
+- [x] Space inserts whitespace in the draft, including while navigating suggestions.
+      Tab, Enter, and clicking accept reference suggestions. Single-quoted references
       preserve quote style and resolve to the intended entities/Rollables.
 
 - [x] Unquoted reference suggestions compare names with whitespace removed,

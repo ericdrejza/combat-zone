@@ -15,6 +15,7 @@ import {
   setActorToolTargetZone,
 } from '@interaction/interactionState';
 import type { SelectableEntityType } from '@interaction/selection/types';
+import { notifyCanvasActorSelection } from '@interaction/selection/canvasActorSelectionEvent';
 import { commitEncounterChange } from '@store/encounterSlice';
 import { logEncounterValidationFailure } from '@store/encounterLogSlice';
 import { closeZoneShapeMenu } from '../../toolbar/events';
@@ -257,6 +258,7 @@ export function useCanvasClickHandlers(input: ClickHandlerInput) {
           ids: actorIds
         })
       );
+      if (actorIds.length) notifyCanvasActorSelection({ kind: "zone", id: entityId, ids: actorIds });
       return;
     }
 

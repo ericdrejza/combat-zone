@@ -1,11 +1,11 @@
 import { referenceName, referenceQuote, splitReference } from "./referenceSyntax";
 
-export type ReferenceItem = { raw: string; name: string; start: number; end: number; quoted: boolean };
-export type ReferenceSegment = { start: number; end: number; list: boolean; items: ReferenceItem[] };
+export type ReferenceItem = { raw: string; name: string; start: number; end: number; quoted: boolean; index: number };
+export type ReferenceSegment = { start: number; end: number; list: boolean; items: ReferenceItem[]; complete: boolean };
 export type ReferenceToken = { text: string; start: number; end: number };
 
 /** Keep token offsets so each named entity retains its own historical display span. */
-export function parseReferencePath(text: string): ReferenceSegment[] {
+export function parseReferencePath(text: string, draft = false): ReferenceSegment[] {
   const offset = text.startsWith("@") ? 1 : 0;
   let position = offset;
   return splitReference(text.slice(offset), ".").map(raw => {
@@ -13,19 +13,25 @@ export function parseReferencePath(text: string): ReferenceSegment[] {
     position += raw.length + 1;
     const value = raw.trim();
     const list = value.startsWith("[");
-    if (!value || list && !value.endsWith("]")) throw new Error("Complete each reference name and close its list with ].");
-    const content = list ? value.slice(1, -1) : value;
+    const closed = !list || value.endsWith("]");
+    if (!draft && (!value || !closed)) throw new Error("Complete each reference name and close its list with ].");
+    const content = list ? value.slice(1, closed ? -1 : undefined) : value;
     const values = list ? splitReference(content, ",") : [content];
     let itemPosition = start + (list ? 1 : 0);
-    const items = values.map(part => {
+    const items = values.flatMap((part, index) => {
       const itemStart = itemPosition + part.length - part.trimStart().length;
       itemPosition += part.length + 1;
       const raw = part.trim();
       const quoted = !!referenceQuote(raw);
-      if (!quoted && /[\s\[\],]/.test(raw)) throw new Error("Quote multiword reference names and use flat comma-separated lists.");
-      return { raw, name: referenceName(raw), start: itemStart, end: itemStart + raw.length, quoted };
+      try {
+        if (!quoted && /[\s\[\],]/.test(raw)) throw new Error("Quote multiword reference names and use flat comma-separated lists.");
+        return [{ raw, name: referenceName(raw), start: itemStart, end: itemStart + raw.length, quoted, index }];
+      } catch (error) {
+        if (!draft) throw error;
+        return [];
+      }
     });
-    return { start, end: start + value.length, list, items };
+    return { start, end: start + value.length, list, items, complete: closed && items.length === values.length };
   });
 }
 
@@ -33,7 +39,7 @@ export function parseReferencePath(text: string): ReferenceSegment[] {
 export function referenceTokens(message: string, partial = false): ReferenceToken[] {
   const tokens: ReferenceToken[] = [];
   for (let start = 0; start < message.length; start++) {
-    if (message[start] !== "@" || start > 0 && !/[\s\[,]/.test(message[start - 1])) continue;
+    if (message[start] !== "@" || start > 0 && !/[\s\[,]/.test(message[start - 1]) && message.slice(start - 2, start) !== "->") continue;
     let quote: string | undefined, escaped = false, depth = 0, end = start + 1;
     for (; end < message.length; end++) {
       const char = message[end];

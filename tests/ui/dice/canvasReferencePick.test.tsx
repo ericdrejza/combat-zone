@@ -18,7 +18,9 @@ beforeEach(() => {
 function setup() {
   render(<Provider store={store}><ChatComposer /><svg aria-label="SVG encounter workspace">
     {(['actor', 'zone', 'engagement'] as const).map((kind, i) => <rect key={kind} role="button" aria-label={`Pick ${kind}`} data-entity-type={kind} data-entity-id={['b', 'z', 'e'][i]}
-      onClick={() => store.dispatch(selectEntity({ entityType: kind, ids: [['b', 'z', 'e'][i]], userInitiated: true }))} />)}
+      onClick={event => store.dispatch(selectEntity({ entityType: kind, ids: [['b', 'z', 'e'][i]], userInitiated: true, toggle: event.shiftKey || event.ctrlKey || event.metaKey }))} />)}
+    <rect role="button" aria-label="Pick Scout" data-entity-type="actor" data-entity-id="c"
+      onClick={event => store.dispatch(selectEntity({ entityType: 'actor', ids: ['c'], toggle: event.shiftKey || event.ctrlKey || event.metaKey }))} />
   </svg></Provider>);
   return screen.getByRole('textbox', { name: 'Chat message' });
 }
@@ -43,6 +45,23 @@ it('respects the active tool selection contract', () => {
   const input = setup(); fireEvent.change(input, { target: { value: '@' } });
   fireEvent.click(screen.getByRole('button', { name: 'Pick actor' })); expect(input).toHaveValue('@');
   fireEvent.click(screen.getByRole('button', { name: 'Pick zone' })); expect(input).toHaveValue('@"Great Hall"');
+});
+
+it('adds and removes Actors in gesture order while keeping the canvas selection and draft in sync', () => {
+  const input = setup();
+  fireEvent.change(input, { target: { value: '@' } });
+  const guard = screen.getByRole('button', { name: 'Pick actor' });
+  const scout = screen.getByRole('button', { name: 'Pick Scout' });
+  fireEvent.click(scout);
+  expect(input).toHaveValue('@Scout');
+  fireEvent.click(guard, { shiftKey: true });
+  expect(input).toHaveValue('[@Scout, @Guard]');
+  fireEvent.click(scout, { ctrlKey: true });
+  expect(input).toHaveValue('[@Guard]');
+  fireEvent.click(scout, { metaKey: true });
+  expect(input).toHaveValue('[@Guard, @Scout]');
+  expect(store.getState().interaction.selection.selectedIds).toEqual(['b', 'c']);
+  expect(store.getState().encounter.past).toHaveLength(0);
 });
 
 it('orders an empty mention by the active combat actor and selected actors, then returns to name matching', () => {

@@ -4,6 +4,7 @@ import { splitReference } from "@core/dice/referenceSyntax";
 import { referenceScopeChildren, rootReferenceScope } from "@core/dice/referenceScopes";
 import { diceEncounter } from "./fixtures";
 import { createZone } from "@entities/zone/zoneMutations";
+import { subreferenceParentStarts } from "@core/dice/chatReferenceSpans";
 
 it('keeps flat selector list items and quoted names as distinct offset-bearing path segments', () => {
   const text = '@Courtyard.[heroes, enemies].["Hero One", Guard]';
@@ -20,6 +21,15 @@ it('scans references containing list spaces and stops at outer list delimiters',
   const message = 'Hi @Courtyard.[heroes, enemies].["Hero One", Guard], and @Scout.';
   expect(referenceTokens(message).map(token => token.text)).toEqual(['@Courtyard.[heroes, enemies].["Hero One", Guard]', '@Scout']);
   expect(referenceTokens('@Courtyard.heroes.', true)[0].text).toBe('@Courtyard.heroes.');
+});
+it('identifies ancestor references without including sibling items or unrelated scopes', () => {
+  const message = '@Other @[Zone1,Zone2].heroes.["Hero One", Guard,';
+  expect(subreferenceParentStarts(message, message.indexOf('Guard'))).toEqual(
+    ['Zone1', 'Zone2', 'heroes'].map(name => message.indexOf(name))
+  );
+  expect(subreferenceParentStarts(message, message.indexOf('heroes'))).toEqual(
+    ['Zone1', 'Zone2'].map(name => message.indexOf(name))
+  );
 });
 it('derives faction and actor children from their current scope and stops at Actor leaves', () => {
   const state = createZone(diceEncounter(), { id: 'z', name: 'Courtyard', polygon: [] });

@@ -10,6 +10,24 @@ import { RollResolution } from "./RollResolution";
 import { useIndividualDieReroll } from "./useIndividualDieReroll";
 import { useState } from "react";
 import { requestRollResolution } from "./resolutionRequests";
+import { Crosshair } from "lucide-react";
+import { ChatMessageText } from "./ChatMessageText";
+import type { DiceResult } from "@core/dice/types";
+import { rollTargetReferenceColor } from "./actorReferenceColor";
+
+function RollTargetReference({ message, result }: { message: ChatMessage; result: DiceResult }) {
+  const id = result.targetId;
+  const layoutGroup = useSelector((state: RootState) => id ? state.encounter.present.actors.byId[id]?.layoutGroup : undefined);
+  if (!id) return null;
+  const name = result.assignmentTargetName ?? message.invocation?.targets.find(target => target.id === id)?.name;
+  if (!name) return null;
+  const color = rollTargetReferenceColor(id, message.references, layoutGroup);
+  return <p className="break-words text-sm font-semibold">
+    <ChatMessageText message={name} allowFactionReferences={false}
+      references={[{ start: 0, end: name.length, entityId: id, kind: "actor", color }]}
+      referenceIcon={<Crosshair aria-hidden="true" className="ml-1 inline-block h-4 w-4 align-text-bottom text-canvas-muted" />} />
+  </p>;
+}
 
 export function DiceMessageResults({ message }: { message: ChatMessage }) {
   const mode = useDicePresentation();
@@ -22,7 +40,7 @@ export function DiceMessageResults({ message }: { message: ChatMessage }) {
   return <div className="space-y-2" aria-live="polite">{visibleRolls(message.rolls ?? []).map(({ source, result }) => <section key={!source.historical && source.assignmentFor ? `${source.assignmentFor}:${source.targetId}` : source.id} aria-label={`Roll result: ${result.formula}`} className="mt-2 min-w-0 border-t border-canvas-line pt-2 text-canvas-ink">
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
-        {result.targetId ? <p className="break-words text-sm font-semibold">{result.assignmentTargetName ?? message.invocation?.targets.find(target => target.id === result.targetId)?.name}</p> : null}
+        <RollTargetReference message={message} result={result} />
         <p className="break-words font-mono text-xs">{result.formula}</p>
       </div>
       {result.role || result.historical ? <span className="shrink-0 text-right text-xs text-canvas-muted">{result.role === "check" ? "Check" : result.role === "effect" ? "Effect" : null}{result.historical ? <span className="block">{result.role === "effect" ? "Previous effect" : "Previous result"}</span> : null}</span> : null}

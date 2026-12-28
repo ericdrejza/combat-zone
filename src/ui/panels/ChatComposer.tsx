@@ -9,7 +9,7 @@ import { AmbiguousMentionError } from "@core/dice/resolveInvocation";
 import { useMobileControls } from "@hooks/useMobileControls";
 import { isPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
-import { useMessageHistory } from "@ui/dice/useMessageHistory";
+import { useMessageHistory, type MessageDraft } from "@ui/dice/useMessageHistory";
 import { ChatDraftReferences } from "@ui/dice/ChatDraftReferences";
 import { useLogReferencePick } from "@ui/dice/useLogReferencePick";
 
@@ -26,13 +26,14 @@ export function ChatComposer() {
   const [composing, setComposing] = useState(false);
   const [historyRecall, setHistoryRecall] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const pendingCaret = useRef<number | null>(null);
+  // Ignore selection events for the previous text until the restored draft is committed.
+  const pendingSelection = useRef<Pick<MessageDraft, "start" | "end" | "direction"> | null>(null);
   const suggestionRef = useRef<SuggestionKeys>(null);
   const [caret, setCaret] = useState(0);
   useEffect(() => {
     const input = inputRef.current;
     if (!input) return;
-    const syncCaret = () => { if (pendingCaret.current === null && input.ownerDocument.activeElement === input) setCaret(input.selectionStart); };
+    const syncCaret = () => { if (!pendingSelection.current && input.ownerDocument.activeElement === input) setCaret(input.selectionStart); };
     input.addEventListener("selectionchange", syncCaret);
     input.ownerDocument.addEventListener("selectionchange", syncCaret);
     return () => { input.removeEventListener("selectionchange", syncCaret); input.ownerDocument.removeEventListener("selectionchange", syncCaret); };
@@ -42,12 +43,12 @@ export function ChatComposer() {
   }, [draft]);
   useLayoutEffect(() => {
     const input = inputRef.current;
-    if (!input || pendingCaret.current === null) return;
-    const position = pendingCaret.current;
+    const selection = pendingSelection.current;
+    if (!input || !selection) return;
     input.focus();
-    input.setSelectionRange(position, position);
-    pendingCaret.current = null;
-    setCaret(position);
+    input.setSelectionRange(selection.start, selection.end, selection.direction);
+    pendingSelection.current = null;
+    setCaret(selection.start);
   });
   useLayoutEffect(() => {
     const input = inputRef.current;
@@ -71,15 +72,20 @@ export function ChatComposer() {
   const mobile = useMobileControls(false);
   const { readOnly } = useContext(PersistenceContext);
   const writable = !readOnly && isPersistenceWritable();
-  const messageHistory = useMessageHistory({ inputRef, bindings, enabled: writable && !busy,
-    onRestore: restored => { setDraft(restored.text); setBindings(restored.bindings); setCaret(restored.start); setHistoryRecall(true); setAmbiguity(null); setError(""); } });
+  const messageHistory = useMessageHistory({ bindings, enabled: writable && !busy,
+    onRestore: restored => {
+      suggestionRef.current?.onDraftRestore();
+      pendingSelection.current = restored;
+      setDraft(restored.text); setBindings(restored.bindings); setCaret(restored.start);
+      setHistoryRecall(true); setAmbiguity(null); setError("");
+    } });
   function completeReference(text: string, nextBindings: Record<string, string>, position: number, replaceBindings = false) {
-    pendingCaret.current = position;
+    pendingSelection.current = { start: position, end: position, direction: "none" };
     setDraft(text); setCaret(position); setAmbiguity(null); setError("");
     setBindings(prev => replaceBindings ? nextBindings : { ...prev, ...nextBindings });
   }
-  useCanvasReferencePick({ inputRef, draft, caret, enabled: writable && !busy,
-    onPick: pick => completeReference(pick.text, pick.bindings, pick.caret) });
+  useCanvasReferencePick({ inputRef, draft, caret, bindings, enabled: writable && !busy && !composing,
+    onPick: pick => { setHistoryRecall(false); completeReference(pick.text, pick.bindings, pick.caret, true); } });
   useChatReferenceShortcut({ inputRef, draft, enabled: writable && !busy,
     onPick: pick => { setHistoryRecall(false); completeReference(pick.text, pick.bindings, pick.caret); } });
   useLogReferencePick({ inputRef, draft, caret, bindings, enabled: writable && !busy && !composing,
@@ -94,7 +100,7 @@ export function ChatComposer() {
   }
   return <div className="mt-3 min-w-0">
     {checkModeDialog}
-    <MentionSuggestions ref={suggestionRef} inputRef={inputRef} caret={caret} sourceId={bindings.source} bindings={bindings} draft={draft} disabled={!writable || busy || historyRecall} onChoose={(text, binding, position) => {
+    <MentionSuggestions ref={suggestionRef} inputRef={inputRef} caret={caret} sourceId={bindings.source} bindings={bindings} draft={draft} disabled={!writable || busy} hideReferenceSuggestions={historyRecall} onChoose={(text, binding, position) => {
       completeReference(text, binding ? { [binding.key]: binding.id } : {}, position);
     }}>{completion => <>
     <div className="relative">
@@ -104,8 +110,8 @@ export function ChatComposer() {
       onPointerDown={event => {
         if (event.currentTarget.ownerDocument.activeElement === event.currentTarget) suggestionRef.current?.resumeEditing(false);
       }}
-      onSelect={event => { if (pendingCaret.current === null) setCaret(event.currentTarget.selectionStart); }}
-      onChange={event => { setCaret(event.target.selectionStart); setDraft(event.target.value); setHistoryRecall(false); setAmbiguity(null); setError(""); }}
+      onSelect={event => { if (!pendingSelection.current) setCaret(event.currentTarget.selectionStart); }}
+      onChange={event => { suggestionRef.current?.onDraftEdit(event.target.value, event.target.selectionStart); setCaret(event.target.selectionStart); setDraft(event.target.value); setHistoryRecall(false); setAmbiguity(null); setError(""); }}
       onKeyDown={event => {
         if (suggestionRef.current?.handleKeyDown(event)) return;
         if (messageHistory.handleKeyDown(event)) return;

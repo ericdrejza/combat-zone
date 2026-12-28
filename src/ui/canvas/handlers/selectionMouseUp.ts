@@ -1,6 +1,7 @@
 import { MIN_SHAPE_SIZE } from '../canvasConstants';
 import { getActorRenderPlacements } from '../actors/actorCanvasLayout';
 import { finishBoxSelection } from '@interaction/interactionState';
+import { notifyCanvasActorSelection } from '@interaction/selection/canvasActorSelectionEvent';
 import { commitZoneCreate } from '../zones/zoneCreationActions';
 import {
   createShapePolygon,
@@ -64,5 +65,6 @@ export function handleSelectionMouseUp(input: MouseUpHandlerInput): boolean {
   input.setBoxSelection(null);
   input.suppressNextCanvasClickRef.current = true;
   input.suppressNextCanvasClickUnconditionallyRef.current = true;
+  if (isActorBoxSelection && selectedIds.length) notifyCanvasActorSelection({ kind: "box", ids: selectedIds });
   return true;
 }

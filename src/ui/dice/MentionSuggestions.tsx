@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, use
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import type { RootState } from "@store/store";
-import { chatSuggestions, type ChatSuggestion } from "@core/dice/chatSuggestions";
+import { chatSuggestions, targetArrowSuffix, type ChatSuggestion } from "@core/dice/chatSuggestions";
 import { referenceQuote } from "@core/dice/referenceSyntax";
 import { suggestionSuffix } from "@core/dice/suggestionMatching";
 
@@ -20,7 +20,12 @@ export function previewDiceTarget(ids: string[] | string | null, owner?: symbol)
   currentPreviewOwner = actorIds.length ? owner : undefined;
   window.dispatchEvent(new CustomEvent(TARGET_PREVIEW_EVENT, { detail: actorIds }));
 }
-export type SuggestionKeys = { handleKeyDown: (event: KeyboardEvent<HTMLElement>) => boolean; resumeEditing: (restore?: boolean) => void };
+export type SuggestionKeys = {
+  handleKeyDown: (event: KeyboardEvent<HTMLElement>) => boolean;
+  resumeEditing: (restore?: boolean) => void;
+  onDraftEdit: (nextDraft: string, nextCaret: number) => void;
+  onDraftRestore: () => void;
+};
 function suggestionFragment(choice: ChatSuggestion, draft: string, caret: number) {
   const raw = draft.slice(choice.start, caret);
   return choice.kind === "command" ? raw : raw.replace(/^@/, "").replace(/^["']/, "");
@@ -34,16 +39,21 @@ export const MentionSuggestions = forwardRef<SuggestionKeys, {
   draft: string; caret: number; sourceId?: string; inputRef: RefObject<HTMLTextAreaElement>;
   bindings?: Record<string, string>;
   disabled?: boolean;
+  hideReferenceSuggestions?: boolean;
   children: (suffix: string) => ReactNode;
   onChoose: (text: string, binding: ChatSuggestion["binding"], caret: number) => void;
-}>(function MentionSuggestions({ draft, caret, onChoose, children, disabled, sourceId, bindings = EMPTY_BINDINGS, inputRef }, ref) {
+}>(function MentionSuggestions({ draft, caret, onChoose, children, disabled, hideReferenceSuggestions, sourceId, bindings = EMPTY_BINDINGS, inputRef }, ref) {
   const input = inputRef.current;
   const state = useSelector((s: RootState) => s.encounter.present);
   const selectedActorIds = useSelector((s: RootState) => s.interaction.selection.selectedEntityType === "actor" ? s.interaction.selection.selectedIds : EMPTY_IDS);
-  const choices = useMemo(() => disabled ? [] : chatSuggestions(state, draft, caret, sourceId, selectedActorIds, bindings), [disabled, state, draft, caret, sourceId, selectedActorIds, bindings]);
+  const arrow = useMemo(() => disabled ? "" : targetArrowSuffix(state, draft, caret, bindings), [disabled, state, draft, caret, bindings]);
+  const [spaceEdit, setSpaceEdit] = useState<{ draft: string; caret: number; choices: ChatSuggestion[] }>();
+  const spaceChoices = spaceEdit?.draft === draft && spaceEdit.caret === caret ? spaceEdit.choices : undefined;
+  const choices = useMemo(() => disabled || hideReferenceSuggestions || arrow ? [] : spaceChoices ?? chatSuggestions(state, draft, caret, sourceId, selectedActorIds, bindings), [disabled, hideReferenceSuggestions, arrow, spaceChoices, state, draft, caret, sourceId, selectedActorIds, bindings]);
   const signature = JSON.stringify(choices);
   const [navigation, setNavigation] = useState({ signature: "", index: -1, dismissed: false, keyboard: false });
   const [focused, setFocused] = useState(false);
+  const [dismissedArrow, setDismissedArrow] = useState<string>();
   const previousMatch = useRef<{ key: string; start: number; prefix: string } | null>(null);
   const retainedIndex = choices.findIndex(choice => choice.key === previousMatch.current?.key && choice.start === previousMatch.current.start
     && draft.slice(0, choice.start) === previousMatch.current.prefix
@@ -86,8 +96,9 @@ export const MentionSuggestions = forwardRef<SuggestionKeys, {
   const selection = useRef<{ start: number; end: number; direction: "forward" | "backward" | "none" } | null>(null);
   const active = visible ? choices[current.index] : undefined;
   const keyboardActive = !!active && current.keyboard;
-  const suffix = active && caret === draft.length && caret === active.end
-    ? completionSuffix(active, draft, caret) ?? "" : "";
+  const inlineArrow = focused && dismissedArrow !== draft ? arrow : "";
+  const suffix = active && caret === draft.length && caret === active.end && (!spaceChoices || referenceQuote(draft.slice(active.start, caret)))
+    ? completionSuffix(active, draft, caret) ?? "" : inlineArrow;
   // Keep compact drawer suggestions within its modal accessibility tree.
   const overlayRoot = input?.closest<HTMLElement>('[role="dialog"][aria-modal="true"]') ?? input?.ownerDocument.body;
   useLayoutEffect(() => {
@@ -137,14 +148,15 @@ export const MentionSuggestions = forwardRef<SuggestionKeys, {
     return () => previewDiceTarget(null, previewOwner);
   }, [preview, previewOwner]);
   useEffect(() => {
-    if (!input || !visible) return;
-    input.setAttribute("aria-controls", listId);
-    input.setAttribute("aria-expanded", "true");
-    input.setAttribute("aria-autocomplete", suffix ? "both" : "list");
-    if (active) input.setAttribute("aria-activedescendant", `${listId}-${current.index}`);
-    else input.removeAttribute("aria-activedescendant");
+    if (!input || !visible && !inlineArrow) return;
+    input.setAttribute("aria-autocomplete", inlineArrow ? "inline" : suffix ? "both" : "list");
+    if (visible) {
+      input.setAttribute("aria-controls", listId);
+      input.setAttribute("aria-expanded", "true");
+      if (active) input.setAttribute("aria-activedescendant", `${listId}-${current.index}`);
+    }
     return () => { for (const attr of ["aria-controls", "aria-expanded", "aria-autocomplete", "aria-activedescendant"]) input.removeAttribute(attr); };
-  }, [input, visible, active?.key, current.index, listId, suffix]);
+  }, [input, visible, active?.key, current.index, listId, suffix, inlineArrow]);
   useLayoutEffect(() => {
     const menu = list.current;
     const option = menu?.querySelector<HTMLElement>(`[data-index="${current.index}"]`);
@@ -169,13 +181,47 @@ export const MentionSuggestions = forwardRef<SuggestionKeys, {
   function choose(choice: ChatSuggestion) {
     const text = draft.slice(0, choice.start) + choice.text + draft.slice(choice.end);
     onChoose(text, choice.binding, choice.start + choice.text.length);
+    setDismissedArrow(undefined);
+    setSpaceEdit(undefined);
     const nextBindings = choice.binding ? { ...bindings, [choice.binding.key]: choice.binding.id } : bindings;
     setNavigation({ signature: JSON.stringify(chatSuggestions(state, text, choice.start + choice.text.length, sourceId, selectedActorIds, nextBindings)), index: -1, dismissed: true, keyboard: false });
     previewDiceTarget(null, previewOwner);
   }
+  function onDraftEdit(nextDraft: string, nextCaret: number) {
+    // Native deletion can also come from a selection, cut, or a mobile keyboard.
+    const removedSpacing = nextDraft.length < draft.length && nextDraft.trimEnd() === draft.trimEnd();
+    setDismissedArrow(removedSpacing ? nextDraft : undefined);
+    const added = nextDraft.slice(caret, nextCaret);
+    const insertedSpace = /^ +$/.test(added) && nextDraft.slice(0, caret) === draft.slice(0, caret)
+      && nextDraft.slice(nextCaret) === draft.slice(caret);
+    if (!visible || !insertedSpace) {
+      setSpaceEdit(undefined);
+      return;
+    }
+    // Keep the same options in the same order while Space edits their text range.
+    const adjusted = choices.map(choice => {
+      const raw = draft.slice(choice.start, caret);
+      const quote = referenceQuote(raw);
+      const trailing = choice.end === caret && (!quote || raw.trimEnd().length > 1 && raw.trimEnd().endsWith(quote));
+      const text = trailing ? (choice.kind === "command" && !spaceChoices ? choice.text.trimEnd() : choice.text) + added : choice.text;
+      return { ...choice, end: choice.end + added.length, text };
+    });
+    setSpaceEdit({ draft: nextDraft, caret: nextCaret, choices: adjusted });
+    setNavigation({ signature: JSON.stringify(adjusted), index: current.index, dismissed: false, keyboard: false });
+  }
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (!visible) return false;
+    if (!visible && !inlineArrow) return false;
     if (event.nativeEvent.isComposing || event.keyCode === 229) { resumeEditing(false); return false; }
+    if (inlineArrow) {
+      if (event.key === "Tab" && !event.shiftKey && event.currentTarget === input && input.selectionStart === input.selectionEnd) {
+        event.preventDefault();
+        onChoose(draft + inlineArrow, undefined, draft.length + inlineArrow.length);
+        return true;
+      }
+      if (event.key === "Escape" || event.key === "Backspace") setDismissedArrow(draft);
+      if (event.key === "Escape") { event.preventDefault(); return true; }
+    }
+    if (!visible) return false;
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || keyboardActive && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
       event.preventDefault();
       // Rows wrap upward from the composer, with ranked choices running left to right.
@@ -183,22 +229,26 @@ export const MentionSuggestions = forwardRef<SuggestionKeys, {
       focus(index, true);
       return true;
     }
-    const typingQuotedName = active && referenceQuote(draft.slice(active.start, caret)) && choices.some(choice => /\s/.test(choice.name));
-    if ((event.key === "Tab" || event.key === "Enter" || event.key === " " && !typingQuotedName) && current.index >= 0) {
+    if ((event.key === "Tab" || event.key === "Enter") && current.index >= 0) {
       event.preventDefault(); choose(choices[current.index]); return true;
     }
+    // A focused option's native Space activation would bypass the shortcut above.
+    if (event.key === " " && event.currentTarget === list.current) event.preventDefault();
     if (event.key === "Escape") { event.preventDefault(); resumeEditing(); setNavigation({ signature, index: -1, dismissed: true, keyboard: false }); return true; }
     if (keyboardActive) resumeEditing(true, true);
     return false;
   }
-  useImperativeHandle(ref, () => ({ handleKeyDown, resumeEditing }));
+  useImperativeHandle(ref, () => ({ handleKeyDown, resumeEditing, onDraftEdit, onDraftRestore: () => {
+    setDismissedArrow(undefined);
+    setSpaceEdit(undefined);
+  } }));
   // Render the preview with the editor so a commit can never pair a new draft with an old suffix.
   return <>{children(suffix)}{visible && overlayRoot ? createPortal(<div onKeyDown={handleKeyDown} ref={list} id={listId} role="listbox" aria-label="Chat suggestions" className="absolute z-[80] flex max-h-40 -translate-y-full flex-wrap-reverse gap-1 overflow-y-auto rounded-xl border border-canvas-line bg-canvas-panel p-2 shadow-lg">{choices.map((c, i) => {
     const Icon = c.kind === "actor" ? TOOL_ICONS.actor : c.kind === "zone" ? TOOL_ICONS.zone : c.kind === "faction" ? UsersRound : null;
     const kindLabel = c.kind === "actor" ? "Actor" : c.kind === "zone" ? "Zone" : c.kind === "faction" ? "Faction" : null;
     return <button key={c.key} id={`${listId}-${i}`} data-index={i} type="button" role="option" aria-label={kindLabel ? `${c.name} (${kindLabel}${c.detail ? `, ${c.detail}` : ""})` : c.name} aria-selected={current.index === i}
       className={`inline-flex max-w-full items-center gap-1.5 break-words rounded border p-2 text-sm hover:bg-canvas focus-visible:ring-2 focus-visible:ring-canvas-ink ${current.index === i ? "border-canvas-ink bg-canvas" : "border-canvas-line"}`}
-      onMouseEnter={() => focus(i)} onMouseLeave={() => { if (!keyboardActive) focus(-1); }} onFocus={() => focus(i, true)} onBlur={event => { if (event.relatedTarget !== input) focus(-1); }} onMouseDown={e => e.preventDefault()} onClick={() => choose(c)}>
+      onMouseEnter={() => focus(i)} onMouseLeave={() => { if (!keyboardActive && !spaceChoices) focus(-1); }} onFocus={() => focus(i, true)} onBlur={event => { if (event.relatedTarget !== input) focus(-1); }} onMouseDown={e => e.preventDefault()} onClick={() => choose(c)}>
       {Icon ? <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-canvas-muted" /> : null}<span className="min-w-0 break-words">{c.name}</span>{c.detail ? <span className="text-xs text-canvas-muted">({c.detail})</span> : null}
     </button>;
   })}</div>, overlayRoot) : null}</>;

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSelector, useStore } from "react-redux";
 import type { RootState } from "@store/store";
 import type { ChatReference } from "@core/chat/types";
@@ -7,13 +7,14 @@ import { previewDiceTarget } from "./MentionSuggestions";
 import { StaleReference } from "./StaleReference";
 import { useTheme } from "@ui/theme/ThemeProvider";
 import { actorReferenceColor } from "./actorReferenceColor";
-import { chatReferenceSpans } from "@core/dice/chatReferenceSpans";
+import { chatReferenceSpans, subreferenceParentStarts } from "@core/dice/chatReferenceSpans";
 import { FactionReferenceText } from "./FactionReferenceText";
 import { useSelectLogReference } from "./useSelectLogReference";
 import { useLogReferenceGestures } from "./useLogReferenceGestures";
+import { ReferenceHoverSpan } from "./ReferenceHoverSpan";
 
 /** Saved identities survive renames; previews use only entities still on the canvas. */
-function ReferenceText({ reference, text, message, references, session, allowFactionReferences }: { reference: ChatReference; text: string; message: string; references: ChatReference[]; session: number; allowFactionReferences: boolean }) {
+function ReferenceText({ reference, text, message, references, session, allowFactionReferences }: { reference: ChatReference; text: ReactNode; message: string; references: ChatReference[]; session: number; allowFactionReferences: boolean }) {
   const store = useStore<RootState>();
   const select = useSelectLogReference();
   const gestures = useLogReferenceGestures(() => select(reference.kind, [reference.entityId]),
@@ -36,9 +37,11 @@ function ReferenceText({ reference, text, message, references, session, allowFac
     {...gestures}>{text}</button>;
 }
 /** Render only validated display spans; React escapes all submitted text. */
-export function ChatMessageText({ message, references = [], allowFactionReferences = true }: { message: string; references?: ChatReference[]; allowFactionReferences?: boolean }) {
+export function ChatMessageText({ message, references = [], allowFactionReferences = true, referenceIcon }: { message: string; references?: ChatReference[]; allowFactionReferences?: boolean; referenceIcon?: ReactNode }) {
   const state = useSelector((state: RootState) => state.encounter.present);
   const session = useSelector((state: RootState) => state.encounterLog.encounterSession);
+  const [hovered, setHovered] = useState<number>();
+  const parents = hovered === undefined || !allowFactionReferences ? [] : subreferenceParentStarts(message, hovered);
   const spans = allowFactionReferences
     ? chatReferenceSpans(state, message, references)
     : references.map(reference => ({ start: reference.start, end: reference.end, reference }));
@@ -46,9 +49,11 @@ export function ChatMessageText({ message, references = [], allowFactionReferenc
   let position = 0;
   for (const span of spans) {
     content.push(message.slice(position, span.start));
-    content.push("reference" in span
-      ? <ReferenceText key={span.start} reference={span.reference} text={message.slice(span.start, span.end)} message={message} references={references} session={session} allowFactionReferences={allowFactionReferences} />
-      : <FactionReferenceText key={span.start} {...span.faction} text={message.slice(span.start, span.end)} session={session} />);
+    content.push(<ReferenceHoverSpan key={span.start} start={span.start} underlined={parents.includes(span.start)} onHover={setHovered}>
+      {"reference" in span
+        ? <ReferenceText reference={span.reference} text={<>{message.slice(span.start, span.end)}{referenceIcon}</>} message={message} references={references} session={session} allowFactionReferences={allowFactionReferences} />
+        : <FactionReferenceText {...span.faction} text={message.slice(span.start, span.end)} session={session} />}
+    </ReferenceHoverSpan>);
     position = span.end;
   }
   content.push(message.slice(position));

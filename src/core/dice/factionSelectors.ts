@@ -5,7 +5,12 @@ import { FACTION_REFERENCES } from "./referenceChoices";
 import { historicalReferenceScope } from "./historicalReferenceScope";
 import { parseReferencePath, referenceTokens, type ReferenceToken } from "./referencePath";
 
-export type FactionSelector = { start: number; end: number; actorIds: string[]; stale: boolean; color: string | null; automaticColor: boolean };
+export type FactionSelector = { start: number; end: number; actorIds: string[]; stale: boolean; color: string | null };
+
+export function factionReferenceColor(name: string): string | null {
+  const faction = FACTION_REFERENCES.find(faction => faction.name === name.toLowerCase());
+  return faction ? ACTOR_LAYOUT_GROUP_COLORS[faction.group].fill : null;
+}
 /** Factions select actors in their current scope, using saved parent identities when qualified. */
 export function factionSelectors(state: EncounterState, message: string, references: readonly ChatReference[], tokens: readonly ReferenceToken[] = referenceTokens(message)): FactionSelector[] {
   const groups: FactionSelector[] = [];
@@ -36,7 +41,7 @@ export function factionSelectors(state: EncounterState, message: string, referen
           actorIds = Array.from(new Set(selected.flatMap(node => node.actorIds)));
         } catch { if (!stale) return; }
         groups.push({ start: span?.start ?? itemStart, end: span?.end ?? itemEnd, actorIds, stale,
-          color: span?.color ?? (index === 0 ? ACTOR_LAYOUT_GROUP_COLORS[faction.group].fill : null), automaticColor: index === 0 });
+          color: ACTOR_LAYOUT_GROUP_COLORS[faction.group].fill });
       }));
     } catch { /* Unresolved prose stays ordinary text. */ }
   }

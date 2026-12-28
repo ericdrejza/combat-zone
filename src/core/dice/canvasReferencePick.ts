@@ -3,10 +3,11 @@ import { formatReferenceName, splitReference } from "./referenceSyntax";
 import { referenceBindingKey } from "./referencePath";
 
 export type ReferencePick = { text: string; caret: number; bindings: Record<string, string> };
+export const endsWithBareReference = (text: string) => /(?:^|[\s\[,]|->)@$/.test(text);
 /** A canvas pick fills only a pending bare @, preserving surrounding prose/target-list structure. */
 export function canvasReferencePick(state: EncounterState, draft: string, caret: number, kind: "actor" | "zone" | "engagement", id: string): ReferencePick | null {
   const before = draft.slice(0, caret);
-  if (!/(?:^|[\s\[,])@$/.test(before)) return null;
+  if (!endsWithBareReference(before)) return null;
   const entries = kind === "engagement"
     ? (state.engagements.byId[id]?.participantIds ?? []).map(actorId => state.actors.byId[actorId]).filter(Boolean)
     : [kind === "actor" ? state.actors.byId[id] : state.zones.byId[id]].filter(Boolean);

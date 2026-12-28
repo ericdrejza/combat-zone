@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import { canvasReferencePick } from "@core/dice/canvasReferencePick";
 import { resolveInvocation } from "@core/dice/resolveInvocation";
 import { chatSuggestions } from "@core/dice/chatSuggestions";
-import { diceEncounter } from "./fixtures";
+import { diceEncounter, scopedReferenceEncounter } from "./fixtures";
+import { renderCanvasReferenceEdit, startCanvasReferenceEdit, updateCanvasReferenceEdit } from "@core/dice/canvasReferenceList";
 
 it('prioritizes the current combat actor, then selected actors, only for a bare reference', () => {
   const state = diceEncounter();
@@ -39,4 +40,51 @@ it('expands engagement participants into a target list with exact identities, in
   const nested = canvasReferencePick(state, list, list.length - 1, 'engagement', 'e')!;
   expect(nested.text).toBe('@"Goblin Chief"/Slash -> [@Guard, @Guard, @Guard]');
   expect(nested.bindings).toEqual({ 'target:1': 'b', 'target:2': 'c' });
+});
+
+it('inserts into an existing list and rekeys later duplicate-name targets when entries are removed', () => {
+  const state = diceEncounter();
+  state.actors.byId.c.name = 'Guard';
+  const draft = '@"Goblin Chief"/Slash -> [@, @Guard]';
+  const bindings = { 'target:1:path:0:0': 'c' };
+  const caret = draft.indexOf('@,') + 1;
+  const edit = startCanvasReferenceEdit(state, draft, caret, bindings, true)!;
+  const added = updateCanvasReferenceEdit(state, edit, { kind: 'actors', add: ['a', 'b'], batch: true });
+  const first = renderCanvasReferenceEdit(draft, bindings, added);
+  expect(first.text).toBe('@"Goblin Chief"/Slash -> [@"Goblin Chief", @Guard, @Guard]');
+  expect(resolveInvocation(state, first.text, first.bindings).targets.map(t => t.id)).toEqual(['a', 'b', 'c']);
+
+  const removed = updateCanvasReferenceEdit(state, { ...added, end: added.end + first.text.length - draft.length },
+    { kind: 'actors', add: [], remove: ['b'] });
+  const second = renderCanvasReferenceEdit(first.text, first.bindings, removed);
+  expect(second.text).toBe('@"Goblin Chief"/Slash -> [@"Goblin Chief", @Guard]');
+  expect(resolveInvocation(state, second.text, second.bindings).targets.map(t => t.id)).toEqual(['a', 'c']);
+});
+
+it('appends to a root selector list and keeps bindings for prose after it', () => {
+  const state = diceEncounter();
+  state.actors.byId.c.name = 'Guard';
+  const draft = 'Pick @[Guard] next to @Guard';
+  const bindings = { 'mention:5:path:0:0': 'b', [`mention:${draft.lastIndexOf('@')}`]: 'c' };
+  const edit = startCanvasReferenceEdit(state, draft, draft.indexOf(']') + 1, bindings, true)!;
+  const next = renderCanvasReferenceEdit(draft, bindings,
+    updateCanvasReferenceEdit(state, edit, { kind: 'actors', add: ['b', 'c'], batch: true }));
+  expect(next.text).toBe('Pick @[Guard, Guard] next to @Guard');
+  expect(next.bindings).toEqual({
+    'mention:5:path:0:0': 'b',
+    'mention:5:path:0:1': 'c',
+    [`mention:${next.text.lastIndexOf('@')}`]: 'c',
+  });
+});
+
+it('adds only in-scope Actors to a scoped selector list', () => {
+  const state = scopedReferenceEncounter();
+  state.actors.byId.d.name = 'Guard';
+  const draft = '@"Goblin Chief"/Slash -> @Zone1.[Guard, ]';
+  const bindings = { 'target:0:path:0:0': 'z1', 'target:0:path:1:0': 'b' };
+  const edit = startCanvasReferenceEdit(state, draft, draft.indexOf(']'), bindings, true)!;
+  const next = renderCanvasReferenceEdit(draft, bindings,
+    updateCanvasReferenceEdit(state, edit, { kind: 'actors', add: ['c', 'd'], batch: true }));
+  expect(next.text).toBe('@"Goblin Chief"/Slash -> @Zone1.[Guard, Guard]');
+  expect(resolveInvocation(state, next.text, next.bindings).targets.map(t => t.id)).toEqual(['b', 'd']);
 });

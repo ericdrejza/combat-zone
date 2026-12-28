@@ -1,9 +1,9 @@
 import { TriangleAlert } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { StatusTooltipPopup } from "@ui/status/StatusTooltipPopup";
 
 /** Missing entities retain their historical appearance; activation only explains why navigation is unavailable. */
-export function StaleReference({ text, color }: { text: string; color: string | null }) {
+export function StaleReference({ text, color }: { text: ReactNode; color: string | null }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);

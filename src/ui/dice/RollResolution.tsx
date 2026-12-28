@@ -47,7 +47,7 @@ export function RollResolution({ message, reopenedCheck, disabled = false }: { m
     if (!requestRollResolution(id)) { newlyLaunchedRolls.delete(id); setOpen({ id, session }); }
   };
   return <>
-    {message.invocation?.phase === "pending" ? <div className="mt-2"><button type="button" className={`${DICE_BUTTON} ${DICE_CARD_BUTTON_FEEDBACK}`} disabled={readOnly || disabled} onClick={() => openResult(message.id)}>{message.invocation.checkRollMode === "perTarget" ? "Resolve checks" : "Resolve check"}</button></div> : null}
+    {message.invocation?.phase === "pending" ? <div className="mt-2 flex justify-center"><button type="button" className={`${DICE_BUTTON} ${DICE_CARD_BUTTON_FEEDBACK}`} disabled={readOnly || disabled} onClick={() => openResult(message.id)}>{message.invocation.checkRollMode === "perTarget" ? "Resolve checks" : "Resolve check"}</button></div> : null}
     {message.invocation?.phase === "resolved" ? <PendingEffectApplication message={message} disabled={disabled} onResolve={() => openResult(message.id)} /> : null}
     {openMessage && open ? <ActiveRollDialog message={openMessage} onClose={() => setOpen(null)} onNextCheck={id => setOpen({ id, session })} /> : null}
   </>;
