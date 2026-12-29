@@ -11,9 +11,11 @@ import { chooseBestEngagementToken, getEngagementTokenCandidates } from '@core/l
 import { routeEngagementConnectors } from '@core/layout/engagementConnectorRouting';
 import { engagementFootprintsAreSeparate } from '@core/layout/engagementFootprintGeometry';
 import { ENGAGEMENT_TOKEN_RADIUS, ENGAGEMENT_MINIMUM_CLEARANCE, ENGAGEMENT_PREFERRED_CLEARANCE } from '@core/layout/engagementGeometryConstants';
+import { refineZoneResourceBarPlacement } from '@core/layout/resourceBarPlacement';
 import { assignGridCells } from './gridCellPacking';
 import { actorAnchorCells, anchorKey, canvasAnchors, pointDistance, pointOrder } from './gridTopology';
-import { footprintFits } from './gridGeometry';
+import { footprintFits, nearbyAnchors } from './gridGeometry';
+import { resolveGridGeometry } from './gridScale';
 import { polygonCentroid } from './zoneMembership';
 import type { Actor } from '@entities/actor/types';
 import { preferredGridZonePositions } from './preferredGridZonePositions';
@@ -87,7 +89,22 @@ export function packGridZone(state: EncounterState, zoneId: string): { fits: boo
   const attached = attachFixedEngagementTokens(state, placements);
   const fits = state.engagements.allIds.every(id => state.engagements.byId[id].parentZoneId !== zoneId ||
     state.engagements.byId[id].participantIds.every(actorId => attached.some(p => p.actorId === actorId && p.engagementTokenPoint)));
-  return { fits, placements: fits ? attached : [] };
+  if (!fits) return { fits: false, placements: [] };
+
+  const grid = resolveGridGeometry(state.grid);
+  const cellsFor = (actorId: string, point: LayoutPoint) =>
+    actorAnchorCells(state, point, state.actors.byId[actorId].size).map(({ center }) => anchorKey(center));
+  const cellAwarePlacements = refineZoneResourceBarPlacement(state, zoneId, attached, {
+    candidates: ({ actorId, point }) => nearbyAnchors(grid, point, state.actors.byId[actorId].size, 1)
+      .sort((a, b) => pointDistance(a, point) - pointDistance(b, point) || pointOrder(a, b)),
+    accepts: ({ actorId, point }, others) => {
+      if (!anchorFits(state.actors.byId[actorId], point)) return false;
+      const occupied = new Set(others.flatMap(other => cellsFor(other.actorId, other.point)));
+      const cells = cellsFor(actorId, point);
+      return cells.length > 0 && cells.every(cell => !occupied.has(cell));
+    }
+  });
+  return { fits, placements: cellAwarePlacements };
 }
 
 /** Engagement visuals follow accepted points without repacking authoritative anchors. */

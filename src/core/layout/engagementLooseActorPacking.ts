@@ -6,19 +6,39 @@ import {
 import {
   ENGAGEMENT_MINIMUM_CLEARANCE,
   ENGAGEMENT_PREFERRED_CLEARANCE,
+  ENGAGEMENT_SPACIOUS_CLEARANCES,
   ENGAGEMENT_TOKEN_RADIUS
 } from './engagementGeometryConstants';
-import { engagementFootprintsAreSeparate } from './engagementFootprintGeometry';
-import type { EngagementPackedActor } from './engagementPacking';
+import { engagementFootprintsAreSeparate, type EngagementFootprint } from './engagementFootprintGeometry';
+import type { EngagementPackedActor } from './engagementPackingTypes';
 import type { LayoutPoint } from './types';
 
-/** Places a standalone actor before smaller compound items can consume its space. */
+export type PackedEngagementFootprint = {
+  participants: readonly EngagementFootprint[];
+  token: LayoutPoint;
+};
+
+/** Measures the loose actor's gap to the token and each participant. */
+export function looseActorClearsEngagement(
+  actor: EngagementFootprint,
+  { participants, token }: PackedEngagementFootprint,
+  clearance: number
+): boolean {
+  return participants.every(participant =>
+    engagementFootprintsAreSeparate(actor, participant, clearance)
+  ) && engagementFootprintsAreSeparate(
+    actor, { point: token, radius: ENGAGEMENT_TOKEN_RADIUS }, clearance
+  );
+}
+
+/** Places a standalone actor in area order, with extra space from existing FLEX groups. */
 export function packLooseActor(
   encounter: EncounterState,
   placement: EngagementPackedActor,
   engagementZoneIds: ReadonlySet<string>,
   acceptedActors: readonly EngagementPackedActor[],
-  acceptedTokens: readonly LayoutPoint[]
+  acceptedTokens: readonly LayoutPoint[],
+  nearbyFlexEngagements: readonly PackedEngagementFootprint[]
 ): EngagementPackedActor | null | undefined {
   const actor = encounter.actors.byId[placement.actorId];
   const zone = actor && encounter.zones.byId[actor.currentZoneId];
@@ -28,10 +48,12 @@ export function packLooseActor(
     return undefined;
   }
 
-  for (const clearance of [
-    ENGAGEMENT_PREFERRED_CLEARANCE,
-    ENGAGEMENT_MINIMUM_CLEARANCE
-  ]) {
+  const clearances = nearbyFlexEngagements.length
+    ? ENGAGEMENT_SPACIOUS_CLEARANCES
+    : [ENGAGEMENT_PREFERRED_CLEARANCE, ENGAGEMENT_MINIMUM_CLEARANCE];
+  let nearbyPoints: LayoutPoint[] | undefined;
+  for (const clearance of clearances) {
+    const baseClearance = Math.min(ENGAGEMENT_PREFERRED_CLEARANCE, clearance);
     const pointFits = (point: LayoutPoint) =>
       footprintFitsPolygon(
         point,
@@ -44,23 +66,26 @@ export function packLooseActor(
         engagementFootprintsAreSeparate(
           { ...placement, point },
           other,
-          clearance
+          baseClearance
         )
       ) &&
       acceptedTokens.every((token) =>
         engagementFootprintsAreSeparate(
           { ...placement, point },
           { point: token, radius: ENGAGEMENT_TOKEN_RADIUS },
-          clearance
+          baseClearance
         )
+      ) &&
+      nearbyFlexEngagements.every((engagement) =>
+        looseActorClearsEngagement({ ...placement, point }, engagement, clearance)
       );
     const acceptedPoint = pointFits(placement.point)
       ? placement.point
-      : getPolygonCandidates(
+      : (nearbyPoints ??= getPolygonCandidates(
           placement.point,
           polygon,
           Math.max(12, Math.min(20, placement.radius))
-        ).find(pointFits);
+        )).find(pointFits);
 
     if (acceptedPoint) return { ...placement, point: acceptedPoint };
   }

@@ -110,6 +110,12 @@ After completing a numbered section (## X.), move the completed section to the e
       rendered-shape collision checks and a size-aware packing fallback; verify
       validation modes, asynchronous packing, and exact undo/redo.
 
+- [x] Give loose actors more clearance from Engagements in roomy FLEX Zones
+      and retain the existing compact fit in dense Zones.
+
+- [x] Prefer keeping Actor resource bars clear of other Actors and then
+      Engagement tokens in every automatic Zone strategy, including grid snapping.
+
 - [x] Add touch-only counter swipes for deletion and targeted editing, preserving
       vertical scrolling, value controls, writer enforcement, and undo/redo.
 

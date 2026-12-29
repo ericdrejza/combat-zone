@@ -5,9 +5,10 @@ import { ActorOverlay } from "./ActorOverlayLayers";
 import { ActorConditionIcons } from "./ActorConditionIcons";
 import { ActorResourceBars } from "./ActorResourceBars";
 import { resolvedResourceBars } from "@entities/actor/resourceBars";
+import { actorResourceBarTop, RESOURCE_BAR_STEP } from "@entities/actor/resourceBarGeometry";
 import { ActorSelectionOutline } from './ActorSelectionOutline';
 import { actorSelectionSampleOffsets, type ActorSurfaceContrast } from './actorSurfaceContrast';
-import { actorLabelOffset } from './actorLabelGeometry';
+import { ACTOR_LABEL_GAP, actorLabelOffset } from './actorLabelGeometry';
 import { motion, type Transition } from "motion/react";
 import { memo, useMemo } from "react";
 
@@ -92,13 +93,13 @@ export const ActorVisual = memo(function ActorVisual({
     isVideo ? "video" : "image"
   );
   const labelOffset = actorLabelOffset(actor.shape, radius, projectionRotation, projectionAngle);
-  const barTop = labelOffset - 8;
+  const barTop = actorResourceBarTop(labelOffset - ACTOR_LABEL_GAP);
   const conditionTop = 10 - labelOffset;
   const barCount = showResourceBars && showActorStatusesOnCanvas ? resolvedResourceBars(actor).length : 0;
   const showExternalActorName = Boolean(imageUrl) && (showFactionOutline || selected);
   const surfaceColor = surfaceContrast?.({ x: 0, y: 0 }) ?? selectedTextColor;
   const selectionColor = selected ? surfaceContrast?.(actorSelectionSampleOffsets(actor.shape, selectionRadius, projectionRotation, projectionAngle)) ?? selectedTextColor : selectedTextColor;
-  const nameOffset = labelOffset - 5 + (barCount ? barCount * 7 + 1 : 0);
+  const nameOffset = labelOffset - 5 + (barCount ? barCount * RESOURCE_BAR_STEP + 1 : 0);
 
   // A token without artwork keeps its identifying text visible inside its own shape.
   const tokenName = !imageUrl ? (

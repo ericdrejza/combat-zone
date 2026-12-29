@@ -354,6 +354,13 @@ truth.
       faction sections and each Engagement receives a separate isolated section
       in dynamic `engagements.allIds` order between the hero and neutral
       sections; its participants and 24px token fit inside that section.
+- [x] In FLEX Zones, loose actors prefer 22 canvas units of clearance from
+      each Engagement's participants and token, with a 16-unit preference
+      when space is limited. Compact packing remains available in dense Zones.
+- [x] All four Zone layout strategies try nearby valid placements to keep
+      Actor resource bars clear of Actor footprints first and Engagement
+      tokens second. The same preference applies to snapped Zone layouts and
+      preserves grid reservations, section boundaries, and valid connectors.
 - [x] Spacious FLEX engagement clusters try wider participant clearance, while
       dense layouts retain the 10px preferred and 4px minimum fallback.
       Multiple Engagements in an ordinary FLEX Zone prefer distant Zone-local

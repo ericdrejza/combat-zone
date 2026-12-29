@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { createEncounterState } from '@core/encounter/createEncounterState';
+import { getActorRadius } from '@core/layout/actorFootprints';
 import { routeEngagementConnectorGroups } from '@core/layout/engagementConnectorRouting';
+import { engagementFootprintsAreSeparate } from '@core/layout/engagementFootprintGeometry';
 import {
   ENGAGEMENT_MINIMUM_CLEARANCE,
   ENGAGEMENT_PREFERRED_CLEARANCE,
-  ENGAGEMENT_TOKEN_RADIUS
+  ENGAGEMENT_TOKEN_RADIUS,
+  packEngagementParticipants
 } from '@core/layout/engagementPacking';
 import { orderEngagementPackingCenters } from '@core/layout/engagementPackingLayouts';
 import { getEngagementPackingCandidateSpokeCount } from '@core/layout/engagementPackingValidation';
@@ -39,7 +42,78 @@ function actor(id: string, size: ActorSize, zoneId: string): Actor {
   };
 }
 
+function packMixedFlexZone(
+  width: number,
+  height: number,
+  memberSize: ActorSize,
+  looseSize: ActorSize,
+  actorXs: readonly number[]
+) {
+  const zoneId = 'mixed-flex';
+  const zone: Zone = {
+    id: zoneId,
+    name: 'Mixed FLEX',
+    shape: 'rectangle',
+    layoutOrientation: 'LEFT_RIGHT',
+    layoutStrategy: 'FLEX',
+    colorBorder: '#123456',
+    colorFill: '#ffffff',
+    namePosition: 'top-left',
+    opacity: 1,
+    polygon: [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }],
+    showBorder: true,
+    showName: false,
+    tags: []
+  };
+  const actors = [
+    actor('left-rectangle', memberSize, zoneId),
+    actor('right-rectangle', memberSize, zoneId),
+    actor('loose-rectangle', looseSize, zoneId)
+  ];
+  const engagement: Engagement = {
+    id: 'group',
+    parentZoneId: zoneId,
+    participantIds: ['left-rectangle', 'right-rectangle'],
+    layoutOrientation: 'LEFT_RIGHT',
+    layoutStrategy: 'FLEX'
+  };
+  const encounter = {
+    ...createEncounterState({ id: 'mixed-flex', name: 'Mixed FLEX' }),
+    actors: collection(actors),
+    engagements: collection([engagement]),
+    zones: collection([zone])
+  };
+  const packing = packEngagementParticipants(encounter, actors.map((actor, index) => ({
+    actorId: actor.id,
+    point: { x: actorXs[index], y: height / 2 },
+    radius: getActorRadius(actor),
+    shape: actor.shape
+  })));
+
+  expect(packing.fits).toBe(true);
+  const [left, right, loose] = packing.placements;
+  const token = { point: packing.tokenPoints.group, radius: ENGAGEMENT_TOKEN_RADIUS };
+  return (clearance: number) =>
+    [left, right, token].every(footprint =>
+      engagementFootprintsAreSeparate(loose, footprint, clearance)
+    );
+}
+
 describe('FLEX engagement separation', () => {
+  it.each([
+    ['medium', 303],
+    ['large', 367]
+  ] as const)('prefers 22 units between a loose %s actor and the engagement when the zone has space', (size, x) => {
+    const hasClearance = packMixedFlexZone(480, 132, 'small', size, [164, 276, x]);
+    expect(hasClearance(22)).toBe(true);
+  });
+
+  it('keeps the existing fit when there is only room for compact spacing', () => {
+    const hasClearance = packMixedFlexZone(252, 72, 'medium', 'medium', [34.1, 138.1, 217]);
+    expect(hasClearance(22)).toBe(false);
+    expect(hasClearance(ENGAGEMENT_MINIMUM_CLEARANCE)).toBe(true);
+  });
+
   it('orders candidate centers away from an accepted engagement token', () => {
     const centers = [
       { x: 50, y: 50 },

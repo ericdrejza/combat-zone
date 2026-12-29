@@ -11,6 +11,7 @@ import {
   FLEX_ZONE_EDGE_GAP
 } from './actorPlacementGeometryCalculator';
 import { getActorRadius } from '@core/layout/actorFootprints';
+import { refineZoneResourceBarPlacement } from '@core/layout/resourceBarPlacement';
 import {
   createActorPlacementCacheKey,
   getCachedActorPlacementGeometry
@@ -123,7 +124,7 @@ export function getActorRenderPlacements(
     for (const zoneId of encounter.zones.allIds) {
       const zone = encounter.zones.byId[zoneId];
 
-      if (!zone) {
+      if (!zone || encounter.engagements.allIds.some(id => encounter.engagements.byId[id].parentZoneId === zoneId)) {
         continue;
       }
 
@@ -132,16 +133,17 @@ export function getActorRenderPlacements(
 
         return actor?.currentZoneId === zoneId ? [actor] : [];
       });
-      const plannedZoneGeometry = getProactiveActorPlacementGeometry(
+      const plan = getProactiveActorPlacementGeometry(
         zone,
         zoneActors,
         POLYGON_LAYOUT_SETTINGS
       );
 
-      if (!plannedZoneGeometry) {
+      if (!plan) {
         continue;
       }
 
+      const plannedZoneGeometry = refineZoneResourceBarPlacement(encounter, zoneId, plan);
       const plannedByActorId = new Map(
         plannedZoneGeometry.map((placement) => [placement.actorId, placement])
       );

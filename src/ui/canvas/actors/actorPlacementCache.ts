@@ -3,6 +3,7 @@ import {
   type EncounterState
 } from '@core/encounter/types';
 import type { PolygonNestingSettings } from '@core/layout/nesting_ts';
+import { resolvedResourceBars } from '@entities/actor/resourceBars';
 
 export type ActorPlacementGeometry = {
   actorId: string;
@@ -42,7 +43,8 @@ function getActorCacheValue(encounter: EncounterState, actorId: string) {
         actor.currentZoneId,
         actor.layoutGroup,
         actor.shape,
-        actor.size
+        actor.size,
+        resolvedResourceBars(actor).length
       ]
     : [actorId, null];
 }

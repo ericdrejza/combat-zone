@@ -19,7 +19,8 @@ import type { Actor } from '@entities/actor/types';
 import type { Engagement } from '@entities/engagement/types';
 import { getPolygonBounds, isPointInPolygon } from '../zones/zoneGeometry';
 import { orderActorsForEngagementPacking } from '@core/layout/engagementPackingOrder';
-import { attachEngagementPlacementGeometry } from './actorEngagementPlacementGeometry';
+import { refineZoneResourceBarPlacement } from '@core/layout/resourceBarPlacement';
+import { attachEngagementPlacementGeometry, hasCompletePlacementConnectors } from './actorEngagementPlacementGeometry';
 import { FLEX_ZONE_EDGE_GAP, getFlexActorPoints } from './actorFlexLayout';
 import type { ActorPlacementGeometry } from './actorPlacementCache';
 
@@ -91,7 +92,30 @@ export function calculateActorPlacementGeometry(
   zoneIds?: readonly string[]
 ): ActorPlacementGeometry[] {
   if (encounter.movementRules.zoneLocked && encounter.movementRules.snapToGrid) return (zoneIds ?? encounter.zones.allIds).flatMap(id => packGridZone(encounter, id).placements);
-  const oriented = calculateOrientedActorPlacements(encounter, zoneIds, calculateActorPlacementGeometry);
+  const placements = calculateZonePlacements(encounter, zoneIds);
+  const byZone = new Map<string, ActorPlacementGeometry[]>();
+  for (const placement of placements) {
+    const zoneId = encounter.actors.byId[placement.actorId].currentZoneId;
+    const group = byZone.get(zoneId) ?? [];
+    group.push(placement);
+    byZone.set(zoneId, group);
+  }
+  let refined = false;
+  const next = [...byZone].flatMap(([zoneId, group]) => {
+    const result = refineZoneResourceBarPlacement(encounter, zoneId, group);
+    refined ||= result !== group;
+    return result;
+  });
+  return refined && (byZone.size === 1 || hasCompletePlacementConnectors(encounter, next))
+    ? next
+    : placements;
+}
+
+function calculateZonePlacements(
+  encounter: EncounterState,
+  zoneIds?: readonly string[]
+): ActorPlacementGeometry[] {
+  const oriented = calculateOrientedActorPlacements(encounter, zoneIds, calculateZonePlacements);
   if (oriented) return oriented;
   const placements: ActorPlacementGeometry[] = [];
   const splitSectionPolygons: Record<string, LayoutPoint[]> = {};

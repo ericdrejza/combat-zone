@@ -35,7 +35,7 @@ import {
   type EngagementFallbackLayout,
   tryEngagementPackingFallbacks
 } from './engagementPackingFallback';
-import { packLooseActor } from './engagementLooseActorPacking';
+import { looseActorClearsEngagement, packLooseActor, type PackedEngagementFootprint } from './engagementLooseActorPacking';
 import type { LayoutPoint } from './types';
 
 export {
@@ -75,7 +75,8 @@ export function packEngagementParticipants(
   const acceptedActors: EngagementPackedActor[] = [];
   const acceptedClusters: EngagementClusterEnvelope[] = [];
   const acceptedTokens: LayoutPoint[] = [];
-  const acceptedTokensByZoneId = new Map<string, LayoutPoint[]>();
+  const acceptedClustersByZoneId = new Map<string, PackedEngagementFootprint[]>();
+  const acceptedLooseActorsByZoneId = new Map<string, EngagementPackedActor[]>();
   const tokenPoints: Record<string, LayoutPoint> = {};
   let fits = true;
   let failureReason: EngagementPackingResult['failureReason'];
@@ -95,13 +96,17 @@ export function packEngagementParticipants(
   for (const item of packingOrder) {
     if (item.kind === 'actor') {
       const placement = byActorId.get(item.actorId);
-      if (!placement) continue;
+      const zoneId = encounter.actors.byId[item.actorId]?.currentZoneId;
+      if (!placement || !zoneId) continue;
+      const prefersExtraClearance = preferSpaciousFlex &&
+        encounter.zones.byId[zoneId]?.layoutStrategy === 'FLEX';
       const acceptedPlacement = packLooseActor(
         encounter,
         placement,
         engagementZoneIds,
         acceptedActors,
-        acceptedTokens
+        acceptedTokens,
+        prefersExtraClearance ? acceptedClustersByZoneId.get(zoneId) ?? [] : []
       );
       if (acceptedPlacement === null) {
         fits = false;
@@ -109,6 +114,11 @@ export function packEngagementParticipants(
       } else if (acceptedPlacement) {
         byActorId.set(item.actorId, acceptedPlacement);
         acceptedActors.push(acceptedPlacement);
+        if (prefersExtraClearance) {
+          const looseActors = acceptedLooseActorsByZoneId.get(zoneId) ?? [];
+          looseActors.push(acceptedPlacement);
+          acceptedLooseActorsByZoneId.set(zoneId, looseActors);
+        }
       }
       continue;
     }
@@ -133,7 +143,8 @@ export function packEngagementParticipants(
       zone.layoutStrategy === 'FLEX' &&
       !usesSplitSection &&
       (engagementCountByZoneId.get(zone.id) ?? 0) > 1;
-    const zoneAcceptedTokens = acceptedTokensByZoneId.get(zone.id) ?? [];
+    const zoneClusters = acceptedClustersByZoneId.get(zone.id) ?? [];
+    const zoneLooseActors = acceptedLooseActorsByZoneId.get(zone.id) ?? [];
     let accepted: EngagementPackedActor[] | undefined;
     let acceptedToken: LayoutPoint | undefined;
     const clearances =
@@ -150,7 +161,7 @@ export function packEngagementParticipants(
             getPolygonCandidates(originalCenter, sectionPolygon, 16),
             sectionPolygon,
             preferChains && !fallbackLayout,
-            separatesFlexEngagements ? zoneAcceptedTokens : []
+            separatesFlexEngagements ? zoneClusters.map(({ token }) => token) : []
           );
       for (const center of centers) {
         const candidateLayouts = getEngagementPackingLayouts({
@@ -183,8 +194,11 @@ export function packEngagementParticipants(
             : layout.searchWholePolygon
               ? getEngagementTokenCandidates(proposed, sectionPolygon, true, 128)
               : [getEngagementTokenPoint(proposed, sectionPolygon, false)];
-          const scoreToken = (token: LayoutPoint) =>
-            getEngagementPackingCandidateSpokeCount({
+          const scoreToken = (token: LayoutPoint) => {
+            if (clearance > ENGAGEMENT_PREFERRED_CLEARANCE && !zoneLooseActors.every(actor =>
+              looseActorClearsEngagement(actor, { participants: proposed, token }, clearance)
+            )) return undefined;
+            return getEngagementPackingCandidateSpokeCount({
               acceptedActors,
               acceptedClusters,
               acceptedTokens,
@@ -195,6 +209,7 @@ export function packEngagementParticipants(
               token,
               tokenRadius: ENGAGEMENT_TOKEN_RADIUS
             });
+          };
           let bestToken = chooseBestEngagementToken(tokenCandidates, proposed.length, scoreToken);
           if (bestToken && bestToken.spokeCount < proposed.length && !layout.token && !layout.searchWholePolygon) {
             const alternatives = getEngagementTokenCandidates(proposed, sectionPolygon, false, 13).slice(1);
@@ -214,12 +229,11 @@ export function packEngagementParticipants(
     if (accepted && acceptedToken) {
       accepted.forEach((placement) => byActorId.set(placement.actorId, placement));
       acceptedActors.push(...accepted);
-      acceptedClusters.push({ participants: accepted, token: acceptedToken });
+      const cluster = { participants: accepted, token: acceptedToken };
+      acceptedClusters.push(cluster);
       acceptedTokens.push(acceptedToken);
-      acceptedTokensByZoneId.set(zone.id, [
-        ...zoneAcceptedTokens,
-        acceptedToken
-      ]);
+      zoneClusters.push(cluster);
+      acceptedClustersByZoneId.set(zone.id, zoneClusters);
       tokenPoints[engagementId] = acceptedToken;
     } else {
       fits = false;
