@@ -33,7 +33,7 @@ export function useGridAppearanceDraft(grid: GridConfiguration, encounterId: str
     committing.current = { ...committing.current, [field]: value };
     const patch = { [field]: value };
     void commit(patch).finally(() => {
-      delete committing.current[field];
+      if (committing.current[field] === value) delete committing.current[field];
       if (!mounted.current || store.getState().encounter.present.id !== encounterId) return;
       if (pending.current[field] === value) {
         delete pending.current[field];
@@ -41,6 +41,14 @@ export function useGridAppearanceDraft(grid: GridConfiguration, encounterId: str
         publish();
       }
     });
+  }
+  function cancel(field: keyof Appearance) {
+    if (disabled || pending.current[field] === undefined) return;
+    const committed = committing.current[field];
+    delete pending.current[field];
+    if (committed !== undefined) pending.current = { ...pending.current, [field]: committed };
+    setDraft({ ...pending.current });
+    publish();
   }
   useEffect(() => {
     pending.current = {}; committing.current = {}; setDraft({});
@@ -56,5 +64,5 @@ export function useGridAppearanceDraft(grid: GridConfiguration, encounterId: str
       dispatch(setGridAppearancePreview(null));
     };
   }, [dispatch]);
-  return { color: draft.color ?? grid.color, opacity: draft.opacity ?? grid.opacity, preview, finish };
+  return { color: draft.color ?? grid.color, opacity: draft.opacity ?? grid.opacity, preview, finish, cancel };
 }

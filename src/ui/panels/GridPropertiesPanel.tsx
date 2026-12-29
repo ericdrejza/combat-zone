@@ -6,18 +6,19 @@ import type { RootState } from '@store/store';
 import type { GridConfiguration } from '@core/movement/types';
 import { updateGridConfiguration } from '@core/movement/updateGridConfiguration';
 import { usePersistence } from '@ui/persistence/PersistenceProvider';
+import { ColorPicker } from '@ui/controls/ColorPicker';
 import { useKeyboardEncounterCommit } from '@ui/canvas/useKeyboardEncounterCommit';
 import { readBackgroundResizeOverflowPreference } from '@ui/interface_preferences/InterfacePreferenceProvider';
 
 const control = 'min-h-11 w-full rounded-lg border border-canvas-line bg-canvas-surface p-2 enabled:hover:border-canvas-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canvas-ink disabled:cursor-not-allowed disabled:opacity-50';
-/** Geometry commits immediately; appearance commits once when its control loses focus. */
+/** Geometry commits immediately; appearance commits once per completed edit. */
 export function GridPropertiesPanel() {
   const encounter = useSelector((state: RootState) => state.encounter.present);
   const aligning = useSelector((state: RootState) => state.interaction.gridCalibrationActive);
   const { readOnly } = usePersistence(), commit = useKeyboardEncounterCommit();
   const store = useStore<RootState>(), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const queue = useRef(Promise.resolve()), colorPickerOpen = useRef(false), [error, setError] = useState('');
+  const queue = useRef(Promise.resolve()), [error, setError] = useState('');
   function update(patch: Partial<GridConfiguration>): Promise<void> {
     if (readOnly || aligning) return Promise.resolve();
     const encounterId = encounter.id;
@@ -44,13 +45,12 @@ export function GridPropertiesPanel() {
         <option value="square">Square</option><option value="isometric">Isometric</option><option value="hex-flat">Hex — flat top</option><option value="hex-pointy">Hex — pointy top</option>
       </select></label>
       <GridLineStyleField className={control} value={encounter.grid.lineStyle} onChange={lineStyle => update({ lineStyle })} />
-      <label className="block space-y-1 text-sm">Line color<input aria-label="Grid line color" className={control} type="color" value={appearance.color}
-        onChange={event => appearance.preview({ color: event.currentTarget.value })}
-        onClick={event => {
-          if (colorPickerOpen.current) { event.preventDefault(); event.currentTarget.blur(); }
-          else colorPickerOpen.current = true;
-        }}
-        onBlur={() => { colorPickerOpen.current = false; appearance.finish('color'); }} /></label>
+      <div className="space-y-1 text-sm">
+        <span>Line color</span>
+        <ColorPicker label="Grid line color" value={appearance.color} fallbackColor={encounter.grid.color}
+          disabled={readOnly || aligning} onChange={color => { if (color) appearance.preview({ color }); }}
+          onCommit={() => appearance.finish('color')} onCancel={() => appearance.cancel('color')} />
+      </div>
       <label className="block space-y-2 text-sm"><span className="flex justify-between">Line opacity<span>{Math.round(appearance.opacity * 100)}%</span></span>
         <input aria-label="Line opacity" className="w-full accent-canvas-ink" type="range" min="0" max="1" step="0.05" value={appearance.opacity} onChange={event => appearance.preview({ opacity: Number(event.currentTarget.value) })} onBlur={() => appearance.finish('opacity')} />
       </label>

@@ -869,9 +869,11 @@ these back into `AGENT.md` or `DESIGN.md`.
   unnecessarily unplacing their participants.
 - Canvas settings provides compact defaults, membership methods/fallback, ordered
   deciders with Ask Me/fallback/cancellation, and Cell Tracer route policy.
-- Grid Properties commits type immediately and previews color/opacity until
-  blur, producing one history entry per finished edit. Clicking Line color
-  again closes the picker. Grid Settings retains every field and Apply/Cancel previews.
+- Grid Properties commits type immediately and previews color and opacity.
+  Completing a color edit or leaving the opacity slider creates one history
+  entry. Both grid views use the shared color picker. Grid Settings retains
+  every field and Apply/Cancel previews. The Show grid lines switch immediately
+  shows or hides the lines, and Cancel restores the saved visibility.
 - Cell Tracer requires vertex snapping and an unwarped grid, routes along cell
   edges by edge count then turns, traces closure, removes whole incoming segments
   on right-click, previews the closing route, and persists ordinary polygons.

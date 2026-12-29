@@ -25,11 +25,11 @@ export const GridLayer = memo(function GridLayer({ encounter }: { encounter: Enc
       gridCalibrationType: interaction.gridCalibrationType
     }), shallowEqual
   );
+  if (!gridCalibrationActive && !(gridPreview?.visible ?? encounter.grid.visible)) return null;
   const draftGrid = gridCalibrationActive ? { ...encounter.grid, type: gridCalibrationType } : encounter.grid;
   const alignmentPreview = gridCalibrationActive ? gridPreview : null;
   const geometry = alignmentPreview ?? (gridCalibrationActive && gridCalibrationMode === 'simple' ? calibrateGrid(draftGrid, gridCalibrationPoints) : null) ?? resolveGridGeometry(draftGrid);
   const grid = !gridCalibrationActive && gridAppearancePreview ? { ...geometry, ...gridAppearancePreview } : geometry;
-  if (!grid.visible && !gridCalibrationActive && !gridPreview) return null;
   const clipId = `${id}-completed`;
   if (grid.warp) return <g clipPath={`url(#${clipId})`}><defs><CompletedGridClip id={clipId} grid={grid} encounter={encounter} /></defs><WarpedGridLayer grid={grid} canvas={encounter.canvasSize} lineThickness={gridLineThickness} /></g>;
   const cell = grid.cellSize, radius = cell / Math.sqrt(3);

@@ -8,6 +8,7 @@ import { validGrid } from '@core/movement/types';
 import { setGridPreview } from '@interaction/interactionState';
 import type { RootState } from '@store/store';
 import { usePersistence } from '@ui/persistence/PersistenceProvider';
+import { ColorPicker } from '@ui/controls/ColorPicker';
 import { GridSettingsFields, gridSettingsButton } from './GridSettingsFields';
 
 const button = gridSettingsButton;
@@ -19,10 +20,15 @@ export function GridSettingsDialog({ encounter, busy, onApply, onClose }: {
   const snapshot = useRef(encounter);
   const close = useRef(onClose); close.current = onClose;
   const [draft, setDraft] = useState(encounter.grid);
+  const completedColor = useRef(encounter.grid.color);
+  const [colorValid, setColorValid] = useState(true);
   const [error, setError] = useState('');
   const dispatch = useDispatch();
   const current = useSelector((state: RootState) => state.encounter.present);
   const { readOnly } = usePersistence();
+  function previewColor(color: string | null) {
+    if (color) setDraft(grid => ({ ...grid, color }));
+  }
   useEffect(() => { if (current !== snapshot.current || readOnly) close.current(); }, [current, readOnly]);
   useEffect(() => { if (validGrid(draft)) dispatch(setGridPreview(draft)); }, [draft, dispatch]);
   useEffect(() => {
@@ -41,11 +47,25 @@ export function GridSettingsDialog({ encounter, busy, onApply, onClose }: {
   }, [dispatch]);
   return createPortal(<div className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-end p-3" role="presentation">
     <form ref={form} data-grid-settings-dialog aria-label="Grid settings" aria-modal="true" role="dialog" className="pointer-events-auto max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-canvas-line bg-canvas-panel p-4 text-canvas-ink shadow-xl"
-      onSubmit={async event => { event.preventDefault(); if (!validGrid(draft)) { setError('Enter a positive cell size and finite coordinates.'); return; } if (await onApply(draft)) onClose(); else setError('Grid changes could not be applied. Check canvas fit and validation messages.'); }}>
+      onSubmit={async event => {
+        event.preventDefault();
+        if (!colorValid || busy || readOnly) return;
+        if (!validGrid(draft)) { setError('Enter a positive cell size and finite coordinates.'); return; }
+        if (await onApply(draft)) onClose();
+        else setError('Grid changes could not be applied. Check canvas fit and validation messages.');
+      }}>
       <div className="flex items-center justify-between"><h2 className="font-display text-lg font-semibold">Grid settings</h2><button autoFocus aria-label="Close grid settings" type="button" className={button} onClick={onClose}><X size={18} /></button></div>
-      <GridSettingsFields draft={draft} setDraft={setDraft} />
+      <GridSettingsFields draft={draft} setDraft={setDraft} colorPicker={
+        <div className="space-y-1 text-sm">
+          <span>Line color</span>
+          <ColorPicker label="Grid line color" value={draft.color} fallbackColor={encounter.grid.color}
+            disabled={readOnly || busy} onChange={previewColor} onValidityChange={setColorValid}
+            onCommit={color => { if (color) completedColor.current = color; }}
+            onCancel={() => previewColor(completedColor.current)} />
+        </div>
+      } />
       {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
-      <div className="flex justify-end gap-2"><button className={button} type="button" onClick={onClose}>Cancel</button><button className={button} type="submit" disabled={readOnly || busy || !validGrid(draft)}>{busy ? 'Applying…' : 'Apply'}</button></div>
+      <div className="flex justify-end gap-2"><button className={button} type="button" onClick={onClose}>Cancel</button><button className={button} type="submit" disabled={readOnly || busy || !colorValid || !validGrid(draft)}>{busy ? 'Applying…' : 'Apply'}</button></div>
     </form>
   </div>, document.body);
 }

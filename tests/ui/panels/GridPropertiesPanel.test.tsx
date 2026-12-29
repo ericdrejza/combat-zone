@@ -14,17 +14,18 @@ function setup() {
 }
 describe('Grid Properties appearance drafts', () => {
   afterEach(() => setPersistenceWritable(true));
-  it('previews colors without history until focus leaves the picker, then supports undo/redo', async () => {
+  it('previews spectrum changes until the gesture ends, then supports undo/redo', async () => {
     const initial = setup();
     expect(screen.queryByLabelText('Cell size')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
-    const field = screen.getByLabelText('Grid line color');
-    fireEvent.change(field, { target: { value: '#ff0000' } });
-    await waitFor(() => expect(store.getState().interaction.gridAppearancePreview?.color).toBe('#ff0000'));
+    fireEvent.click(screen.getByRole('button', { name: 'Grid line color' }));
+    const spectrum = screen.getByRole('slider', { name: 'Grid line color saturation and brightness' });
+    for (let step = 0; step < 10; step++) fireEvent.keyDown(spectrum, { key: 'ArrowRight', shiftKey: true });
+    await waitFor(() => expect(store.getState().interaction.gridAppearancePreview?.color).toBe('#800000'));
     expect(store.getState().encounter.present).toEqual(initial);
     expect(store.getState().encounter.past).toHaveLength(0);
-    fireEvent.blur(field, { relatedTarget: screen.getByLabelText('Line opacity') });
-    await waitFor(() => expect(store.getState().encounter.present.grid.color).toBe('#ff0000'));
+    fireEvent.keyUp(spectrum, { key: 'ArrowRight' });
+    await waitFor(() => expect(store.getState().encounter.present.grid.color).toBe('#800000'));
     expect(store.getState().interaction.gridAppearancePreview).toBeNull();
     expect(store.getState().encounter.past).toHaveLength(1);
     const saved = store.getState().encounter.present;
@@ -32,15 +33,14 @@ describe('Grid Properties appearance drafts', () => {
     act(() => store.dispatch(undoEncounterChange())); expect(store.getState().encounter.present).toEqual(initial);
     act(() => store.dispatch(redoEncounterChange())); expect(store.getState().encounter.present).toEqual(saved);
   });
-  it('closes the color picker on a second click and commits only once', async () => {
+  it('commits a swatch once and closes the palette on a second toggle click', async () => {
     setup(); const user = userEvent.setup();
-    const opener = screen.getByLabelText('Grid line color');
+    const opener = screen.getByRole('button', { name: 'Grid line color' });
     await user.click(opener);
-    fireEvent.change(screen.getByLabelText('Grid line color'), { target: { value: '#aa0000' } });
+    await user.click(screen.getByRole('button', { name: 'Grid line color #ef4444' }));
     await user.click(opener);
-    expect(opener).not.toHaveFocus();
-    expect(opener).toHaveAttribute('type', 'color');
-    await waitFor(() => expect(store.getState().encounter.present.grid.color).toBe('#aa0000'));
+    expect(opener).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(store.getState().encounter.present.grid.color).toBe('#ef4444'));
     expect(store.getState().encounter.past).toHaveLength(1);
   });
   it('previews rapid opacity changes and commits one history entry on blur', async () => {
@@ -59,7 +59,7 @@ describe('Grid Properties appearance drafts', () => {
   });
   it('serializes final color and opacity edits without losing either field', async () => {
     setup();
-    const color = screen.getByLabelText('Grid line color');
+    const color = screen.getByRole('textbox', { name: 'Grid line color hex color' });
     fireEvent.change(color, { target: { value: '#ff0000' } });
     fireEvent.blur(color);
     const opacity = screen.getByLabelText('Line opacity');
