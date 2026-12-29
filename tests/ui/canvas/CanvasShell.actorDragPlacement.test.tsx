@@ -45,11 +45,6 @@ describe("CanvasShell actor drag placement", () => {
     });
 
     expect(screen.getAllByLabelText("actor-1")).toHaveLength(1);
-    expect(
-      document.querySelector(
-        '[data-drag-overlay="actor"] [data-entity-id="actor-1"]'
-      )
-    ).not.toBeInTheDocument();
     expect(getRenderedPoint(actorElement)).toEqual({
       x: actorPoint.x + 40,
       y: actorPoint.y + 25

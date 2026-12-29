@@ -116,24 +116,35 @@ function pathAvoidsConnectors(
   );
 }
 
-/**
- * Builds one connector per reachable participant. Valid token spokes remain
- * preferred unless an actor branch beats the configured length threshold.
- */
+type ConnectorRoutingOptions = {
+  obstacles?: readonly EngagementParticipantPoint[];
+  existingConnectors?: readonly EngagementConnector[];
+};
+
+/** Route clear spokes first, with a second ordering if a spoke traps a fallback branch. */
 export function routeEngagementConnectors(
   token: LayoutPoint,
   participants: readonly EngagementParticipantPoint[],
-  options: {
-    obstacles?: readonly EngagementParticipantPoint[];
-    existingConnectors?: readonly EngagementConnector[];
-  } = {}
+  options: ConnectorRoutingOptions = {}
+): EngagementConnector[] {
+  const directFirst = buildConnectors(token, participants, options, false);
+  if (directFirst.length === participants.length) return directFirst;
+  const alternate = buildConnectors(token, participants, options, true);
+  return alternate.length > directFirst.length ? alternate : directFirst;
+}
+
+function buildConnectors(
+  token: LayoutPoint,
+  participants: readonly EngagementParticipantPoint[],
+  options: ConnectorRoutingOptions,
+  allowShorterBranches: boolean
 ): EngagementConnector[] {
   const obstacles = options.obstacles ?? participants;
   const participantOrder = new Map(
     participants.map(({ actorId }, index) => [actorId, index])
   );
   const connected: EngagementParticipantPoint[] = [];
-  const pending = [...participants].sort(
+  let pending = [...participants].sort(
     (left, right) =>
       Math.hypot(left.point.x - token.x, left.point.y - token.y) -
         Math.hypot(right.point.x - token.x, right.point.y - token.y) ||
@@ -143,24 +154,29 @@ export function routeEngagementConnectors(
     ...(options.existingConnectors ?? [])
   ];
   const ownConnectors: EngagementConnector[] = [];
+  const directIsClear = (participant: EngagementParticipantPoint) =>
+    pathAvoidsActors(token, participant.point, obstacles, [participant.actorId]) &&
+    pathAvoidsConnectors(token, participant.point, connectors);
+  const connect = (participant: EngagementParticipantPoint, from: LayoutPoint, viaActorId?: string) => {
+    const connector = { actorId: participant.actorId, from, to: participant.point,
+      ...(viaActorId ? { viaActorId } : {}) };
+    connectors.push(connector);
+    ownConnectors.push(connector);
+    connected.push(participant);
+  };
+
+  if (!allowShorterBranches) {
+    // Clear spokes can all coexist at the shared token endpoint. Check each once.
+    const spokes = pending.filter(directIsClear);
+    const spokeActors = new Set(spokes.map(({ actorId }) => actorId));
+    pending = pending.filter(({ actorId }) => !spokeActors.has(actorId));
+    spokes.forEach(participant => connect(participant, token));
+  }
 
   while (pending.length) {
-    const directCandidates = pending.flatMap(
-      (participant, pendingIndex) =>
-        pathAvoidsActors(token, participant.point, obstacles, [
-          participant.actorId
-        ]) &&
-        pathAvoidsConnectors(token, participant.point, connectors)
-          ? [{
-              distance: Math.hypot(
-                participant.point.x - token.x,
-                participant.point.y - token.y
-              ),
-              participant,
-              pendingIndex
-            }]
-          : []
-    );
+    const directCandidates = allowShorterBranches ? pending.flatMap((participant, pendingIndex) =>
+      directIsClear(participant) ? [{ distance: Math.hypot(participant.point.x - token.x, participant.point.y - token.y), participant, pendingIndex }] : []
+    ) : [];
     const branchCandidates = pending.flatMap((participant, pendingIndex) =>
       connected.flatMap((parent) =>
         pathAvoidsActors(parent.point, participant.point, obstacles, [
@@ -188,20 +204,13 @@ export function routeEngagementConnectors(
     const choice = chooseEngagementConnector(
       token,
       directCandidates,
-      branchCandidates
+      branchCandidates,
+      allowShorterBranches
     );
     if (!choice) break;
 
     pending.splice(choice.pendingIndex, 1);
-    const connector = {
-      actorId: choice.participant.actorId,
-      from: choice.from,
-      to: choice.participant.point,
-      ...(choice.viaActorId ? { viaActorId: choice.viaActorId } : {})
-    };
-    connectors.push(connector);
-    ownConnectors.push(connector);
-    connected.push(choice.participant);
+    connect(choice.participant, choice.from, choice.viaActorId);
   }
 
   return ownConnectors.sort(

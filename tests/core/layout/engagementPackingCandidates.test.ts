@@ -14,7 +14,7 @@ import {
   getEngagementTokenPoint,
   packEngagementParticipants
 } from '@core/layout/engagementPacking';
-import { engagementPackingCandidateFits } from '@core/layout/engagementPackingValidation';
+import { getEngagementPackingCandidateSpokeCount } from '@core/layout/engagementPackingValidation';
 import type { EntityCollection } from '@core/state/entityCollection';
 import { buildActor } from '@entities/actor/actorMutations';
 import { createEngagement } from '@entities/engagement/engagementMutations';
@@ -75,7 +75,7 @@ describe('engagement participant candidates', () => {
     }));
     const token = getEngagementTokenPoint(proposed, polygon);
 
-    expect(engagementPackingCandidateFits({
+    expect(getEngagementPackingCandidateSpokeCount({
       acceptedActors: [],
       acceptedClusters: [],
       acceptedTokens: [],
@@ -85,7 +85,7 @@ describe('engagement participant candidates', () => {
       proposed,
       token,
       tokenRadius: ENGAGEMENT_TOKEN_RADIUS
-    })).toBe(true);
+    })).toBeDefined();
   });
 
   it('offers collision-safe compact multi-ring participant layouts as membership grows', () => {

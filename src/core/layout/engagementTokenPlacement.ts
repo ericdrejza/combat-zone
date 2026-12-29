@@ -17,6 +17,26 @@ type TokenParticipant = {
   shape?: ActorShape;
 };
 
+type ScoredToken = { point: LayoutPoint; spokeCount: number };
+
+/** Keeps the first complete layout when extra candidates offer no clearer spokes. */
+export function chooseBestEngagementToken(
+  candidates: Iterable<LayoutPoint>,
+  participantCount: number,
+  score: (point: LayoutPoint) => number | undefined,
+  best?: ScoredToken
+): ScoredToken | undefined {
+  let alternatives = 12;
+  for (const point of candidates) {
+    if (best?.spokeCount === participantCount || (best && alternatives-- === 0)) break;
+    const spokeCount = score(point);
+    if (spokeCount !== undefined && (!best || spokeCount > best.spokeCount)) {
+      best = { point, spokeCount };
+    }
+  }
+  return best;
+}
+
 function centerOf(points: readonly LayoutPoint[]): LayoutPoint {
   return points.reduce(
     (result, point) => ({

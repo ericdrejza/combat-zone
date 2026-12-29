@@ -60,6 +60,7 @@ import type { ActorImageInput } from "@entities/actor/actorMutations";
 import { SelectionRenameModal } from "./selection/SelectionRenameModal";
 import { ZoneResizeApprovalProvider } from "./zoneResizeApproval";
 import { MotionPreferenceProvider } from "./motion_preferences/MotionPreferenceProvider";
+import { EngagementPreviewPulseProvider } from "./canvas/engagements/EngagementPreviewPulse";
 import { readImageAssetDimensions } from "./toolbar/background/readImageFile";
 import { commitBackgroundImage } from "./toolbar/background/backgroundCanvasActions";
 import { useCanvasViewport } from "./canvas/CanvasViewportContext";
@@ -506,6 +507,7 @@ function AppContent() {
       }));
     }}>
     <MotionPreferenceProvider>
+      <EngagementPreviewPulseProvider>
       <TouchTooltipProvider>
         <div
           className="flex flex-col overflow-hidden bg-canvas text-canvas-ink"
@@ -653,6 +655,7 @@ function AppContent() {
       </PlayerViewProvider></FocusLightProvider>
         </div>
       </TouchTooltipProvider>
+      </EngagementPreviewPulseProvider>
     </MotionPreferenceProvider>
     </ChatReferenceShortcutProvider>
   );

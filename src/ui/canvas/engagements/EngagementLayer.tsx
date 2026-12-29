@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { usePlayerAudience } from '@ui/player_view/PlayerSceneSource';
 import type { EncounterState } from '@core/encounter/types';
 import type { LayoutPoint } from '@core/layout/types';
@@ -16,6 +17,7 @@ import {
   type EngagementParticipantPoint
 } from './engagementGeometry';
 import { EngagementVisual } from './EngagementVisual';
+import { isWithinEngagementTether } from './engagementDragRules';
 
 type EngagementLayerProps = {
   encounter: EncounterState;
@@ -45,23 +47,12 @@ function addOffset(point: LayoutPoint, offset: LayoutPoint): LayoutPoint {
   return { x: point.x + offset.x, y: point.y + offset.y };
 }
 
-/** Engagement connectors/tokens deliberately render behind the Actor layer. */
-export function EngagementLayer({
-  activeToolId,
-  actorDrag,
-  backgroundLuminanceByZoneId,
-  encounter,
-  engagementDrag,
-  onEngagementDrag,
-  onEngagementDragEnd,
-  onEngagementDragReturnComplete,
-  onEngagementDragStart,
-  onEngagementSelect,
-  placements,
-  selection,
-  zoneActorTranslation = null
-}: EngagementLayerProps) {
-  const player = usePlayerAudience();
+function buildEngagementGeometry(
+  encounter: EncounterState,
+  placements: ActorRenderPlacement[],
+  backgroundLuminanceByZoneId: Record<string, number>,
+  zoneActorTranslation: ActorPlacementTranslation | null
+) {
   const placementByActorId = new Map(
     placements.map((placement) => [placement.actor.id, placement])
   );
@@ -134,16 +125,43 @@ export function EngagementLayer({
     models,
     actorObstacles
   );
+  return { models, connectorsByEngagementId: connectorRouting.connectorsByEngagementId };
+}
+
+/** Engagement connectors/tokens deliberately render behind the Actor layer. */
+export function EngagementLayer({
+  activeToolId,
+  actorDrag,
+  backgroundLuminanceByZoneId,
+  encounter,
+  engagementDrag,
+  onEngagementDrag,
+  onEngagementDragEnd,
+  onEngagementDragReturnComplete,
+  onEngagementDragStart,
+  onEngagementSelect,
+  placements,
+  selection,
+  zoneActorTranslation = null
+}: EngagementLayerProps) {
+  const player = usePlayerAudience();
+  const { models, connectorsByEngagementId } = useMemo(
+    () => buildEngagementGeometry(encounter, placements, backgroundLuminanceByZoneId, zoneActorTranslation),
+    [encounter, placements, backgroundLuminanceByZoneId, zoneActorTranslation]
+  );
+  const dragBeyondTether = encounter.movementRules.zoneLocked && actorDrag?.hasMoved &&
+    actorDrag.phase !== 'returning' && !isWithinEngagementTether(actorDrag.start, actorDrag.current);
 
   return (
     <>
       {models.map((model) => {
         const settledConnectors =
-          connectorRouting.connectorsByEngagementId[model.engagementId] ?? [];
+          connectorsByEngagementId[model.engagementId] ?? [];
         const engagement = encounter.engagements.byId[model.engagementId];
         const draggedParticipantIds = new Set(
           engagement?.participantIds.filter((actorId) =>
-            actorDrag?.actorIds.includes(actorId)
+            actorDrag?.phase !== 'returning' && actorDrag?.hasMoved &&
+            actorDrag.actorIds.includes(actorId)
           ) ?? []
         );
         const movesCompleteEngagement =
@@ -186,8 +204,9 @@ export function EngagementLayer({
                 : null
             }
             engagementId={model.engagementId}
-            hiddenActorIds={
-              movesCompleteEngagement ? undefined : draggedParticipantIds
+            followActorMotion={!movesCompleteEngagement && !zoneActorTranslation}
+            retractingActorIds={
+              !movesCompleteEngagement && dragBeyondTether ? draggedParticipantIds : undefined
             }
             isDropTarget={
               !player && engagementDrag?.phase === 'dragging' &&

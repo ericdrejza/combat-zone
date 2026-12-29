@@ -19,10 +19,7 @@ import {
   logEncounterValidationBlock
 } from '@store/encounterLogSlice';
 import { findZoneIdAtPoint } from '../actors/actorCanvasLayout';
-import {
-  findActorIdAtPoint,
-  findEngagementIdAtPoint
-} from '../engagements/engagementHitTesting';
+import { findActorDragEngagementTarget } from '@ui/canvas/engagements/engagementHitTesting';
 import { isWithinEngagementTether } from '../engagements/engagementDragRules';
 import type { ActorDragState } from '../canvasInteractionTypes';
 import {
@@ -135,6 +132,7 @@ function commitActorEngagementDrop(
     ...(targetActorId ? { targetActorId } : {}),
     ...(targetGroupId ? { targetEngagementId: targetGroupId } : {})
   });
+  input.setActorDrag({ ...actorDrag, phase: 'validating' });
   const prepared = prepareValidatedEncounterChangeForRuntime({
     action,
     currentEncounter: encounter,
@@ -197,6 +195,10 @@ function commitActorZoneDrop(
   if (destinationZoneId === ZONELESS_ACTOR_ZONE_ID) {
     nextEncounter = leaveEngagements(nextEncounter, actorDrag.actorIds);
   }
+  if (nextEncounter === encounter) {
+    input.setActorDrag(createSnapBackDrag(actorDrag));
+    return;
+  }
 
   const action = createEncounterActionRecord(
     completeDraggedEngagementIds.length > 0
@@ -212,6 +214,7 @@ function commitActorZoneDrop(
         : {})
     }
   );
+  input.setActorDrag({ ...actorDrag, phase: 'validating' });
   const prepared = prepareValidatedEncounterChangeForRuntime({
     action,
     currentEncounter: encounter,
@@ -219,7 +222,7 @@ function commitActorZoneDrop(
   });
   const commitPrepared = (resolved: Awaited<typeof prepared>) => input.dispatch((_dispatch, getState) => {
     if (!isPersistenceWritable() || getState().encounter.present !== encounter) { input.setActorDrag(null); return; }
-    if (!resolved.blocked && nextEncounter !== encounter) {
+    if (!resolved.blocked) {
       commitPreparedActorChange(
         input,
         actorDrag,
@@ -240,45 +243,36 @@ export function handleActorMouseUp(input: MouseUpHandlerInput): boolean {
   if (handleSpatialActorMouseUp(input)) return true;
   const { actorDrag, encounter } = input;
   if (!actorDrag) return false;
+  if (actorDrag.phase !== 'dragging') return true;
   if (!actorDrag.hasMoved) {
     input.setActorDrag(null);
     return true;
   }
 
   const draggedActorEngagement = getActorEngagement(encounter, actorDrag.actorId);
+  const { actorId: targetActorId, engagementId: targetGroupId } =
+    findActorDragEngagementTarget(encounter, input.actorRenderPlacements, actorDrag, actorDrag.current);
+  const joinsCoveredToken = !targetActorId && targetGroupId &&
+    actorDrag.engagementIntentEngagementId === targetGroupId;
   if (
     draggedActorEngagement &&
+    !joinsCoveredToken &&
     isWithinEngagementTether(actorDrag.start, actorDrag.current)
   ) {
     input.setActorDrag(createSnapBackDrag(actorDrag));
     return true;
   }
 
-  const targetEngagementId = findEngagementIdAtPoint(
-    encounter,
-    input.actorRenderPlacements,
-    actorDrag.current
-  );
-  const targetActorId = findActorIdAtPoint(
-    input.actorRenderPlacements,
-    actorDrag.current,
-    actorDrag.actorIds
-  );
-  const targetActorEngagement = targetActorId
-    ? getActorEngagement(encounter, targetActorId)
-    : undefined;
-  const targetGroupId = targetEngagementId ?? targetActorEngagement?.id;
-  if (isSameEngagementDrop(encounter, actorDrag.actorIds, targetGroupId)) {
-    input.setActorDrag(createSnapBackDrag(actorDrag));
+  const targetsCurrentEngagement = isSameEngagementDrop(encounter, actorDrag.actorIds, targetGroupId);
+  if (!targetsCurrentEngagement && commitActorEngagementDrop(input, actorDrag, targetActorId, targetGroupId)) {
     return true;
   }
 
-  if (commitActorEngagementDrop(input, actorDrag, targetActorId, targetGroupId)) {
-    return true;
-  }
-
+  // Beyond the tether, an actor released over its own group settles as a normal Zone drop.
+  const currentEngagementZone = targetsCurrentEngagement && targetGroupId
+    ? encounter.engagements.byId[targetGroupId]?.parentZoneId : undefined;
   const destinationZoneId =
-    findZoneIdAtPoint(encounter, actorDrag.current) ?? ZONELESS_ACTOR_ZONE_ID;
+    currentEngagementZone ?? findZoneIdAtPoint(encounter, actorDrag.current) ?? ZONELESS_ACTOR_ZONE_ID;
   const changesZone = actorDrag.actorIds.some(
     (actorId) => encounter.actors.byId[actorId]?.currentZoneId !== destinationZoneId
   );

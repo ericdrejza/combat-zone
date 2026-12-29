@@ -6,7 +6,7 @@ import type { EntityCollection } from "@core/state/entityCollection";
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
 import type { Actor } from "@entities/actor/types";
 import type { Zone } from "@entities/zone/types";
-import { selectEntity, setActiveTool } from "@interaction/interactionState";
+import { selectEntity, setActiveTool, setDragActionPreview } from "@interaction/interactionState";
 import { commitEncounterChange } from "@store/encounterSlice";
 import { store } from "@store/store";
 import { CompactEngagementActionButtons } from "@ui/canvas/CompactEngagementActionButtons";
@@ -105,6 +105,18 @@ describe("CompactEngagementActionButtons", () => {
 
     expect(screen.queryByRole("button", { name: "Engage selected actors" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Disengage selected actors" })).not.toBeInTheDocument();
+  });
+
+  it("shows a preview-only Engage button during a single-actor engagement hover", () => {
+    renderActions(baseEncounter(), "actor", ["a"]);
+    act(() => store.dispatch(setDragActionPreview("engage")));
+
+    const engage = screen.getByRole("button", { name: "Engage selected actors" });
+    expect(engage).toBeDisabled();
+    expect(engage).toHaveAttribute("aria-pressed", "true");
+
+    act(() => store.dispatch(setDragActionPreview(null)));
+    expect(engage).not.toBeInTheDocument();
   });
 
   it("shows Engage before Disengage when both actions apply", () => {

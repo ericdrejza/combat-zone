@@ -8,7 +8,7 @@ import {
   ENGAGEMENT_TOKEN_RADIUS
 } from '@core/layout/engagementPacking';
 import { orderEngagementPackingCenters } from '@core/layout/engagementPackingLayouts';
-import { engagementPackingCandidateFits } from '@core/layout/engagementPackingValidation';
+import { getEngagementPackingCandidateSpokeCount } from '@core/layout/engagementPackingValidation';
 import type { EntityCollection } from '@core/state/entityCollection';
 import { engagementEntitiesAreSeparate } from '@core/validation/engagementEntityOverlap';
 import type { Actor, ActorSize } from '@entities/actor/types';
@@ -85,8 +85,8 @@ describe('FLEX engagement separation', () => {
     const actorRadius = 30;
     const requiredDistance =
       actorRadius + ENGAGEMENT_TOKEN_RADIUS + ENGAGEMENT_PREFERRED_CLEARANCE;
-    const candidateFits = (actorX: number) =>
-      engagementPackingCandidateFits({
+    const candidateSpokes = (actorX: number) =>
+      getEngagementPackingCandidateSpokeCount({
         acceptedActors: [],
         acceptedClusters: [],
         acceptedTokens: [],
@@ -106,9 +106,9 @@ describe('FLEX engagement separation', () => {
       });
 
     expect(
-      candidateFits(requiredDistance - ENGAGEMENT_MINIMUM_CLEARANCE * 2)
-    ).toBe(false);
-    expect(candidateFits(requiredDistance)).toBe(true);
+      candidateSpokes(requiredDistance - ENGAGEMENT_MINIMUM_CLEARANCE * 2)
+    ).toBeUndefined();
+    expect(candidateSpokes(requiredDistance)).toBe(1);
   });
 
   it('fits a new mixed-size engagement away from another group and a loose large actor', () => {

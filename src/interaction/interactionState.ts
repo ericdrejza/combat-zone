@@ -113,7 +113,7 @@ export type InteractionState = {
   activeToolId: ToolId;
   /** Session-only modifier used by touch selection controls. */
   touchMultiSelect: boolean;
-  dragActionPreview: 'engage' | 'disengage' | null;
+  dragActionPreview: 'engage' | 'mergeEngagements' | 'disengage' | null;
   edgeTool: EdgePreset;
   selection: SelectionState;
   initiativeEntrySelectionId: string | null;

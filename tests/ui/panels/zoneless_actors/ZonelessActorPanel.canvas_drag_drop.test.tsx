@@ -81,14 +81,11 @@ describe("ZonelessActorPanel canvas drag and drop", () => {
     fireEvent.mouseDown(canvasActor, { button: 0, clientX: 120, clientY: 120 });
     fireEvent.mouseMove(panel, { clientX: 420, clientY: 420 });
 
-    const dragOverlay = document.querySelector('[data-drag-overlay="actor"]');
-
-    expect(dragOverlay).toHaveClass("z-30");
-    expect(
-      dragOverlay?.querySelector('[data-entity-id="actor-a"]')
-    ).not.toBeInTheDocument();
+    const dragOverlay = document.querySelector('[data-actor-drag-visual]');
+    expect(dragOverlay).toBeInTheDocument();
     expect(screen.getAllByLabelText("Aegis")).toHaveLength(1);
     fireEvent.mouseUp(panel);
+    expect(dragOverlay).not.toBeInTheDocument();
 
     expect(
       store.getState().encounter.present.actors.byId["actor-a"]?.currentZoneId

@@ -2,13 +2,16 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
+import * as runtimeValidation from "@core/validation/runtimeEncounterChange";
 import { selectEntity, setActiveTool } from "@interaction/interactionState";
 import {
   commitEncounterChange,
+  redoEncounterChange,
   undoEncounterChange
 } from "@store/encounterSlice";
 import { store } from "@store/store";
 import { getCanvas, mockCanvasBounds, renderApp } from "@tests/ui/renderApp";
+import { getActorRenderPlacements } from "@ui/canvas/actors/actorCanvasLayout";
 import {
   actor,
   getRenderedPoint,
@@ -53,7 +56,11 @@ describe("CanvasShell engagement drop", () => {
 
     const actorElement = await screen.findByLabelText("a");
     const point = getRenderedPoint(actorElement);
+    const partnerPoint = getRenderedPoint(screen.getByLabelText("b"));
     const originalPastLength = store.getState().encounter.past.length;
+    const connectorSelector = 'line[data-engagement-connector]';
+    const tether = canvas.querySelector(connectorSelector);
+    expect(tether).toBeInTheDocument();
 
     fireEvent.mouseDown(actorElement, {
       button: 0,
@@ -61,14 +68,19 @@ describe("CanvasShell engagement drop", () => {
       clientY: point.y
     });
     fireEvent.mouseMove(canvas, {
-      clientX: point.x + 60,
-      clientY: point.y
+      clientX: partnerPoint.x,
+      clientY: partnerPoint.y
     });
+    const disengagePreview = screen.getByLabelText('Disengagement drop intent');
     fireEvent.mouseMove(canvas, {
       clientX: point.x + 20,
       clientY: point.y
     });
+    expect(disengagePreview).not.toBeInTheDocument();
+    expect(canvas.querySelector(connectorSelector)).toBe(tether);
+    expect(tether?.closest('[data-layer="engagements"]')).toBeInTheDocument();
     fireEvent.mouseUp(canvas);
+    expect(canvas.querySelector(connectorSelector)).toBe(tether);
 
     expect(
       store.getState().encounter.present.engagements.byId.melee?.participantIds
@@ -158,19 +170,29 @@ describe("CanvasShell engagement drop", () => {
     ).toBe("zone-1");
   });
 
-  it("joins an existing engagement only after the 500ms hover intent", async () => {
+  it.each([
+    { action: "create", hover: "actor", participants: ["source", "b"] },
+    { action: "join", hover: "participant", participants: ["b", "c", "source"] },
+    { action: "join", hover: "overlapped icon", participants: ["b", "c", "source"] }
+  ])("previews an engagement $action after a 500ms hold over the $hover", async ({
+    action, hover, participants
+  }) => {
+    const existingEngagement = action === "join";
     renderApp();
     const canvas = getCanvas();
     mockCanvasBounds(canvas);
 
     act(() => {
       seedEncounter(
-        [actor("source", "zone-1"), actor("b", "zone-2"), actor("c", "zone-2")],
+        [actor("source", "zone-1"), actor("b", "zone-2"),
+          ...(existingEngagement ? [actor("c", "zone-2")] : [])],
         [
           zone("zone-1", 80, 80, 280, 240),
           zone("zone-2", 440, 80, 280, 240)
         ]
       );
+      store.dispatch(setActiveTool("actor"));
+      if (!existingEngagement) return;
       const seeded = store.getState().encounter.present;
       store.dispatch(
         commitEncounterChange({
@@ -192,13 +214,32 @@ describe("CanvasShell engagement drop", () => {
           }
         })
       );
-      store.dispatch(setActiveTool("actor"));
     });
 
     const source = await screen.findByLabelText("source");
     const target = screen.getByLabelText("b");
     const sourcePoint = getRenderedPoint(source);
-    const targetPoint = getRenderedPoint(target);
+    const beforeDrop = store.getState().encounter;
+    const placements = getActorRenderPlacements(beforeDrop.present);
+    const token = placements.find(({ actor }) => actor.id === "b")?.engagementTokenPoint;
+    const sourceRadius = placements.find(({ actor }) => actor.id === "source")!.radius;
+    const targetPoint = hover === "overlapped icon" && token
+      ? { x: token.x, y: token.y + sourceRadius }
+      : getRenderedPoint(target);
+    if (hover === "overlapped icon") {
+      expect(token).toBeDefined();
+      expect(Math.abs(targetPoint.y - token!.y)).toBeGreaterThan(16);
+    }
+    const prepare = runtimeValidation.prepareValidatedEncounterChangeForRuntime;
+    let finishValidation = () => {};
+    const validation = vi.spyOn(runtimeValidation, "prepareValidatedEncounterChangeForRuntime")
+      .mockImplementation(input => {
+        const result = prepare(input);
+        if (input.action.type !== `engagement.${action}`) return result;
+        return new Promise(resolve => {
+          finishValidation = () => resolve(result);
+        });
+      });
     vi.useFakeTimers();
     try {
       fireEvent.mouseDown(source, {
@@ -218,21 +259,49 @@ describe("CanvasShell engagement drop", () => {
       ).toHaveAttribute("aria-pressed", "false");
 
       act(() => {
-        vi.advanceTimersByTime(500);
+        vi.advanceTimersByTime(499);
       });
+      expect(screen.queryByLabelText("Engagement drop intent")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
       const intent = screen.getByLabelText("Engagement drop intent");
       expect(intent).toBeInTheDocument();
-      expect(within(intent).getByLabelText("Crossed swords")).toBeInTheDocument();
+      expect(intent.closest("[data-actor-drag-visual]")).toBeInTheDocument();
+      const badgeIcon = within(intent).getByLabelText("Crossed swords");
+      const engageButton = screen.getByRole("button", { name: "Engage selected actors" });
+      expect(engageButton).toHaveAttribute("aria-pressed", "true");
+      expect(badgeIcon.innerHTML).toBe(engageButton.querySelector("svg")?.innerHTML);
+      expect(store.getState().encounter).toBe(beforeDrop);
+
+      fireEvent.mouseMove(canvas, { clientX: sourcePoint.x, clientY: sourcePoint.y });
+      expect(intent).not.toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Engage selected actors" })
-      ).toHaveAttribute("aria-pressed", "true");
+      ).toHaveAttribute("aria-pressed", "false");
+
+      fireEvent.mouseMove(canvas, { clientX: targetPoint.x, clientY: targetPoint.y });
+      act(() => vi.advanceTimersByTime(500));
+      const returnedIntent = screen.getByLabelText("Engagement drop intent");
       fireEvent.mouseUp(canvas);
+      expect(returnedIntent).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Engage selected actors" })
+      ).toHaveAttribute("aria-pressed", "false");
+      expect(store.getState().encounter).toBe(beforeDrop);
+      await act(async () => finishValidation());
     } finally {
       vi.useRealTimers();
+      validation.mockRestore();
     }
 
-    expect(
-      store.getState().encounter.present.engagements.byId.melee?.participantIds
-    ).toEqual(["b", "c", "source"]);
+    const afterDrop = store.getState().encounter;
+    const engagementId = afterDrop.present.engagements.allIds[0];
+    expect(afterDrop.present.engagements.allIds).toHaveLength(1);
+    expect(afterDrop.present.engagements.byId[engagementId]?.participantIds).toEqual(participants);
+    expect(afterDrop.past).toHaveLength(beforeDrop.past.length + 1);
+
+    act(() => store.dispatch(undoEncounterChange()));
+    expect(store.getState().encounter.present).toEqual(beforeDrop.present);
+    act(() => store.dispatch(redoEncounterChange()));
+    expect(store.getState().encounter.present).toEqual(afterDrop.present);
   });
 });

@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
+import { motionValue } from 'motion/react';
 import { describe, expect, it } from 'vitest';
 
 import { createEncounterState } from '@core/encounter/createEncounterState';
@@ -6,8 +7,8 @@ import type { EntityCollection } from '@core/state/entityCollection';
 import type { Actor } from '@entities/actor/types';
 import type { Engagement } from '@entities/engagement/types';
 import type { Zone } from '@entities/zone/types';
-import { EngagementDragPreview } from '@ui/canvas/engagements/EngagementDragPreview';
 import { EngagementLayer } from '@ui/canvas/engagements/EngagementLayer';
+import { LiveSceneMotionProvider, useLiveSceneMotion } from '@ui/player_view/LiveSceneMotion';
 
 function collection<TEntity extends { id: string }>(
   entities: TEntity[]
@@ -110,59 +111,51 @@ describe('Engagement actor drag rendering', () => {
       </svg>
     );
 
-    // The routed chain is token→a→b→c, so moving a and b retracts all three
-    // settled branches instead of leaving the b→c branch behind.
-    expect(container.querySelectorAll('line[data-engagement-connector]')).toHaveLength(0);
+    // Moving a and b affects all three branches in token → a → b → c.
+    const lines = container.querySelectorAll('line[data-engagement-connector]');
+    expect(lines).toHaveLength(3);
+    lines.forEach(line => {
+      expect(line.getAttribute('x1')).toBe(String(token.x));
+      expect(line.getAttribute('x2')).toBe(String(token.x));
+      expect(line.getAttribute('y1')).toBe(String(token.y));
+      expect(line.getAttribute('y2')).toBe(String(token.y));
+    });
   });
 
-  it('previews a retracting tether for every dragged subset participant', () => {
-    const { container, rerender } = render(
-      <svg>
-        <EngagementDragPreview
-          actorDrag={{
-            actorId: 'a',
-            actorIds: ['a', 'b'],
-            current: { x: 120, y: 100 },
-            hasMoved: true,
-            phase: 'dragging',
-            start: { x: 100, y: 100 }
-          }}
-          encounter={encounter}
-          placements={placements}
-        />
-      </svg>
-    );
+  it('keeps the same branches attached through a tethered drop and return', () => {
+    const actorX = motionValue(160);
+    const actorY = motionValue(100);
+    function ReturningActorTrack() {
+      useLiveSceneMotion('actor-b-x', actorX);
+      useLiveSceneMotion('actor-b-y', actorY);
+      return null;
+    }
+    function scene(phase: 'dragging' | 'returning') {
+      return <LiveSceneMotionProvider><svg>
+        <ReturningActorTrack />
+        <EngagementLayer {...sharedLayerProps} actorDrag={{
+          actorId: 'b', actorIds: ['b'], hasMoved: true, phase,
+          current: { x: 160, y: 100 }, start: { x: 150, y: 100 }
+        }} />
+      </svg></LiveSceneMotionProvider>;
+    }
+    const { container, rerender } = render(scene('dragging'));
 
-    expect(
-      container.querySelectorAll('[data-engagement-drag-preview]')
-    ).toHaveLength(2);
-    Array.from(
-      container.querySelectorAll('[data-engagement-drag-preview]')
-    ).forEach((line) => expect(line).toHaveAttribute('stroke', '#fed7aa'));
+    const lines = container.querySelectorAll('line[data-engagement-connector]');
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toHaveAttribute('x2', '160');
+    expect(lines[2]).toHaveAttribute('x1', '160');
 
-    rerender(
-      <svg>
-        <EngagementDragPreview
-          actorDrag={{
-            actorId: 'a',
-            actorIds: ['a', 'b'],
-            current: { x: 180, y: 100 },
-            hasMoved: true,
-            phase: 'dragging',
-            start: { x: 100, y: 100 }
-          }}
-          encounter={encounter}
-          placements={placements}
-        />
-      </svg>
-    );
-
-    Array.from(container.querySelectorAll('line[data-engagement-connector]')).forEach((line) => {
-      expect(line).toHaveAttribute('x1', String(token.x));
-      expect(line).toHaveAttribute('x2', String(token.x));
-      expect(line).toHaveAttribute('y1', String(token.y));
-      expect(line).toHaveAttribute('y2', String(token.y));
-    });
+    rerender(scene('returning'));
+    const returningLines = container.querySelectorAll('line[data-engagement-connector]');
+    expect(returningLines[1]).toBe(lines[1]);
+    expect(returningLines[2]).toBe(lines[2]);
+    act(() => actorX.set(155));
+    expect(lines[1]).toHaveAttribute('x2', '155');
+    expect(lines[2]).toHaveAttribute('x1', '155');
+    act(() => actorX.set(150));
+    expect(lines[1]).toHaveAttribute('x2', '150');
+    expect(lines[2]).toHaveAttribute('x1', '150');
   });
 
   it('moves a complete engagement token and connector network by the actor drag vector', () => {
@@ -188,26 +181,5 @@ describe('Engagement actor drag rendering', () => {
     expect(lines[0]).toHaveAttribute('y1', '80');
     expect(lines[0]).toHaveAttribute('x2', '140');
     expect(lines[0]).toHaveAttribute('y2', '80');
-  });
-
-  it('does not draw duplicate subset tethers when the complete group moves', () => {
-    const { container } = render(
-      <svg>
-        <EngagementDragPreview
-          actorDrag={{
-            actorId: 'a',
-            actorIds: ['a', 'b', 'c'],
-            current: { x: 140, y: 80 },
-            hasMoved: true,
-            phase: 'dragging',
-            start: { x: 100, y: 100 }
-          }}
-          encounter={encounter}
-          placements={placements}
-        />
-      </svg>
-    );
-
-    expect(container.querySelector('line[data-engagement-connector]')).toBeNull();
   });
 });

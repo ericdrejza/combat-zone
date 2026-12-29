@@ -252,7 +252,8 @@ truth.
 - [x] Dragging Actor A onto Actor B creates a new Engagement containing
       exactly {A, B}.
 - [x] Actor → unengaged Actor, existing Engagement participant, or Engagement
-      token intent appears only after 500ms hover; dropping before that moves
+      token intent appears only after 500ms hover. Any dragged actor’s footprint
+      can trigger the hold by overlapping the token. Dropping before that moves
       all dragged actors to the target zone without joining/creating, and
       dropping after creates or joins the intended Engagement.
 - [x] Dragging Actor C onto that Engagement adds C to the same group (not a
@@ -282,7 +283,7 @@ truth.
 - [x] Engagement respects its assigned layout strategy (FLEX / SEQUENTIAL)
       and orientation for participant positioning.
 - [x] Engagements render in their own layer after Edges and before Actors: a
-      24px circular token uses the crossed-swords asset; its fill and border
+      24px circular token uses the Lucide Swords icon; its fill and border
       match the parent Zone border color and its icon uses luminance-derived
       black or white contrast. Connectors and token are behind actor tokens.
 - [x] In settled layouts, engagement participants form non-overlapping,
@@ -292,9 +293,9 @@ truth.
       avoid actor footprints and other connector lines. Direct connectors
       share only their own token endpoint; bounded routing falls back to a same-style
       actor-to-connected-actor tree whose branches may meet only at their
-      connected participant endpoint. When both paths are clear, the token
-      spoke is preferred unless the actor branch is at most half as long;
-      invalid paths are excluded before that comparison. Other Engagement tokens and accepted
+      connected participant endpoint. Clear token spokes take priority over
+      shorter actor branches. Packing uses available room around the actors to
+      favor token positions that permit more direct spokes. Other Engagement tokens and accepted
       connectors are obstacles; regression coverage includes three
       Engagements with three actors each in one zone. Every participant has
       one token-to-actor or actor-to-actor connector; incomplete connector
@@ -318,15 +319,23 @@ truth.
       engaged actor retains its connector through 30px of movement and then
       recoils it to the token center in approximately 150ms. Returning within
       30px reattaches the tether and preserves membership on drop without a
-      history entry, while settled layouts retain the routing guarantees.
+      history entry. The same connector remains underneath the actor and
+      follows its token throughout the return to its settled position.
       Token drag previews use MotionValues, connectors follow the token
       endpoint, and a non-merge same-zone drop slides home without a history
       entry.
-- [x] Actor/Engagement drag targets preview the impending action in the
-      sidebar header on desktop: matured 500ms actor engagement intent or a
-      token merge target activates Engage, moving an engaged actor beyond its tether activates
-      Disengage, and a token targeted for merge receives a Zone-name-color
-      outline. The matured actor intent badge contains the crossed-swords icon.
+- [x] After 500ms of actor engagement intent, a circular crossed-swords badge
+      follows the dragged actor, centered above its token. It uses the same
+      Lucide Swords icon as the Engagement token and Engage button and pulses
+      in sync with the button when animations are enabled. Leaving or releasing the target clears the
+      preview. A token merge target activates Engage and receives a Zone-name-color
+      outline. Moving part of an Engagement beyond its tether activates
+      Disengage. In the original Zone, a matching Unlink2 badge appears while
+      a dragged actor overlaps a remaining member or the token of its original
+      Engagement. The badge and button icon pulse together when animations are
+      enabled. In open space or another Zone, only the button icon pulses.
+      Releasing over another member of that Engagement still
+      disengages the dragged actor and records one undoable change.
 - [x] Desktop Engage and Disengage actions align left in the expanded right
       sidebar header, with space before the collapse button. When collapsed,
       they stack below the expand button, Engage first and then Disengage.
@@ -335,9 +344,10 @@ truth.
       any selected actor is engaged and removes only selected participants,
       including auto-dissolution and exact undo/redo coverage.
 - [x] On compact screens, Engage and Disengage are contextual bottom-left canvas
-      actions for Actor and Select tools: Engage requires at least two selected
-      actors in one Zone, Disengage requires at least one selected engaged
-      actor, and Disengage is to the right of Engage when both are visible.
+      actions for Actor and Select tools. Engage requires at least two selected
+      actors in one Zone and appears as a preview during matured actor engagement
+      intent. Disengage requires at least one selected engaged actor and is to
+      the right of Engage when both are visible.
       Delete remains leftmost when it shares the action row, and the compact
       rename button scrolls with the primary toolbar tools.
 - [x] In SPLIT_FLEX and SPLIT_SEQUENTIAL zones, unengaged actors remain in

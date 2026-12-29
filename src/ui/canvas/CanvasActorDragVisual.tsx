@@ -10,9 +10,11 @@ import { getTextColorForLuminance, getZoneNameTextColor } from "./canvasLuminanc
 import { DIRECT_MANIPULATION_TRANSITION } from "./canvasMotion";
 import { ActorVisual } from "./actors/ActorVisual";
 import { ActorTrim } from "./actors/ActorTrim";
+import { actorLabelOffset } from "./actors/actorLabelGeometry";
 import { getDraggedPoint } from "./actors/actorDragPoint";
 import { useActorBackgroundPixel } from './actors/ActorSurfaceProvider';
 import { createActorSurfaceContrast } from './actors/actorSurfaceContrast';
+import { EngagementIntentPreview } from './engagements/EngagementIntentPreview';
 import { useRegisteredSceneMotion } from '@ui/player_view/LiveSceneMotion';
 import type { LayoutPoint } from '@core/layout/types';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
@@ -71,6 +73,9 @@ export function CanvasActorDragVisual({
   const { preferences } = useCanvasPreferences();
   const readBackground = useActorBackgroundPixel();
   if (!drag?.hasMoved || drag.phase === "returning" || !canvas) return null;
+  const projectionRotation = encounter.grid.type === "isometric" && preferences.projectIsometricTokens
+    ? encounter.grid.rotation : undefined;
+  const projectionAngle = encounter.grid.isometricAngle;
   return createPortal(
     <DragViewport canvas={canvas}>
       {placements.filter(p => drag.actorIds.includes(p.actor.id)).map(({ actor, point, radius }) => {
@@ -103,12 +108,15 @@ export function CanvasActorDragVisual({
                   showResourceBars
                   showConditions
                   transition={DIRECT_MANIPULATION_TRANSITION}
-                  projectionRotation={encounter.grid.type === "isometric" && preferences.projectIsometricTokens
-                    ? encounter.grid.rotation : undefined}
-                  projectionAngle={encounter.grid.isometricAngle}
+                  projectionRotation={projectionRotation}
+                  projectionAngle={projectionAngle}
                 />
               )}
             </ActorTrim>
+            {actor.id === drag.actorId ? (
+              <EngagementIntentPreview actorDrag={drag} encounter={encounter} placements={placements}
+                offset={actorLabelOffset(actor.shape, radius, projectionRotation, projectionAngle)} />
+            ) : null}
           </ActorDragPosition>
         );
       })}

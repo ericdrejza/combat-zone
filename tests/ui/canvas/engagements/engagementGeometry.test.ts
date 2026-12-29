@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { ENGAGEMENT_BRANCH_TO_DIRECT_LENGTH_RATIO } from '@core/layout/engagementGeometryConstants';
 import {
   ENGAGEMENT_MINIMUM_CLEARANCE,
   ENGAGEMENT_TOKEN_RADIUS,
@@ -28,35 +27,20 @@ describe('engagement connector routing', () => {
       { actorId: 'blocker', point: { x: 50, y: 0 }, radius: 20 },
       { actorId: 'right', point: { x: 100, y: 0 }, radius: 10 }
     ];
-    const routes = routeEngagementConnectors({ x: 50, y: 0 }, participants);
+    const routes = routeEngagementConnectors({ x: -40, y: 0 }, participants);
     expect(routes).toHaveLength(3);
     expect(routes.some((route) => route.viaActorId)).toBe(true);
   });
 
-  it('uses a shorter actor branch only below the configured length ratio', () => {
+  it('keeps clear token spokes instead of shorter actor branches', () => {
     const token = { x: 0, y: 0 };
-    const target = { actorId: 'target', point: { x: 100, y: 0 }, radius: 5 };
-    const routeTarget = (parentPoint: { x: number; y: number }) => {
-      const parent = { actorId: 'parent', point: parentPoint, radius: 5 };
-      return routeEngagementConnectors(token, [parent, target]).find(
-        ({ actorId }) => actorId === target.actorId
-      );
-    };
-    const shorterParent = { x: 60, y: 20 };
-    const longerParent = { x: 50, y: 50 };
-
-    expect(
-      Math.hypot(
-        shorterParent.x - target.point.x,
-        shorterParent.y - target.point.y
-      )
-    ).toBeLessThan(
-      Math.hypot(target.point.x, target.point.y) *
-        ENGAGEMENT_BRANCH_TO_DIRECT_LENGTH_RATIO
+    const participants = [
+      { actorId: 'parent', point: { x: 60, y: 20 }, radius: 5 },
+      { actorId: 'target', point: { x: 100, y: 0 }, radius: 5 }
+    ];
+    expect(routeEngagementConnectors(token, participants)).toEqual(
+      participants.map(({ actorId, point }) => ({ actorId, from: token, to: point }))
     );
-    expect(routeTarget(shorterParent)?.viaActorId).toBe('parent');
-    expect(routeTarget(longerParent)?.viaActorId).toBeUndefined();
-    expect(routeTarget(longerParent)?.from).toEqual(token);
   });
 
   it('does not create independent connector crossings', () => {

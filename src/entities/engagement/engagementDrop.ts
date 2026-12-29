@@ -1,7 +1,7 @@
 import type { EncounterState } from '@core/encounter/types';
 import { getActorEngagement } from '@core/encounter/inspectors';
 
-/** A drop onto the actor's existing group must never be interpreted as leave. */
+/** Identifies a target that already contains every dragged actor. */
 export function isSameEngagementDrop(
   state: EncounterState,
   actorIds: readonly string[],

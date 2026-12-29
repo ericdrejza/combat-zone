@@ -16,7 +16,7 @@ import type {
   EngagementPackedActor,
   EngagementPackingResult
 } from './engagementPackingTypes';
-import { engagementPackingCandidateFits } from './engagementPackingValidation';
+import { getEngagementPackingCandidateSpokeCount } from './engagementPackingValidation';
 import { getEngagementPackingOrder } from './engagementPackingOrder';
 import { getEngagementTokenCandidates } from './engagementTokenPlacement';
 import type { LayoutPoint } from './types';
@@ -157,7 +157,7 @@ export function packEngagementsWithJointSearch(
 
           for (const token of tokens) {
             searchedStates += 1;
-            if (!engagementPackingCandidateFits({
+            if (getEngagementPackingCandidateSpokeCount({
               acceptedActors,
               acceptedClusters,
               acceptedTokens,
@@ -167,7 +167,7 @@ export function packEngagementsWithJointSearch(
               proposed,
               token,
               tokenRadius: ENGAGEMENT_TOKEN_RADIUS
-            })) continue;
+            }) === undefined) continue;
             const nextSettled = new Map(settled);
             proposed.forEach((placement) =>
               nextSettled.set(placement.actorId, placement)

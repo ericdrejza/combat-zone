@@ -51,7 +51,7 @@ describe('engagement mutations', () => {
     expect(left.engagements.allIds).toEqual([]);
   });
 
-  it('treats a drop onto the same engagement as a no-op rather than disengaging', () => {
+  it('identifies a target engagement that already contains all dragged actors', () => {
     const engaged = createEngagement(state(), { id: 'melee', parentZoneId: zoneA.id, participantIds: ['a', 'b'] });
     expect(isSameEngagementDrop(engaged, ['a'], 'melee')).toBe(true);
     expect(isSameEngagementDrop(engaged, ['a', 'c'], 'melee')).toBe(false);

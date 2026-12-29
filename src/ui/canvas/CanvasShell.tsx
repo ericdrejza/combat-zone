@@ -24,7 +24,6 @@ import type { AppDispatch, RootState } from "@store/store";
 import { useInterfacePreferences } from "@ui/interface_preferences/InterfacePreferenceProvider";
 import { ZonelessActorPanel } from "../panels/zoneless_actors/ZonelessActorPanel";
 import { closeZoneShapeMenu } from "../toolbar/events";
-import { CanvasDragOverlay } from "./CanvasDragOverlay";
 import { EntityFindBar } from "./locator/EntityFindBar";
 import { CanvasToolStatusBadge } from "./CanvasToolStatusBadge";
 import { CompactEngagementActionButtons } from "./CompactEngagementActionButtons";
@@ -418,14 +417,6 @@ export function CanvasShell({
         zoneShapeMode={zoneShapeMode}
         zoneDrag={zoneDrag}
         />
-        {actorDrag ? (
-          <CanvasDragOverlay
-            actorDrag={actorDrag}
-            actorRenderPlacements={actorRenderPlacements}
-            canvasSize={encounter.canvasSize}
-            encounter={encounter}
-          />
-        ) : null}
       </CanvasViewport>
       {gridCalibrationActive ? <GridCalibrationOverlay /> : null}
       {keyboardMovement.dialog}

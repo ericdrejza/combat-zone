@@ -7,7 +7,7 @@ import {
   getEngagementPackingLayouts,
   orderEngagementPackingCenters
 } from './engagementPackingLayouts';
-import { engagementPackingCandidateFits } from './engagementPackingValidation';
+import { getEngagementPackingCandidateSpokeCount } from './engagementPackingValidation';
 import {
   getEngagementCountByZoneId,
   getEngagementPackingOrder
@@ -20,6 +20,7 @@ import {
   ENGAGEMENT_TOKEN_RADIUS
 } from './engagementGeometryConstants';
 import {
+  chooseBestEngagementToken,
   getEngagementTokenCandidates,
   getEngagementTokenPoint
 } from './engagementTokenPlacement';
@@ -180,15 +181,10 @@ export function packEngagementParticipants(
           const tokenCandidates = layout.token
             ? [layout.token]
             : layout.searchWholePolygon
-              ? getEngagementTokenCandidates(
-                  proposed,
-                  sectionPolygon,
-                  true,
-                  128
-                )
+              ? getEngagementTokenCandidates(proposed, sectionPolygon, true, 128)
               : [getEngagementTokenPoint(proposed, sectionPolygon, false)];
-          for (const token of tokenCandidates) {
-            if (engagementPackingCandidateFits({
+          const scoreToken = (token: LayoutPoint) =>
+            getEngagementPackingCandidateSpokeCount({
               acceptedActors,
               acceptedClusters,
               acceptedTokens,
@@ -198,11 +194,16 @@ export function packEngagementParticipants(
               proposed,
               token,
               tokenRadius: ENGAGEMENT_TOKEN_RADIUS
-            })) {
-              accepted = proposed;
-              acceptedToken = token;
-              break;
-            }
+            });
+          let bestToken = chooseBestEngagementToken(tokenCandidates, proposed.length, scoreToken);
+          if (bestToken && bestToken.spokeCount < proposed.length && !layout.token && !layout.searchWholePolygon) {
+            const alternatives = getEngagementTokenCandidates(proposed, sectionPolygon, false, 13).slice(1);
+            bestToken = chooseBestEngagementToken(alternatives, proposed.length, scoreToken, bestToken);
+          }
+          if (bestToken) {
+            accepted = proposed;
+            acceptedToken = bestToken.point;
+            break;
           }
           if (accepted) break;
         }

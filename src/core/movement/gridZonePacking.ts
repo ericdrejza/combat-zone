@@ -7,7 +7,8 @@ import { packPolygonActors } from '@core/layout/nesting_ts';
 import { getEngagementAwareSplitInput } from '@core/layout/engagementSplitLayout';
 import { orderActorsForEngagementPacking } from '@core/layout/engagementPackingOrder';
 import { footprintFitsPolygon, getEngagementParticipantCandidateLayouts } from '@core/layout/engagementPackingCandidates';
-import { getEngagementTokenCandidates } from '@core/layout/engagementTokenPlacement';
+import { chooseBestEngagementToken, getEngagementTokenCandidates } from '@core/layout/engagementTokenPlacement';
+import { routeEngagementConnectors } from '@core/layout/engagementConnectorRouting';
 import { engagementFootprintsAreSeparate } from '@core/layout/engagementFootprintGeometry';
 import { ENGAGEMENT_TOKEN_RADIUS, ENGAGEMENT_MINIMUM_CLEARANCE, ENGAGEMENT_PREFERRED_CLEARANCE } from '@core/layout/engagementGeometryConstants';
 import { assignGridCells } from './gridCellPacking';
@@ -93,7 +94,7 @@ export function packGridZone(state: EncounterState, zoneId: string): { fits: boo
 export function attachFixedEngagementTokens(state: EncounterState, placements: GridPlacement[]): GridPlacement[] {
   const byId = new Map(placements.map(placement => [placement.actorId, placement]));
   const tokens = new Map<string, LayoutPoint>();
-  const acceptedTokens: { point: LayoutPoint; radius: number }[] = [];
+  const acceptedTokens: { actorId: string; point: LayoutPoint; radius: number }[] = [];
   for (const id of state.engagements.allIds) {
     const engagement = state.engagements.byId[id];
     const members = engagement.participantIds.flatMap(actorId => byId.has(actorId) ? [byId.get(actorId)!] : []);
@@ -103,12 +104,30 @@ export function attachFixedEngagementTokens(state: EncounterState, placements: G
       const polygon = members[0].sectionPolygon ?? state.zones.byId[engagement.parentZoneId]?.polygon;
       const participants = members.map(member => ({ ...member, shape: state.actors.byId[member.actorId].shape }));
       const obstacles = placements.filter(member => state.actors.byId[member.actorId].currentZoneId === engagement.parentZoneId).map(member => ({ ...member, shape: state.actors.byId[member.actorId].shape }));
-      token = polygon ? getEngagementTokenCandidates(participants, polygon).find(point =>
-        footprintFitsPolygon(point, ENGAGEMENT_TOKEN_RADIUS, polygon, ENGAGEMENT_MINIMUM_CLEARANCE) &&
-        [...obstacles, ...acceptedTokens].every(obstacle => engagementFootprintsAreSeparate({ point, radius: ENGAGEMENT_TOKEN_RADIUS }, obstacle, ENGAGEMENT_MINIMUM_CLEARANCE))) : undefined;
+      const routingObstacles = [...obstacles, ...acceptedTokens];
+      let firstFit: LayoutPoint | undefined;
+      const usableTokens = function* () {
+        if (!polygon) return;
+        let remaining = 24;
+        for (const point of getEngagementTokenCandidates(participants, polygon)) {
+          const footprint = { point, radius: ENGAGEMENT_TOKEN_RADIUS };
+          if (!footprintFitsPolygon(point, footprint.radius, polygon, ENGAGEMENT_MINIMUM_CLEARANCE) ||
+              !routingObstacles.every(obstacle => engagementFootprintsAreSeparate(footprint, obstacle, ENGAGEMENT_MINIMUM_CLEARANCE))) continue;
+          firstFit ??= point;
+          yield point;
+          if (--remaining === 0) break;
+        }
+      };
+      const preferred = chooseBestEngagementToken(usableTokens(), participants.length, point => {
+        const routes = routeEngagementConnectors(point, participants, { obstacles: routingObstacles });
+        return routes.length === participants.length
+          ? routes.filter(({ viaActorId }) => viaActorId === undefined).length
+          : undefined;
+      });
+      token = preferred?.point ?? firstFit;
     }
     if (!token) continue;
-    acceptedTokens.push({ point: token, radius: ENGAGEMENT_TOKEN_RADIUS });
+    acceptedTokens.push({ actorId: `engagement-token:${id}`, point: token, radius: ENGAGEMENT_TOKEN_RADIUS });
     for (const member of members) tokens.set(member.actorId, token);
   }
   return placements.map(placement => ({ ...placement, ...(tokens.has(placement.actorId) ? { engagementTokenPoint: tokens.get(placement.actorId)! } : {}) }));

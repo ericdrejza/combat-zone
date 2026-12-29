@@ -1,5 +1,7 @@
-import { ENGAGEMENT_BRANCH_TO_DIRECT_LENGTH_RATIO } from './engagementGeometryConstants';
 import type { LayoutPoint } from './types';
+
+// Only used to rescue a network when taking all clear spokes first isolates an actor.
+const FALLBACK_BRANCH_LENGTH_RATIO = 0.7;
 
 type ConnectorParticipant = {
   actorId: string;
@@ -27,14 +29,21 @@ export type EngagementConnectorChoice<
   viaActorId?: string;
 };
 
-/** Prefers a valid spoke unless the best valid actor branch is much shorter. */
+/** Selects a clear token spoke before considering an actor branch. */
 export function chooseEngagementConnector<
   TParticipant extends ConnectorParticipant
 >(
   token: LayoutPoint,
   directCandidates: readonly DirectConnectorCandidate<TParticipant>[],
-  branchCandidates: readonly BranchConnectorCandidate<TParticipant>[]
+  branchCandidates: readonly BranchConnectorCandidate<TParticipant>[],
+  allowShorterBranches = false
 ): EngagementConnectorChoice<TParticipant> | undefined {
+  if (!allowShorterBranches && directCandidates.length > 0) {
+    const direct = [...directCandidates].sort((left, right) =>
+      left.distance - right.distance || left.participant.actorId.localeCompare(right.participant.actorId)
+    )[0];
+    return { ...direct, from: token };
+  }
   const directByActorId = new Map(
     directCandidates.map((candidate) => [
       candidate.participant.actorId,
@@ -68,7 +77,7 @@ export function chooseEngagementConnector<
         branch &&
         (!direct ||
           branch.distance <=
-            direct.distance * ENGAGEMENT_BRANCH_TO_DIRECT_LENGTH_RATIO)
+            direct.distance * FALLBACK_BRANCH_LENGTH_RATIO)
       );
       const selected = useBranch ? branch : direct;
 

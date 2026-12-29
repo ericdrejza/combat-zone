@@ -1,5 +1,6 @@
 import { consumeEncounterChange } from "@store/consumeEncounterChange";
 import { Unlink2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { getActorEngagement } from '@core/encounter/inspectors';
@@ -9,6 +10,7 @@ import { leaveEngagements } from '@entities/engagement/engagementMutations';
 import { commitEncounterChange } from '@store/encounterSlice';
 import { logEncounterValidationBlock } from '@store/encounterLogSlice';
 import type { RootState } from '@store/store';
+import { useEngagementPreviewPulse } from '@ui/canvas/engagements/EngagementPreviewPulse';
 
 /** Removes only selected actors from their current Engagement groups. */
 type DisengageActionButtonProps = {
@@ -24,6 +26,7 @@ export function DisengageActionButton({ compact = false }: DisengageActionButton
   const previewActive = useSelector(
     (state: RootState) => state.interaction.dragActionPreview === 'disengage'
   );
+  const pulse = useEngagementPreviewPulse();
   const selectedActorIds =
     selection.selectedEntityType === 'actor' ? selection.selectedIds : [];
   const engagedActorIds = selectedActorIds.filter((actorId) =>
@@ -69,7 +72,9 @@ export function DisengageActionButton({ compact = false }: DisengageActionButton
       title="Disengage selected actors"
       type="button"
     >
-      <Unlink2 aria-hidden="true" className="h-4 w-4" />
+      <motion.span aria-hidden="true" className="pointer-events-none" style={{ scale: pulse?.action === 'disengage' ? pulse.scale : undefined }}>
+        <Unlink2 className="pointer-events-none h-4 w-4" />
+      </motion.span>
     </button>
   );
 }

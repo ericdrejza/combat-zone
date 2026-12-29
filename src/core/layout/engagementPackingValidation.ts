@@ -40,8 +40,8 @@ function tokenIsClear(
   );
 }
 
-/** Applies every actor, token, and whole-cluster invariant to one candidate. */
-export function engagementPackingCandidateFits({
+/** Scores clear token spokes after checking every footprint and connector. */
+export function getEngagementPackingCandidateSpokeCount({
   acceptedActors,
   acceptedClusters,
   acceptedTokens,
@@ -61,7 +61,7 @@ export function engagementPackingCandidateFits({
   proposed: readonly PackedFootprint[];
   token: LayoutPoint;
   tokenRadius: number;
-}): boolean {
+}): number | undefined {
   const actorsFit = proposed.every((placement) =>
     footprintFitsPolygon(
       placement.point,
@@ -119,7 +119,7 @@ export function engagementPackingCandidateFits({
       tokenRadius
     )
   ) {
-    return false;
+    return undefined;
   }
 
   const connectors = routeEngagementConnectors(token, proposed, {
@@ -134,5 +134,7 @@ export function engagementPackingCandidateFits({
     ]
   });
 
-  return hasCompleteEngagementConnectorNetwork(proposed, connectors);
+  return hasCompleteEngagementConnectorNetwork(proposed, connectors)
+    ? connectors.filter(({ viaActorId }) => viaActorId === undefined).length
+    : undefined;
 }

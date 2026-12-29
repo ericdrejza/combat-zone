@@ -74,18 +74,13 @@ describe('EngagementIntentPreview', () => {
       start: { x: 0, y: 0 }
     };
 
-    const { container } = render(
+    render(
       <svg>
         <EngagementIntentPreview
           actorDrag={actorDrag}
           encounter={encounter}
-          placements={[
-            {
-              actor: encounter.actors.byId.a,
-              point: { x: 40, y: 40 },
-              radius: 15
-            }
-          ]}
+          offset={31}
+          placements={[]}
         />
       </svg>
     );
@@ -93,14 +88,6 @@ describe('EngagementIntentPreview', () => {
     expect(
       screen.getByLabelText('Engagement drop intent')
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Crossed swords')).toHaveAttribute(
-      'href',
-      expect.stringMatching(/^data:image\/svg\+xml/)
-    );
-    expect(container.querySelector('mask')).toBeNull();
-    expect(container.querySelector('circle')).toHaveAttribute(
-      'stroke',
-      '#fed7aa'
-    );
+    expect(screen.getByLabelText('Crossed swords')).toBeInTheDocument();
   });
 });

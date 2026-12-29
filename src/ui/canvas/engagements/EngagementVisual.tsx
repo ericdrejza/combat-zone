@@ -1,13 +1,11 @@
 import { useLiveSceneMotion } from '@ui/player_view/LiveSceneMotion';
 import { usePlayerAudience } from '@ui/player_view/PlayerSceneSource';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Swords } from 'lucide-react';
 import {
   animate,
   motion,
-  useMotionValue,
-  useMotionValueEvent,
-  type MotionValue
+  useMotionValue
 } from 'motion/react';
 
 import type { LayoutPoint } from '@core/layout/types';
@@ -18,6 +16,7 @@ import {
   ENGAGEMENT_TOKEN_RADIUS,
   type EngagementConnector
 } from './engagementGeometry';
+import { EngagementConnectorLine } from './EngagementConnectorLine';
 
 type EngagementVisualProps = {
   activeToolId: RootState['interaction']['activeToolId'];
@@ -25,7 +24,8 @@ type EngagementVisualProps = {
   connectors: EngagementConnector[];
   drag: EngagementDragState | null;
   engagementId: string;
-  hiddenActorIds?: ReadonlySet<string>;
+  followActorMotion?: boolean;
+  retractingActorIds?: ReadonlySet<string>;
   isDropTarget: boolean;
   onDrag: (point: LayoutPoint) => void;
   onDragEnd: () => void;
@@ -37,46 +37,6 @@ type EngagementVisualProps = {
   token: LayoutPoint;
 };
 
-function isSamePoint(left: LayoutPoint, right: LayoutPoint): boolean {
-  return left.x === right.x && left.y === right.y;
-}
-
-function EngagementConnectorLine({
-  color,
-  connector,
-  followsToken,
-  tokenX,
-  tokenY
-}: {
-  color: string;
-  connector: EngagementConnector;
-  followsToken: boolean;
-  tokenX: MotionValue<number>;
-  tokenY: MotionValue<number>;
-}) {
-  const lineRef = useRef<SVGLineElement | null>(null);
-  useMotionValueEvent(tokenX, 'change', (value) => {
-    if (followsToken) lineRef.current?.setAttribute('x1', String(value));
-  });
-  useMotionValueEvent(tokenY, 'change', (value) => {
-    if (followsToken) lineRef.current?.setAttribute('y1', String(value));
-  });
-  return (
-    <line
-      data-engagement-connector="true"
-      ref={lineRef}
-      stroke={color}
-      strokeLinecap="round"
-      strokeOpacity="0.8"
-      strokeWidth="2"
-      x1={followsToken ? tokenX.get() : connector.from.x}
-      x2={connector.to.x}
-      y1={followsToken ? tokenY.get() : connector.from.y}
-      y2={connector.to.y}
-    />
-  );
-}
-
 /**
  * Keeps pointer-rate token movement inside MotionValues so dragging does not
  * rerender the canvas layout on every pointer event.
@@ -87,7 +47,8 @@ export function EngagementVisual({
   connectors,
   drag,
   engagementId,
-  hiddenActorIds,
+  followActorMotion = false,
+  retractingActorIds,
   isDropTarget,
   onDrag,
   onDragEnd,
@@ -154,26 +115,18 @@ export function EngagementVisual({
       data-entity-id={engagementId}
       data-entity-type="engagement"
     >
-      {connectors
-        .filter(
-          (connector) =>
-            !hiddenActorIds?.has(connector.actorId) &&
-            (!connector.viaActorId ||
-              !hiddenActorIds?.has(connector.viaActorId))
-        )
-        .map((connector) => {
-          const followsToken = isSamePoint(connector.from, token);
-          return (
+      {connectors.map((connector) => (
             <EngagementConnectorLine
               key={connector.actorId}
               color={color}
               connector={connector}
-              followsToken={followsToken}
+              followActors={followActorMotion}
+              retract={Boolean(retractingActorIds?.has(connector.actorId) ||
+                (connector.viaActorId && retractingActorIds?.has(connector.viaActorId)))}
               tokenX={tokenX}
               tokenY={tokenY}
             />
-          );
-        })}
+        ))}
       <motion.g
         className={canDrag ? 'cursor-grab active:cursor-grabbing' : undefined}
         drag={canDrag}

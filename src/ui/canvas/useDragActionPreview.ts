@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 
-import { getActorEngagement } from '@core/encounter/inspectors';
 import type { EncounterState } from '@core/encounter/types';
 import { setDragActionPreview } from '@interaction/interactionState';
 import type { AppDispatch } from '@store/store';
@@ -8,7 +7,7 @@ import type {
   ActorDragState,
   EngagementDragState
 } from './canvasInteractionTypes';
-import { isWithinEngagementTether } from './engagements/engagementDragRules';
+import { findPartiallyDraggedEngagement, isWithinEngagementTether } from './engagements/engagementDragRules';
 
 /** Bridges canvas-local drag intent to the toolbar's ephemeral action state. */
 export function useDragActionPreview(
@@ -28,14 +27,16 @@ export function useDragActionPreview(
     );
   const actorDisengageActive =
     actorDrag?.phase === 'dragging' &&
-    Boolean(getActorEngagement(encounter, actorDrag.actorId)) &&
-    !isWithinEngagementTether(actorDrag.start, actorDrag.current);
+    !isWithinEngagementTether(actorDrag.start, actorDrag.current) &&
+    Boolean(findPartiallyDraggedEngagement(encounter, actorDrag.actorIds));
   const preview = !encounter.movementRules.zoneLocked ? null :
-    engagementHoverActive || actorEngagementHoverActive
+    actorEngagementHoverActive
       ? 'engage'
-      : actorDisengageActive
-        ? 'disengage'
-        : null;
+      : engagementHoverActive
+        ? 'mergeEngagements'
+        : actorDisengageActive
+          ? 'disengage'
+          : null;
 
   useEffect(() => {
     dispatch(setDragActionPreview(preview));

@@ -82,7 +82,7 @@ export function useCanvasPointerHandlers(input: PointerHandlerInput) {
   actorDragRef.current = actorDrag;
   const isActorDragCurrent = useActorMovementWaypoints(input);
   input = { ...input, isActorDragCurrent };
-  const { updateIntent } = useEngagementHoverIntent(
+  const { clearIntent, updateIntent } = useEngagementHoverIntent(
     encounter,
     input.actorRenderPlacements,
     setActorDrag
@@ -276,6 +276,7 @@ export function useCanvasPointerHandlers(input: PointerHandlerInput) {
       return;
     }
 
+    clearIntent();
     closeZoneShapeMenu();
     const multiSelect =
       event.shiftKey ||
@@ -340,6 +341,7 @@ export function useCanvasPointerHandlers(input: PointerHandlerInput) {
 
   function handleActorDragEnd(event: { stopPropagation: () => void }) {
     event.stopPropagation();
+    clearIntent();
     const pointer = event as { clientX?: number; clientY?: number; target?: EventTarget | null };
     const target = pointer.clientX !== undefined && pointer.clientY !== undefined ? document.elementFromPoint?.(pointer.clientX, pointer.clientY) : null;
     const dropTarget = target ?? (pointer.target instanceof Element ? pointer.target : null);

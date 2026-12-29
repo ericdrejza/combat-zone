@@ -57,9 +57,9 @@ describe('useDragActionPreview', () => {
       expect.objectContaining({ payload: 'disengage' })
     );
 
-    rerender({ drag: { ...baseDrag } });
+    rerender({ drag: { ...baseDrag, actorIds: ['a', 'b'] } });
     expect(dispatch).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payload: 'disengage' })
+      expect.objectContaining({ payload: null })
     );
 
     rerender({
@@ -73,7 +73,7 @@ describe('useDragActionPreview', () => {
     );
   });
 
-  it('previews engage when one engagement token targets another', () => {
+  it('signals a token merge separately from actor engagement intent', () => {
     const dispatch = vi.fn();
     const encounter = createEncounterState({ id: 'token', name: 'Token' });
 
@@ -89,7 +89,7 @@ describe('useDragActionPreview', () => {
     );
 
     expect(dispatch).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payload: 'engage' })
+      expect.objectContaining({ payload: 'mergeEngagements' })
     );
   });
 });

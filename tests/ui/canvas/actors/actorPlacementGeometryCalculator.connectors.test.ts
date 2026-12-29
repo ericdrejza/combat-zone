@@ -6,7 +6,6 @@ import { calculateActorPlacementGeometry } from '@ui/canvas/actors/actorPlacemen
 import {
   ENGAGEMENT_MINIMUM_CLEARANCE,
   ENGAGEMENT_TOKEN_RADIUS,
-  getEngagementTokenPoint,
   routeEngagementConnectorGroups,
   routeEngagementConnectors
 } from '@ui/canvas/engagements/engagementGeometry';
@@ -19,6 +18,30 @@ import {
 } from './actorPlacementGeometryTestSupport';
 
 describe('calculateActorPlacementGeometry engagement connectors', () => {
+  it('uses room beside a sequential row to give each actor a direct spoke', () => {
+    const zoneId = 'roomy-sequential';
+    const participantIds = ['a', 'b', 'c', 'd'];
+    const encounter = {
+      ...createEncounterState({ id: zoneId, name: 'Roomy sequential' }),
+      actors: collection(participantIds.map(id => ({ ...actor(id, zoneId), size: 'small' as const }))),
+      engagements: collection<Engagement>([{
+        id: 'melee', parentZoneId: zoneId, participantIds,
+        layoutOrientation: 'LEFT_RIGHT', layoutStrategy: 'SEQUENTIAL'
+      }]),
+      zones: collection([{
+        ...zone(zoneId, 0),
+        polygon: [{ x: 0, y: 0 }, { x: 650, y: 0 }, { x: 650, y: 500 }, { x: 0, y: 500 }]
+      }])
+    };
+    const participants = calculateActorPlacementGeometry(encounter);
+    const token = participants[0].engagementTokenPoint!;
+    const connectors = routeEngagementConnectors(token, participants);
+
+    expect(new Set(participants.map(({ point }) => point.y)).size).toBe(1);
+    expect(connectors).toHaveLength(participantIds.length);
+    expect(connectors.every(({ from }) => from === token)).toBe(true);
+  });
+
   it('preserves safe token points and complete lines for 8/4/3 engagements', () => {
     const zoneId = 'mixed-large-engagements';
     const groups = [8, 4, 3].map((count, groupIndex) => ({
@@ -125,7 +148,7 @@ describe('calculateActorPlacementGeometry engagement connectors', () => {
     ['SPLIT_FLEX', 'TOP_BOTTOM'],
     ['SPLIT_SEQUENTIAL', 'TOP_BOTTOM']
   ] as const)(
-    'aligns %s engagement actors with the %s divider axis and chains connectors',
+    'aligns %s engagement actors with the %s divider axis and connects every actor',
     (layoutStrategy, layoutOrientation) => {
     const zoneId = 'split-engagement-line';
     const actorIds = ['a', 'b', 'c', 'd'];
@@ -153,13 +176,12 @@ describe('calculateActorPlacementGeometry engagement connectors', () => {
       }])
     };
     const placements = calculateActorPlacementGeometry(encounter);
-    const sectionPolygon = placements[0].sectionPolygon;
     const participants = placements.map(({ actorId, point, radius }) => ({
       actorId,
       point,
       radius
     }));
-    const token = getEngagementTokenPoint(participants, sectionPolygon);
+    const token = placements[0].engagementTokenPoint!;
     const connectors = routeEngagementConnectors(token, participants, {
       obstacles: participants
     });
@@ -178,7 +200,6 @@ describe('calculateActorPlacementGeometry engagement connectors', () => {
       ).size
     ).toBe(4);
     expect(connectors).toHaveLength(4);
-    expect(connectors.some(({ viaActorId }) => viaActorId)).toBe(true);
     expectVisibleActorBranches(participants, connectors);
   });
 
@@ -223,17 +244,13 @@ describe('calculateActorPlacementGeometry engagement connectors', () => {
         point,
         radius
       }));
-      const token = getEngagementTokenPoint(
-        participants,
-        placements[0]?.sectionPolygon
-      );
+      const token = placements[0].engagementTokenPoint!;
       const connectors = routeEngagementConnectors(token, participants, {
         obstacles: participants
       });
 
       expect(placements).toHaveLength(actorIds.length);
       expect(connectors).toHaveLength(actorIds.length);
-      expect(connectors.some(({ viaActorId }) => viaActorId)).toBe(true);
       expectVisibleActorBranches(participants, connectors);
     }
   );

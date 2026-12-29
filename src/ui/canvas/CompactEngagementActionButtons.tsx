@@ -1,8 +1,11 @@
+import { useSelector } from "react-redux";
+
 import type { EncounterState } from "@core/encounter/types";
 import { getActorEngagement } from "@core/encounter/inspectors";
 import { canEngageSelectedActors } from "@entities/engagement/engagementMutations";
 import type { SelectionState } from "@interaction/selection/types";
 import type { ToolId } from "@interaction/tools/toolRegistry";
+import type { RootState } from "@store/store";
 import { DisengageActionButton } from "@ui/toolbar/DisengageActionButton";
 import { EngageActionButton } from "@ui/toolbar/EngageActionButton";
 
@@ -18,6 +21,9 @@ export function CompactEngagementActionButtons({
   encounter,
   selection
 }: CompactEngagementActionButtonsProps) {
+  const previewEngage = useSelector(
+    (state: RootState) => state.interaction.dragActionPreview === "engage"
+  );
   if (
     (activeToolId !== "actor" && activeToolId !== "select") ||
     selection.selectedEntityType !== "actor"
@@ -31,11 +37,11 @@ export function CompactEngagementActionButtons({
     Boolean(getActorEngagement(encounter, actorId))
   );
 
-  if (!showEngage && !showDisengage) return null;
+  if (!showEngage && !previewEngage && !showDisengage) return null;
 
   return (
     <>
-      {showEngage ? <EngageActionButton compact /> : null}
+      {showEngage || previewEngage ? <EngageActionButton compact previewOnly={!showEngage} /> : null}
       {showDisengage ? <DisengageActionButton compact /> : null}
     </>
   );

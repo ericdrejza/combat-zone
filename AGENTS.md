@@ -232,6 +232,10 @@ canvas-specific workflows (such as drag/drop mutations), global input listeners,
 and SVG layer composition into focused hooks, helpers, or presentational
 components so the shell remains small and easy to reason about.
 
+## Starting a GitHub issue
+When provided with an issue, move the ticket into In Progress when working on it.
+After complete, confirm I am content with implementation, then change issue to the Applied status.
+
 ## DEFINITION OF DONE (per feature)
 
 A feature is not complete until:

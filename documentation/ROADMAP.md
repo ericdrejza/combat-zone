@@ -210,6 +210,20 @@ After completing a numbered section (## X.), move the completed section to the e
       scrollbar chrome and expose zoom percentage/reset controls.
 - [x] Verify native image drops for the Background and Actor tools, including
   Redux history undo/redo coverage.
+- [x] Show the shared Engagement icon above the dragged Actor and pulse the
+      badge and Engage button in sync during matured hover intent. Verify
+      preview cleanup and exact drop undo/redo (#128).
+- [x] Restore Engagement lines as actors settle and prefer clear spokes
+      from the Engagement token, using available room to reduce branching.
+- [x] Keep the same Engagement tether beneath a dragged actor through
+      recoil, reattachment, and snap-back without a history entry.
+- [x] Start the Engagement hover preview when any dragged actor overlaps
+      the token and resolve the same target on drop.
+- [x] Apply the Disengage preview when an actor is released beyond its
+      tether over its own Engagement, with exact undo and redo.
+- [x] Pulse the broken-link badge in sync with the Disengage button when a
+      departing actor still overlaps a remaining member or the original
+      Engagement token in its Zone.
 - [ ] Create an acceptance test matrix covering every item in
   `ACCEPTANCE.md`.
 - [x] Verify every state-changing action type has an undo test.

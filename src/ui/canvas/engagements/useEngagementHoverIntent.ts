@@ -2,14 +2,11 @@ import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { EncounterState } from '@core/encounter/types';
-import { getActorEngagement } from '@core/encounter/inspectors';
 import type { LayoutPoint } from '@core/layout/types';
-import type { ActorDragState } from '../canvasInteractionTypes';
-import type { ActorRenderPlacement } from '../actors/actorCanvasLayout';
-import {
-  findActorIdAtPoint,
-  findEngagementIdAtPoint
-} from './engagementHitTesting';
+import { isSameEngagementDrop } from '@entities/engagement/engagementDrop';
+import type { ActorDragState } from '@ui/canvas/canvasInteractionTypes';
+import type { ActorRenderPlacement } from '@ui/canvas/actors/actorCanvasLayout';
+import { findActorDragEngagementTarget } from './engagementHitTesting';
 
 export const ENGAGEMENT_INTENT_DELAY_MS = 500;
 
@@ -33,26 +30,11 @@ export function useEngagementHoverIntent(
   };
   useEffect(() => clearIntent, []);
   const updateIntent = (drag: ActorDragState, point: LayoutPoint) => {
-    const targetActorId = findActorIdAtPoint(placements, point, drag.actorIds);
-    const actorEngagement = targetActorId
-      ? getActorEngagement(encounter, targetActorId)
-      : undefined;
-    const tokenEngagementId = findEngagementIdAtPoint(
-      encounter,
-      placements,
-      point
-    );
-    const candidateEngagementId = actorEngagement?.id ?? tokenEngagementId;
-    const isSameEngagement =
-      candidateEngagementId !== undefined &&
-      drag.actorIds.every(
-        (actorId) =>
-          getActorEngagement(encounter, actorId)?.id === candidateEngagementId
-      );
-    const engagementId = isSameEngagement
-      ? undefined
-      : candidateEngagementId;
-    const actorId = candidateEngagementId ? undefined : targetActorId;
+    const { actorId: targetActorId, engagementId: targetEngagementId } =
+      findActorDragEngagementTarget(encounter, placements, drag, point);
+    const actorId = targetEngagementId ? undefined : targetActorId;
+    const engagementId = isSameEngagementDrop(encounter, drag.actorIds, targetEngagementId)
+      ? undefined : targetEngagementId;
     const targetKey = engagementId
       ? `engagement:${engagementId}`
       : actorId
