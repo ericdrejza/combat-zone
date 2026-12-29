@@ -19,8 +19,10 @@ import type { Actor } from '@entities/actor/types';
 import type { Engagement } from '@entities/engagement/types';
 import { getPolygonBounds, isPointInPolygon } from '../zones/zoneGeometry';
 import { orderActorsForEngagementPacking } from '@core/layout/engagementPackingOrder';
+import { spreadFlexZoneItems } from '@core/layout/flexZoneItemSpacing';
 import { refineZoneResourceBarPlacement } from '@core/layout/resourceBarPlacement';
-import { attachEngagementPlacementGeometry, hasCompletePlacementConnectors } from './actorEngagementPlacementGeometry';
+import { settledEngagementsHaveCompleteConnectors } from '@core/layout/engagementPackingConnectors';
+import { attachEngagementPlacementGeometry } from './actorEngagementPlacementGeometry';
 import { FLEX_ZONE_EDGE_GAP, getFlexActorPoints } from './actorFlexLayout';
 import type { ActorPlacementGeometry } from './actorPlacementCache';
 
@@ -102,11 +104,12 @@ export function calculateActorPlacementGeometry(
   }
   let refined = false;
   const next = [...byZone].flatMap(([zoneId, group]) => {
-    const result = refineZoneResourceBarPlacement(encounter, zoneId, group);
+    const spread = spreadFlexZoneItems(encounter, zoneId, group);
+    const result = refineZoneResourceBarPlacement(encounter, zoneId, spread);
     refined ||= result !== group;
     return result;
   });
-  return refined && (byZone.size === 1 || hasCompletePlacementConnectors(encounter, next))
+  return refined && settledEngagementsHaveCompleteConnectors(encounter, next)
     ? next
     : placements;
 }

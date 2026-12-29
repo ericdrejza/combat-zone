@@ -32,6 +32,7 @@
   - FLEX
   - - Tokens are spread evenly around the zone
   - - Loose actors and Engagements in the same FLEX Zone prefer 22 canvas units between their footprints, including the Engagement token. Packing tries 16 units when space is limited, then uses the existing compact spacing and connector checks.
+  - - Once an ordinary FLEX Zone fits, loose actors and whole Engagements can spread into spare space. Each Engagement moves with its participants and token together. The preference balances clearance between neighboring items and the distance from each Zone vertex to the nearest Actor footprint, giving the boundary a share of the space in both dimensions. Dense Zones keep a valid layout when no better spacing fits. Snapped placements keep the actors on valid grid anchors.
   - SEQUENTIAL
   - - Tokens are placed in a predictable order around a zone based on the shape. - For non-circles, start with populating the zone just inside the corners (verticies) - For circles, start populating inside the circle at the top and work clockwise
   - SPLIT (SPLIT is not a layout strategy, but rather a category of layout strategies)

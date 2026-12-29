@@ -1,6 +1,5 @@
 import type { EncounterState } from '@core/encounter/types';
 import { packEngagementParticipants } from '@core/layout/engagementPacking';
-import { engagementPackingHasCompleteConnectors } from '@core/layout/engagementPackingConnectors';
 import type { LayoutPoint } from '@core/layout/types';
 import type { ActorPlacementGeometry } from './actorPlacementCache';
 
@@ -38,23 +37,4 @@ export function attachEngagementPlacementGeometry(
       ...(engagementTokenPoint ? { engagementTokenPoint } : {})
     };
   });
-}
-
-/** Audits connector paths when several zone refinements share the same canvas. */
-export function hasCompletePlacementConnectors(
-  encounter: EncounterState,
-  placements: ActorPlacementGeometry[]
-): boolean {
-  const byActor = new Map(placements.map(placement => [placement.actorId, placement]));
-  const tokenPoints = Object.fromEntries(encounter.engagements.allIds.flatMap(id => {
-    const engagement = encounter.engagements.byId[id];
-    const token = byActor.get(engagement.participantIds[0])?.engagementTokenPoint;
-    return token ? [[id, token]] : [];
-  }));
-  const ids = Object.keys(tokenPoints);
-  return !ids.length || engagementPackingHasCompleteConnectors(
-    encounter, ids, placements.map(placement => ({
-      ...placement, shape: encounter.actors.byId[placement.actorId].shape
-    })), tokenPoints
-  );
 }

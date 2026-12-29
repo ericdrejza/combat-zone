@@ -357,6 +357,10 @@ truth.
 - [x] In FLEX Zones, loose actors prefer 22 canvas units of clearance from
       each Engagement's participants and token, with a 16-unit preference
       when space is limited. Compact packing remains available in dense Zones.
+- [x] In roomy FLEX Zones, spread loose actors and whole Engagements across
+      the Zone by balancing neighboring gaps and the distance from Zone
+      vertices to nearby Actor footprints. Move each Engagement as a unit
+      and retain valid bounds, connectors, and grid reservations.
 - [x] All four Zone layout strategies try nearby valid placements to keep
       Actor resource bars clear of Actor footprints first and Engagement
       tokens second. The same preference applies to snapped Zone layouts and

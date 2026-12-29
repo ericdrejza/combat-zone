@@ -12,10 +12,13 @@ import { routeEngagementConnectors } from '@core/layout/engagementConnectorRouti
 import { engagementFootprintsAreSeparate } from '@core/layout/engagementFootprintGeometry';
 import { ENGAGEMENT_TOKEN_RADIUS, ENGAGEMENT_MINIMUM_CLEARANCE, ENGAGEMENT_PREFERRED_CLEARANCE } from '@core/layout/engagementGeometryConstants';
 import { refineZoneResourceBarPlacement } from '@core/layout/resourceBarPlacement';
+import { spreadFlexZoneItems } from '@core/layout/flexZoneItemSpacing';
 import { assignGridCells } from './gridCellPacking';
 import { actorAnchorCells, anchorKey, canvasAnchors, pointDistance, pointOrder } from './gridTopology';
-import { footprintFits, nearbyAnchors } from './gridGeometry';
+import { footprintFits, nearbyAnchors, snapToGrid } from './gridGeometry';
 import { resolveGridGeometry } from './gridScale';
+import { settledEngagementsHaveCompleteConnectors } from '@core/layout/engagementPackingConnectors';
+import type { EngagementPackedActor } from '@core/layout/engagementPackingTypes';
 import { polygonCentroid } from './zoneMembership';
 import type { Actor } from '@entities/actor/types';
 import { preferredGridZonePositions } from './preferredGridZonePositions';
@@ -94,15 +97,26 @@ export function packGridZone(state: EncounterState, zoneId: string): { fits: boo
   const grid = resolveGridGeometry(state.grid);
   const cellsFor = (actorId: string, point: LayoutPoint) =>
     actorAnchorCells(state, point, state.actors.byId[actorId].size).map(({ center }) => anchorKey(center));
-  const cellAwarePlacements = refineZoneResourceBarPlacement(state, zoneId, attached, {
+  const cellsAreAvailable = (moving: readonly EngagementPackedActor[], others: readonly EngagementPackedActor[]) => {
+    const occupied = new Set(others.flatMap(other => cellsFor(other.actorId, other.point)));
+    return moving.every(({ actorId, point }) => {
+      const actor = state.actors.byId[actorId];
+      if (!anchorFits(actor, point) || pointDistance(snapToGrid(grid, point, actor.size), point) > 1e-5) return false;
+      const cells = cellsFor(actorId, point);
+      if (!cells.length || cells.some(cell => occupied.has(cell))) return false;
+      cells.forEach(cell => occupied.add(cell));
+      return true;
+    });
+  };
+  const spread = spreadFlexZoneItems(state, zoneId, attached, {
+    snap: ({ actorId }, point) => snapToGrid(grid, point, state.actors.byId[actorId].size),
+    accepts: cellsAreAvailable
+  });
+  const spaced = spread === attached || settledEngagementsHaveCompleteConnectors(state, spread) ? spread : attached;
+  const cellAwarePlacements = refineZoneResourceBarPlacement(state, zoneId, spaced, {
     candidates: ({ actorId, point }) => nearbyAnchors(grid, point, state.actors.byId[actorId].size, 1)
       .sort((a, b) => pointDistance(a, point) - pointDistance(b, point) || pointOrder(a, b)),
-    accepts: ({ actorId, point }, others) => {
-      if (!anchorFits(state.actors.byId[actorId], point)) return false;
-      const occupied = new Set(others.flatMap(other => cellsFor(other.actorId, other.point)));
-      const cells = cellsFor(actorId, point);
-      return cells.length > 0 && cells.every(cell => !occupied.has(cell));
-    }
+    accepts: (actor, others) => cellsAreAvailable([actor], others)
   });
   return { fits, placements: cellAwarePlacements };
 }

@@ -113,6 +113,9 @@ After completing a numbered section (## X.), move the completed section to the e
 - [x] Give loose actors more clearance from Engagements in roomy FLEX Zones
       and retain the existing compact fit in dense Zones.
 
+- [x] Distribute whole Engagements and loose actors across spare FLEX Zone
+      space using Zone vertices and neighboring clearances.
+
 - [x] Prefer keeping Actor resource bars clear of other Actors and then
       Engagement tokens in every automatic Zone strategy, including grid snapping.
 

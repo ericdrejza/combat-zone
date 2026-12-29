@@ -4,6 +4,7 @@ import type {
   EngagementPackedActor,
   EngagementPackingResult
 } from './engagementPacking';
+import type { LayoutPoint } from './types';
 
 /** Audits the complete routed network after every group and actor is placed. */
 export function engagementPackingHasCompleteConnectors(
@@ -29,4 +30,23 @@ export function engagementPackingHasCompleteConnectors(
   });
 
   return routeEngagementConnectorGroups(groups, placements).complete;
+}
+
+/** Rechecks connector paths after translating settled actors and their tokens. */
+export function settledEngagementsHaveCompleteConnectors(
+  encounter: EncounterState,
+  placements: readonly (EngagementPackedActor & { engagementTokenPoint?: LayoutPoint })[]
+): boolean {
+  const byActor = new Map(placements.map(placement => [placement.actorId, placement]));
+  const tokenPoints = Object.fromEntries(encounter.engagements.allIds.flatMap(id => {
+    const engagement = encounter.engagements.byId[id];
+    const token = byActor.get(engagement.participantIds[0])?.engagementTokenPoint;
+    return token ? [[id, token]] : [];
+  }));
+  const ids = Object.keys(tokenPoints);
+  return !ids.length || engagementPackingHasCompleteConnectors(
+    encounter, ids, placements.map(placement => ({
+      ...placement, shape: encounter.actors.byId[placement.actorId].shape
+    })), tokenPoints
+  );
 }
