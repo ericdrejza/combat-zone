@@ -10,9 +10,10 @@ import { useKeyboardEncounterCommit } from '@ui/canvas/useKeyboardEncounterCommi
 import { ToolbarOptionButton, ToolbarOptionGroup } from '../ToolbarOption';
 import { GridSettingsDialog } from './GridSettingsDialog';
 import { useMovementRuleControls } from './useMovementRuleControls';
+import { movementRuleTooltip } from './movementRuleTooltip';
 
 export function GridControls() {
-  const { encounter, toggle, disabled, error } = useMovementRuleControls();
+  const { encounter, toggle, disabled, busy: rulesBusy, readOnly, error } = useMovementRuleControls();
   const aligning = useSelector((state: RootState) => state.interaction.gridCalibrationActive);
   const dispatch = useDispatch(), commit = useKeyboardEncounterCommit();
   const [settingsOpen, setSettingsOpen] = useState(false), [busy, setBusy] = useState(false);
@@ -32,8 +33,8 @@ export function GridControls() {
       <ToolbarOptionButton aria-label="Snap Zone Vertices to Grid" active={rules.snapZoneVertices} aria-pressed={rules.snapZoneVertices} disabled={disabled || busy} onClick={() => void toggle('snapZoneVertices')} type="button"><VectorSquare size={16} /></ToolbarOptionButton>
     </ToolbarOptionGroup>
     <ToolbarOptionGroup aria-label="Grid token rules" role="group">
-      <ToolbarOptionButton aria-label="Overlap" active={rules.allowOverlap} aria-pressed={rules.allowOverlap} disabled={disabled || busy || rules.zoneLocked} onClick={() => void toggle('allowOverlap')} type="button"><Blend size={16} /></ToolbarOptionButton>
-      <ToolbarOptionButton aria-label="Trim" active={rules.trimTokens} aria-pressed={rules.trimTokens} disabled={disabled || busy || !rules.snapToGrid} onClick={() => void toggle('trimTokens')} type="button"><Scissors size={16} /></ToolbarOptionButton>
+      <ToolbarOptionButton aria-label="Actor Overlap" title={movementRuleTooltip('Actor Overlap', { readOnly, busy: busy || rulesBusy, zoneLocked: rules.zoneLocked })} active={rules.allowOverlap} aria-pressed={rules.allowOverlap} disabled={disabled || busy || rules.zoneLocked} onClick={() => void toggle('allowOverlap')} type="button"><Blend size={16} /></ToolbarOptionButton>
+      <ToolbarOptionButton aria-label="Actor Trim" title={movementRuleTooltip('Actor Trim', { readOnly, busy: busy || rulesBusy, needsActorSnapping: !rules.snapToGrid })} active={rules.trimTokens} aria-pressed={rules.trimTokens} disabled={disabled || busy || !rules.snapToGrid} onClick={() => void toggle('trimTokens')} type="button"><Scissors size={16} /></ToolbarOptionButton>
     </ToolbarOptionGroup>
     <ToolbarOptionGroup aria-label="Grid alignment and settings" role="group">
       <ToolbarOptionButton aria-label="Align grid to background" active={aligning} aria-pressed={aligning} aria-expanded={aligning} disabled={disabled || busy} onClick={() => dispatch(aligning ? cancelGridEditing() : startGridCalibration(encounter.grid.type))} type="button"><LayoutGrid size={16} /></ToolbarOptionButton>

@@ -14,6 +14,7 @@ type TouchTooltipProps = {
   children: ReactNode;
   label: string;
   tone?: "default" | "panel";
+  title?: string;
 };
 
 type PendingTouch = {
@@ -33,9 +34,9 @@ type VisibleTooltip = {
 };
 
 /** Marks an element with a tooltip label for delegated touch-hold discovery. */
-export function TouchTooltip({ children, label, tone = "default" }: TouchTooltipProps) {
+export function TouchTooltip({ children, label, tone = "default", title }: TouchTooltipProps) {
   return (
-    <span className="relative inline-flex" data-touch-tooltip-label={label} data-touch-tooltip-tone={tone === "panel" ? tone : undefined}>
+    <span className="relative inline-flex" title={title} data-touch-tooltip-label={label} data-touch-tooltip-tone={tone === "panel" ? tone : undefined}>
       {children}
     </span>
   );

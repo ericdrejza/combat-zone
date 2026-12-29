@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '@tests/ui/renderApp';
 import { createEncounterState } from '@core/encounter/createEncounterState';
@@ -82,6 +82,40 @@ describe('Grid Properties appearance drafts', () => {
     act(() => store.dispatch(startGridCalibration('hex-flat')));
     expect(screen.getByLabelText('Grid type')).toBeDisabled();
     expect(store.getState().interaction.gridAppearancePreview).toBeNull();
+  });
+  it('controls grid visibility and alignment from the properties header', async () => {
+    const initial = setup();
+    const panel = within(screen.getByRole('region', { name: 'Grid properties' }));
+    const header = screen.getByRole('heading', { name: 'Properties', level: 2 }).closest('header');
+    expect(header).not.toBeNull();
+    const actions = within(header!);
+    fireEvent.click(actions.getByRole('button', { name: 'Grid visibility' }));
+    await waitFor(() => expect(store.getState().encounter.present.grid.visible).toBe(!initial.grid.visible));
+    act(() => store.dispatch(undoEncounterChange()));
+    expect(store.getState().encounter.present.grid.visible).toBe(initial.grid.visible);
+    fireEvent.click(actions.getByRole('button', { name: 'Grid alignment' }));
+    expect(store.getState().interaction.gridCalibrationActive).toBe(true);
+    expect(panel.getByRole('switch', { name: 'Actor/ruler snapping' })).toBeDisabled();
+    fireEvent.click(actions.getByRole('button', { name: 'Grid alignment' }));
+    expect(store.getState().interaction.gridCalibrationActive).toBe(false);
+  });
+  it('applies snapping and token rule switches with their existing constraints', async () => {
+    setup();
+    const panel = within(screen.getByRole('region', { name: 'Grid properties' }));
+    expect(panel.getByRole('switch', { name: 'Actor Overlap' })).toBeDisabled();
+    expect(panel.getByRole('switch', { name: 'Actor Overlap' }).parentElement).toHaveAttribute('title', expect.stringContaining('Turn off Zone lock'));
+    expect(panel.getByRole('switch', { name: 'Actor Trim' })).toBeDisabled();
+    expect(panel.getByRole('switch', { name: 'Actor Trim' }).parentElement).toHaveAttribute('title', expect.stringContaining('Turn on actor/ruler snapping'));
+    fireEvent.click(panel.getByRole('switch', { name: 'Actor/ruler snapping' }));
+    await waitFor(() => expect(store.getState().encounter.present.movementRules.snapToGrid).toBe(true));
+    fireEvent.click(panel.getByRole('switch', { name: 'Actor Trim' }));
+    await waitFor(() => expect(store.getState().encounter.present.movementRules.trimTokens).toBe(true));
+    fireEvent.click(panel.getByRole('switch', { name: 'Actor/ruler snapping' }));
+    await waitFor(() => expect(store.getState().encounter.present.movementRules).toMatchObject({ snapToGrid: false, trimTokens: false }));
+    act(() => store.dispatch(undoEncounterChange()));
+    expect(store.getState().encounter.present.movementRules).toMatchObject({ snapToGrid: true, trimTokens: true });
+    fireEvent.click(panel.getByRole('switch', { name: 'Zone snapping' }));
+    await waitFor(() => expect(store.getState().encounter.present.movementRules.snapZoneVertices).toBe(true));
   });
   it('enforces the writer boundary for preview and commit', async () => {
     const initial = setup();

@@ -17,7 +17,9 @@ describe('independent Zone/Grid toolbar rules', () => {
     const snapping = within(screen.getByRole('group', { name: 'Grid visibility and snapping' }));
     expect(snapping.getByRole('button', { name: 'Snap Actors and Rulers to Grid' })).toHaveAttribute('title', 'Snap Actors and Rulers to Grid');
     expect(snapping.getByRole('button', { name: 'Snap Zone Vertices to Grid' })).toHaveAttribute('title', 'Snap Zone Vertices to Grid');
-    expect(screen.getByRole('button', { name: 'Overlap' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Actor Overlap' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Actor Overlap' }).parentElement).toHaveAttribute('title', expect.stringContaining('Turn off Zone lock'));
+    expect(screen.getByRole('button', { name: 'Actor Trim' }).parentElement).toHaveAttribute('title', expect.stringContaining('Turn on actor/ruler snapping'));
     fireEvent.click(screen.getByRole('button', { name: 'Background' }));
     expect(screen.queryByRole('button', { name: 'Grid settings' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edge' })).toBeInTheDocument();

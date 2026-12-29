@@ -1,6 +1,7 @@
 import { SettingsRow } from "./SettingsLayout";
 import { type ReactNode, useId } from "react";
 import { motion } from "motion/react";
+import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
 
 export function PreferenceSwitch({
   ariaLabel,
@@ -25,18 +26,14 @@ export function PreferenceSwitch({
 }) {
   const controlId = useId();
   const helpId = `${controlId}-help`;
-  return (
-    <SettingsRow controlId={controlId} label={label} descriptionId={helpId} description={description} compact={compact} inline alignment="center">
-      <div className={`flex items-center gap-3 ${secondaryControl ? "w-full justify-between" : "justify-end"}`}>
-      {secondaryControl}
-      <button
+  const switchButton = <button
         id={controlId}
         disabled={disabled}
         title={title}
         aria-describedby={description ? helpId : undefined}
         aria-checked={checked}
         aria-label={ariaLabel ?? label}
-        className={`disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:ring-2 enabled:hover:ring-canvas-muted focus-visible:ring-2 focus-visible:ring-canvas-ink relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
+        className={`${title ? "disabled:pointer-events-none" : ""} disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:ring-2 enabled:hover:ring-canvas-muted focus-visible:ring-2 focus-visible:ring-canvas-ink relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
           checked
             ? "border-canvas-ink bg-canvas-ink"
             : "border-canvas-line bg-canvas"
@@ -54,7 +51,12 @@ export function PreferenceSwitch({
           initial={false}
           transition={{ duration: 0.18, ease: "easeOut" }}
         />
-      </button>
+      </button>;
+  return (
+    <SettingsRow controlId={controlId} label={label} descriptionId={helpId} description={description} compact={compact} inline alignment="center">
+      <div className={`flex items-center gap-3 ${secondaryControl ? "w-full justify-between" : "justify-end"}`}>
+      {secondaryControl}
+      {title ? <TouchTooltip label={title} title={title}>{switchButton}</TouchTooltip> : switchButton}
       </div>
     </SettingsRow>
   );

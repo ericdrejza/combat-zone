@@ -25,5 +25,5 @@ export function useMovementRuleControls() {
       if (!await commit('movement.updateRules', { rule: key, enabled: !encounter.movementRules[key] }, state => state !== encounter ? state : changeMovementRules(assigned, { [key]: !state.movementRules[key] }, points))) setError('The rule could not be applied. Check geometry and validation messages.');
     } finally { setBusy(false); }
   }
-  return { encounter, toggle, disabled: busy || readOnly, error };
+  return { encounter, toggle, disabled: busy || readOnly, busy, readOnly, error };
 }

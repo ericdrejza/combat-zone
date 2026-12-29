@@ -50,6 +50,7 @@ import { ZonelessVisibilityButton } from "./panels/zoneless_actors/ZonelessVisib
 import { useZonelessActorReveal } from "./panels/zoneless_actors/zonelessActorReveal";
 import { ActorPropertiesHeaderActions } from "./panels/ActorPropertiesPanel";
 import { ZonePropertiesHeaderActions } from "./panels/ZonePropertiesPanel";
+import { GridPropertiesHeaderActions } from "./panels/GridPropertiesHeaderActions";
 import { Toolbar } from "./toolbar/Toolbar";
 import type { RootState } from "@store/store";
 import { commitEncounterChange } from "@store/encounterSlice";
@@ -483,7 +484,7 @@ function AppContent() {
     }
 
     if (panel.id === "properties") {
-      return <><ActorPropertiesHeaderActions /><ZonePropertiesHeaderActions /></>;
+      return <><ActorPropertiesHeaderActions /><ZonePropertiesHeaderActions /><GridPropertiesHeaderActions /></>;
     }
 
     if (panel.id === "log") {
