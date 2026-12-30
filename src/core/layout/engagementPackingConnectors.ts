@@ -6,13 +6,12 @@ import type {
 } from './engagementPacking';
 import type { LayoutPoint } from './types';
 
-/** Audits the complete routed network after every group and actor is placed. */
-export function engagementPackingHasCompleteConnectors(
+function getEngagementPackingRouting(
   encounter: EncounterState,
   engagementIds: readonly string[],
   placements: readonly EngagementPackedActor[],
   tokenPoints: EngagementPackingResult['tokenPoints']
-): boolean {
+) {
   const placementByActorId = new Map(
     placements.map((placement) => [placement.actorId, placement])
   );
@@ -29,14 +28,24 @@ export function engagementPackingHasCompleteConnectors(
       : [];
   });
 
-  return routeEngagementConnectorGroups(groups, placements).complete;
+  return routeEngagementConnectorGroups(groups, placements);
 }
 
-/** Rechecks connector paths after translating settled actors and their tokens. */
-export function settledEngagementsHaveCompleteConnectors(
+/** Audits the complete routed network after every group and actor is placed. */
+export function engagementPackingHasCompleteConnectors(
+  encounter: EncounterState,
+  engagementIds: readonly string[],
+  placements: readonly EngagementPackedActor[],
+  tokenPoints: EngagementPackingResult['tokenPoints']
+): boolean {
+  return getEngagementPackingRouting(encounter, engagementIds, placements, tokenPoints).complete;
+}
+
+/** Reuses the rendering routes to score or validate a settled layout. */
+export function getSettledEngagementRouting(
   encounter: EncounterState,
   placements: readonly (EngagementPackedActor & { engagementTokenPoint?: LayoutPoint })[]
-): boolean {
+): ReturnType<typeof routeEngagementConnectorGroups> {
   const byActor = new Map(placements.map(placement => [placement.actorId, placement]));
   const tokenPoints = Object.fromEntries(encounter.engagements.allIds.flatMap(id => {
     const engagement = encounter.engagements.byId[id];
@@ -44,9 +53,16 @@ export function settledEngagementsHaveCompleteConnectors(
     return token ? [[id, token]] : [];
   }));
   const ids = Object.keys(tokenPoints);
-  return !ids.length || engagementPackingHasCompleteConnectors(
+  return ids.length ? getEngagementPackingRouting(
     encounter, ids, placements.map(placement => ({
       ...placement, shape: encounter.actors.byId[placement.actorId].shape
     })), tokenPoints
-  );
+  ) : { complete: true, connectorsByEngagementId: {} };
+}
+
+export function settledEngagementsHaveCompleteConnectors(
+  encounter: EncounterState,
+  placements: Parameters<typeof getSettledEngagementRouting>[1]
+): boolean {
+  return getSettledEngagementRouting(encounter, placements).complete;
 }

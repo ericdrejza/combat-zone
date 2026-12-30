@@ -1,3 +1,4 @@
+import { getGridZonePackings, storeGridZonePackings } from '@core/movement/gridZonePackingCache';
 import { MVP_VALIDATORS } from './validators';
 import { prepareValidatedEncounterChange } from './validatedEncounterChange';
 import type {
@@ -17,12 +18,15 @@ workerScope.addEventListener('message', (event) => {
   const request = event.data;
 
   if (request.type === 'prepare-change') {
+    if (request.previousGridPackings) storeGridZonePackings(request.currentEncounter, request.previousGridPackings);
+    const prepared = prepareValidatedEncounterChange({
+      action: request.action,
+      currentEncounter: request.currentEncounter,
+      nextEncounter: request.nextEncounter
+    });
     workerScope.postMessage({
-      prepared: prepareValidatedEncounterChange({
-        action: request.action,
-        currentEncounter: request.currentEncounter,
-        nextEncounter: request.nextEncounter
-      }),
+      prepared,
+      gridPackings: getGridZonePackings(prepared.nextEncounter),
       requestId: request.requestId,
       type: 'change-prepared'
     });

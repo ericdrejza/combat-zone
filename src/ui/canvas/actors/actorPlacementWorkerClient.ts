@@ -1,3 +1,4 @@
+import { getGridZonePackings, storeGridZonePackings } from '@core/movement/gridZonePackingCache';
 import type { EncounterState } from '@core/encounter/types';
 import type { LayoutComputationStrategy } from '@core/layout/types';
 import type { PolygonNestingSettings } from '@core/layout/nesting_ts';
@@ -20,6 +21,7 @@ import {
   getComputationResource,
   setComputationResource
 } from '@core/computationResource';
+import { POLYGON_LAYOUT_SETTINGS } from '@core/layout/polygonFlexLayout';
 import { FLEX_ZONE_EDGE_GAP } from './actorFlexLayout';
 import type {
   ActorPlacementWorkerRequest,
@@ -29,7 +31,8 @@ import type {
 const MAX_PROACTIVE_PLANS = 128;
 const proactivePlans = new Map<string, ActorPlacementGeometry[]>();
 const listeners = new Set<() => void>();
-const pendingRequests = new Set<string>();
+const pendingRequests = new Map<string, { requestId: number; isolateFallback: boolean; snapshots: Set<EncounterState> }>();
+let workerUnavailable = false;
 let worker: Worker | undefined;
 let nextRequestId = 1;
 let latestRequestId = 0;
@@ -58,13 +61,23 @@ function setProactivePlan(
 }
 
 function handleWorkerResponse(response: ActorPlacementWorkerResponse): void {
+  const pending = pendingRequests.get(response.cacheKey);
+  if (response.phase === 'geometry' && pending?.requestId !== response.requestId) return;
+  const isolateFallback = pending?.isolateFallback;
+  if (response.phase === 'geometry' && response.gridPackings) {
+    for (const snapshot of pending?.snapshots ?? []) {
+      // The snapshot may have acquired a prepared layout while the worker ran.
+      const known = getGridZonePackings(snapshot);
+      storeGridZonePackings(snapshot, Object.fromEntries(Object.entries(response.gridPackings).filter(([id]) => !known?.[id])));
+    }
+  }
   // Older snapshots remain usable by exact key, but cannot replace the latest
   // fallback geometry or publish proactive plans for an obsolete request.
   if (response.requestId < latestRequestId) {
-    pendingRequests.delete(response.cacheKey);
     // Exact snapshot consumers may still be waiting for this geometry. Retain
     // it by key without replacing the canvas's latest fallback snapshot.
     if (response.phase === 'geometry') {
+      pendingRequests.delete(response.cacheKey);
       cacheActorPlacementGeometry(response.cacheKey, response.geometry, false);
       notifyListeners();
     }
@@ -74,7 +87,7 @@ function handleWorkerResponse(response: ActorPlacementWorkerResponse): void {
   if (response.phase === 'geometry') {
     setComputationResource(response.computationResource ?? 'CPU');
     pendingRequests.delete(response.cacheKey);
-    cacheActorPlacementGeometry(response.cacheKey, response.geometry);
+    cacheActorPlacementGeometry(response.cacheKey, response.geometry, !isolateFallback);
     notifyListeners();
     return;
   }
@@ -89,12 +102,24 @@ function handleWorkerResponse(response: ActorPlacementWorkerResponse): void {
 }
 
 function getWorker(): Worker | undefined {
-  if (worker || typeof Worker === 'undefined') {
+  if (worker || !hasActorPlacementWorker()) {
     return worker;
   }
 
-  worker = new Worker(new URL('./actorPlacement.worker.ts', import.meta.url), {
-    type: 'module'
+  try {
+    worker = new Worker(new URL('./actorPlacement.worker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    workerUnavailable = true;
+    return undefined;
+  }
+  worker.addEventListener('error', () => {
+    worker?.terminate();
+    worker = undefined;
+    workerUnavailable = true;
+    const snapshots = [...pendingRequests.values()].flatMap(request => [...request.snapshots]);
+    pendingRequests.clear();
+    for (const snapshot of snapshots) requestActorPlacementComputation(snapshot, POLYGON_LAYOUT_SETTINGS);
+    notifyListeners();
   });
   worker.addEventListener(
     'message',
@@ -109,7 +134,7 @@ function getWorker(): Worker | undefined {
 }
 
 export function hasActorPlacementWorker(): boolean {
-  return typeof Worker !== 'undefined';
+  return typeof Worker !== 'undefined' && !workerUnavailable;
 }
 
 /** Subscribes the canvas so it can render when an off-thread result arrives. */
@@ -128,7 +153,8 @@ export function requestActorPlacementComputation(
     authoritativeZoneIds?: readonly string[];
     computationStrategy?: LayoutComputationStrategy;
     forceProactive?: boolean;
-    knownGeometry?: ActorPlacementGeometry[];
+    knownGeometry?: ActorPlacementGeometry[]
+    isolateFallback?: boolean;
   } = {}
 ): void {
   const computationStrategy = options.computationStrategy ?? 'LAZY';
@@ -141,11 +167,14 @@ export function requestActorPlacementComputation(
     FLEX_ZONE_EDGE_GAP
   );
 
-  if (pendingRequests.has(cacheKey)) {
+  const pending = pendingRequests.get(cacheKey);
+  if (pending) {
+    pending.snapshots.add(encounter);
     return;
   }
 
-  if (getCachedActorPlacementGeometry(cacheKey) && !options.forceProactive) {
+  const snapped = encounter.movementRules.zoneLocked && encounter.movementRules.snapToGrid;
+  if (!snapped && getCachedActorPlacementGeometry(cacheKey) && !options.forceProactive) {
     return;
   }
 
@@ -158,7 +187,7 @@ export function requestActorPlacementComputation(
       ...(options.knownGeometry ?? []),
       ...calculateActorPlacementGeometry(encounter, authoritativeZoneIds)
     ];
-    cacheActorPlacementGeometry(cacheKey, fallbackGeometry);
+    cacheActorPlacementGeometry(cacheKey, fallbackGeometry, !options.isolateFallback);
     notifyListeners();
     return;
   }
@@ -174,7 +203,11 @@ export function requestActorPlacementComputation(
   };
   nextRequestId += 1;
   latestRequestId = request.requestId;
-  pendingRequests.add(cacheKey);
+  pendingRequests.set(cacheKey, {
+    requestId: request.requestId,
+    isolateFallback: options.isolateFallback ?? false,
+    snapshots: new Set([encounter])
+  });
   placementWorker.postMessage(request);
 }
 

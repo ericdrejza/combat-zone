@@ -1,4 +1,5 @@
 import { namePreviewReducers, type NamePreview } from './namePreviewState';
+import { reconcileZoneLayoutBlocks, type ZoneLayoutBlocks, type ZoneLayoutChoice } from './zoneLayoutBlocks';
 import { commitEncounterChange, loadEncounterState, resetEncounterState } from '@store/encounterSlice';
 import { getInitiativeEntry } from '@core/encounter/initiativeEntries';
 import { rulerReducers } from './rulerState';
@@ -122,6 +123,7 @@ export type InteractionState = {
   zoneOpacityPreview: ZoneOpacityPreview | null;
   zoneColorPreview: ZoneColorPreview | null;
   zonePaintBrush: ZonePaintBrushState | null;
+  blockedZoneLayouts: ZoneLayoutBlocks;
   cellTracerActive: boolean;
   zoneShapeMode: ZoneShape;
 };
@@ -173,6 +175,7 @@ const initialState: InteractionState = {
   zoneOpacityPreview: null,
   zoneColorPreview: null,
   zonePaintBrush: null,
+  blockedZoneLayouts: {},
   cellTracerActive: false,
   zoneShapeMode: 'rectangle'
 };
@@ -464,6 +467,13 @@ export const interactionSlice = createSlice({
     },
     reconcileInteractionReferences(state, { payload }: PayloadAction<EncounterState>) {
       reconcileReferences(state, payload);
+      reconcileZoneLayoutBlocks(state.blockedZoneLayouts, payload);
+    },
+    recordBlockedZoneLayout(state, { payload }: PayloadAction<{ zoneId: string; inputs: string; choice: ZoneLayoutChoice }>) {
+      const { zoneId, inputs, choice } = payload;
+      const block = state.blockedZoneLayouts[zoneId];
+      if (block?.inputs !== inputs) state.blockedZoneLayouts[zoneId] = { inputs, choices: [choice] };
+      else if (!block.choices.includes(choice)) block.choices.push(choice);
     },
     setEntityFind(state, { payload }: PayloadAction<InteractionState["entityFind"]>) {
       state.entityFind = payload;
@@ -480,16 +490,18 @@ export const interactionSlice = createSlice({
   },
   extraReducers: builder => {
     builder.addCase(commitEncounterChange, (state, { payload }) => {
+      reconcileZoneLayoutBlocks(state.blockedZoneLayouts, payload.nextEncounter);
       if (state.initiativeEntrySelectionId && !getInitiativeEntry(payload.nextEncounter, state.initiativeEntrySelectionId)) {
         state.initiativeEntrySelectionId = null;
       }
     });
-    builder.addCase(loadEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; state.actorLocate = null; state.entityFind = null; });
-    builder.addCase(resetEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; state.actorLocate = null; state.entityFind = null; });
+    builder.addCase(loadEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; state.actorLocate = null; state.entityFind = null; state.blockedZoneLayouts = {}; });
+    builder.addCase(resetEncounterState, state => { state.namePreview = null; state.audioPaintBrush = null; state.initiativeEntrySelectionId = null; state.actorLocate = null; state.entityFind = null; state.blockedZoneLayouts = {}; });
   }
 });
 
 export const {
+  recordBlockedZoneLayout,
   setEntityFind, setEntityFindPreview, setActorLocate, setNamePreview, clearNamePreview,
   setRulerPropertiesTarget, setRulerAppearancePreview, patchEditingRuler, setRulerOptions, setRulerDraft, startRulerDraft, setEditingRuler, updateRulerPoint, removeRulerPoint,
   reconcileInteractionReferences,

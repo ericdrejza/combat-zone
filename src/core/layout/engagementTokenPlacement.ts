@@ -126,3 +126,59 @@ export function getEngagementTokenCandidates(
   }
   return candidates.length > 0 ? candidates : [centroid];
 }
+
+function triangleCenter(a: LayoutPoint, b: LayoutPoint, c: LayoutPoint): LayoutPoint | undefined {
+  const bx = b.x - a.x, by = b.y - a.y;
+  const cx = c.x - a.x, cy = c.y - a.y;
+  const determinant = 2 * (bx * cy - by * cx);
+  if (Math.abs(determinant) < 1e-5) return undefined;
+  const bLength = bx ** 2 + by ** 2, cLength = cx ** 2 + cy ** 2;
+  return {
+    x: a.x + (cy * bLength - by * cLength) / determinant,
+    y: a.y + (bx * cLength - cx * bLength) / determinant
+  };
+}
+
+function nearbyTokenPoints(center: LayoutPoint, radii: readonly number[]): LayoutPoint[] {
+  return radii.flatMap(radius => Array.from({ length: 8 }, (_, index) => {
+    const angle = index * Math.PI / 4;
+    return { x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) };
+  }));
+}
+
+/** Include mathematically balanced positions before sampling less symmetric alternatives. */
+export function getFlexEngagementTokenCandidates(
+  participants: readonly TokenParticipant[], polygon: readonly LayoutPoint[], original: LayoutPoint
+): LayoutPoint[] {
+  const defaults = getEngagementTokenCandidates(participants, polygon, false);
+  if (participants.length === 3) {
+    const [a, b, c] = participants;
+    const center = triangleCenter(a.point, b.point, c.point);
+    if (!center) return defaults;
+    // The circumcenter gives exact balance. Sample nearby to retain most of
+    // that balance when the center clips a footprint or a boundary.
+    return [center, ...nearbyTokenPoints(center, [2, 6, 12, 18]), ...defaults];
+  }
+  if (participants.length > 3) return [...nearbyTokenPoints(original, [2, 6, 12]), ...defaults];
+  if (participants.length !== 2) return defaults;
+  const [a, b] = participants;
+  const midpoint = centerOf([a.point, b.point]);
+  const dx = b.point.x - a.point.x, dy = b.point.y - a.point.y;
+  const separation = Math.hypot(dx, dy);
+  if (!separation) return defaults;
+  const normal = { x: -dy / separation, y: dx / separation };
+  const projected = (original.x - midpoint.x) * normal.x + (original.y - midpoint.y) * normal.y;
+  const height = (gap: number) => {
+    const distance = Math.max(a.radius, b.radius) + ENGAGEMENT_TOKEN_RADIUS + gap;
+    return Math.sqrt(Math.max(0, distance ** 2 - (separation / 2) ** 2));
+  };
+  const closest = height(ENGAGEMENT_MINIMUM_CLEARANCE);
+  const preferred = height(ENGAGEMENT_PREFERRED_CLEARANCE);
+  const heights = [...new Set([
+    closest, closest + 1, preferred, preferred + 4, preferred + 8, preferred + 16, preferred + 24, preferred + 32
+  ])];
+  const offsets = [0, projected, ...heights.flatMap(value => [value, -value])];
+  return [...offsets.map(offset => ({
+    x: midpoint.x + offset * normal.x, y: midpoint.y + offset * normal.y
+  })), ...defaults];
+}

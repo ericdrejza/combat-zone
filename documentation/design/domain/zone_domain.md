@@ -50,6 +50,8 @@
 
 - All actor layout strategies use deterministic polygon-footprint packing for rectangle, circle, hexagon, and user-drawn zones. Actor footprints prefer 16 canvas units of separation and retain at least 4 canvas units across FLEX, SEQUENTIAL, SPLIT_FLEX, and SPLIT_SEQUENTIAL; layouts use the preferred gap when space permits.
 
+- If placement validation rejects a Zone Properties layout strategy or split orientation because the contents cannot fit, disable that choice for the Zone and explain why on hover or touch hold. Re-enable it when the Zone's packing or resizing inputs change, including actor footprints or membership, Engagements, the Zone outline, and automatic resizing. Cosmetic edits and selection changes keep the denial in place. Denials are session state outside encounter history.
+
 - FLEX (default)
 - - Actors are rendered evenly spread out as symmetrically as possible around the zone - Spare room is distributed around actors in two dimensions, keeping actors away from zone borders when the available space does not require compact packing
 - SEQUENTIAL

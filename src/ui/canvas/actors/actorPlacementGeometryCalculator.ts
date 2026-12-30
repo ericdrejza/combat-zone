@@ -20,6 +20,7 @@ import type { Engagement } from '@entities/engagement/types';
 import { getPolygonBounds, isPointInPolygon } from '../zones/zoneGeometry';
 import { orderActorsForEngagementPacking } from '@core/layout/engagementPackingOrder';
 import { spreadFlexZoneItems } from '@core/layout/flexZoneItemSpacing';
+import { refineFlexEngagementTokens } from '@core/layout/refineFlexEngagementTokens';
 import { refineZoneResourceBarPlacement } from '@core/layout/resourceBarPlacement';
 import { settledEngagementsHaveCompleteConnectors } from '@core/layout/engagementPackingConnectors';
 import { attachEngagementPlacementGeometry } from './actorEngagementPlacementGeometry';
@@ -105,7 +106,8 @@ export function calculateActorPlacementGeometry(
   let refined = false;
   const next = [...byZone].flatMap(([zoneId, group]) => {
     const spread = spreadFlexZoneItems(encounter, zoneId, group);
-    const result = refineZoneResourceBarPlacement(encounter, zoneId, spread);
+    const tokens = refineFlexEngagementTokens(encounter, zoneId, spread);
+    const result = refineZoneResourceBarPlacement(encounter, zoneId, tokens);
     refined ||= result !== group;
     return result;
   });

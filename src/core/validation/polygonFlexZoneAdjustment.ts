@@ -150,11 +150,18 @@ export function findPolygonFlexZoneFit(
   if (encounter.movementRules.snapToGrid) actors = actors.map(actor => ({ ...actor, radius: Math.min(actor.radius, 12) }));
   const isPolygonAllowed = (candidate: LayoutPoint[]) =>
     canExpandWithoutZoneOverlap(encounter, zoneId, candidate);
-  const isAdditionalLayoutFit = (candidate: LayoutPoint[]) =>
-    encounter.movementRules.snapToGrid
-      ? packGridZone({ ...encounter, zones: { ...encounter.zones, byId: { ...encounter.zones.byId, [zoneId]: { ...encounter.zones.byId[zoneId], polygon: snapZonePolygon(encounter, { ...encounter.zones.byId[zoneId], polygon: candidate }) } } } }, zoneId).fits
-      : engagementLayoutFitsPolygon(encounter, zoneId, actors, candidate);
   const orientedZone = encounter.zones.byId[zoneId];
+  const isAdditionalLayoutFit = (candidate: LayoutPoint[]) => {
+    if (!encounter.movementRules.snapToGrid) return engagementLayoutFitsPolygon(encounter, zoneId, actors, candidate);
+    const snapped = snapZonePolygon(encounter, { ...orientedZone, polygon: candidate });
+    const unchanged = snapped.length === orientedZone.polygon.length && snapped.every((point, index) =>
+      point.x === orientedZone.polygon[index].x && point.y === orientedZone.polygon[index].y);
+    if (unchanged) return packGridZone(encounter, zoneId).fits;
+    return packGridZone({
+      ...encounter,
+      zones: { ...encounter.zones, byId: { ...encounter.zones.byId, [zoneId]: { ...orientedZone, polygon: snapped } } }
+    }, zoneId).fits;
+  };
   if (orientedZone?.rotation && !encounter.movementRules.snapToGrid &&
     packOrientedZoneActors({ polygon, actors, layoutStrategy: orientedZone.layoutStrategy,
       layoutOrientation: orientedZone.layoutOrientation }, orientedZone.rotation).fits && isPolygonAllowed(polygon) && isAdditionalLayoutFit(polygon)) {

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { POLYGON_LAYOUT_SETTINGS } from "@core/layout/polygonFlexLayout";
 import type { RootState } from "@store/store";
 import {
   ACTOR_LAYOUT_COMPUTATION_STRATEGY,
-  getActorRenderPlacements
+  getActorRenderPlacements,
+  type ActorRenderPlacement
 } from "./actorCanvasLayout";
 import { calculateNonSplitZonePlacementGeometry } from "./actorNonSplitLayout";
 import { scheduleProactiveActorPlacementComputations } from "./proactiveActorPlacementCache";
@@ -22,7 +23,7 @@ export function useActorRenderPlacements(
 
   useEffect(() => subscribeToActorPlacementWorker(refreshPlacements), [refreshPlacements]);
   useEffect(() => {
-    if (encounter.movementRules.zoneLocked && ACTOR_LAYOUT_COMPUTATION_STRATEGY === "PROACTIVE") {
+    if (encounter.movementRules.zoneLocked && !encounter.movementRules.snapToGrid && ACTOR_LAYOUT_COMPUTATION_STRATEGY === "PROACTIVE") {
       scheduleProactiveActorPlacementComputations(
         encounter,
         POLYGON_LAYOUT_SETTINGS,
@@ -31,10 +32,13 @@ export function useActorRenderPlacements(
     }
   }, [encounter]);
 
+  const previous = useRef<{ id: string; placements: ActorRenderPlacement[] }>();
   const placements = useMemo(
-    () => getActorRenderPlacements(encounter, ACTOR_LAYOUT_COMPUTATION_STRATEGY),
+    () => getActorRenderPlacements(encounter, ACTOR_LAYOUT_COMPUTATION_STRATEGY,
+      previous.current?.id === encounter.id ? previous.current.placements : []),
     [encounter, placementRevision]
   );
+  useEffect(() => { previous.current = { id: encounter.id, placements }; }, [encounter.id, placements]);
 
   return { placements, refreshPlacements };
 }

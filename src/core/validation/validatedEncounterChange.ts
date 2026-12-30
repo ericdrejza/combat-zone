@@ -1,3 +1,5 @@
+import { inheritGridZonePackings } from '@core/movement/gridZonePackingCache';
+import { reuseGridFlexPackings } from '@core/movement/repairGridFlexPacking';
 import { reconcileZoneVertices } from '@core/movement/zoneVertexSnapping';
 import { isSpatial } from '@core/movement/movementStrategies';
 import { resizeSpatialActors } from '@core/movement/actorResizePivot';
@@ -53,6 +55,7 @@ export function prepareValidatedEncounterChange({
     payload: action.payload
   };
   if (isActorFootprintChange(action)) nextEncounter = resizeSpatialActors(nextEncounter, currentEncounter);
+  if (!validators) reuseGridFlexPackings(currentEncounter, nextEncounter);
   const adjustment = isSpatial(nextEncounter) ? { nextEncounter, resizedZoneIds: [] } : adjustPolygonFlexZonesToFit(
     validationAction,
     currentEncounter,
@@ -76,6 +79,7 @@ export function prepareValidatedEncounterChange({
   const effectiveNextEncounter = reconcileZoneVertices(shouldAutoResize || requiresConfirmation
     ? adjustment.nextEncounter
     : nextEncounter);
+  inheritGridZonePackings(nextEncounter, effectiveNextEncounter);
   const validationResult = runValidationPipelineSync({
     state: currentEncounter,
     nextState: effectiveNextEncounter,
@@ -90,17 +94,19 @@ export function prepareValidatedEncounterChange({
     }
   };
 
+  const validatedEncounter = {
+    ...effectiveNextEncounter,
+    validationState: {
+      ...effectiveNextEncounter.validationState,
+      mode: currentEncounter.validationState.mode,
+      messages: validationResult.messages
+    }
+  };
+  inheritGridZonePackings(effectiveNextEncounter, validatedEncounter);
   return {
     blocked: validationResult.blocked || requiresConfirmation,
     action: actionWithValidation,
-    nextEncounter: {
-      ...effectiveNextEncounter,
-      validationState: {
-        ...effectiveNextEncounter.validationState,
-        mode: currentEncounter.validationState.mode,
-        messages: validationResult.messages
-      }
-    },
+    nextEncounter: validatedEncounter,
     requiresConfirmation,
     validationResult
   };
@@ -132,6 +138,7 @@ export async function prepareValidatedEncounterChangeAsync({
     payload: action.payload
   };
   if (isActorFootprintChange(action)) nextEncounter = resizeSpatialActors(nextEncounter, currentEncounter);
+  if (!validators) reuseGridFlexPackings(currentEncounter, nextEncounter);
   const adjustment = isSpatial(nextEncounter) ? { nextEncounter, resizedZoneIds: [] } : adjustPolygonFlexZonesToFit(
     validationAction,
     currentEncounter,
@@ -155,6 +162,7 @@ export async function prepareValidatedEncounterChangeAsync({
   const effectiveNextEncounter = reconcileZoneVertices(shouldAutoResize || requiresConfirmation
     ? adjustment.nextEncounter
     : nextEncounter);
+  inheritGridZonePackings(nextEncounter, effectiveNextEncounter);
   const validationResult = await runValidationPipeline({
     state: currentEncounter,
     nextState: effectiveNextEncounter,
@@ -169,17 +177,19 @@ export async function prepareValidatedEncounterChangeAsync({
     }
   };
 
+  const validatedEncounter = {
+    ...effectiveNextEncounter,
+    validationState: {
+      ...effectiveNextEncounter.validationState,
+      mode: currentEncounter.validationState.mode,
+      messages: validationResult.messages
+    }
+  };
+  inheritGridZonePackings(effectiveNextEncounter, validatedEncounter);
   return {
     blocked: validationResult.blocked || requiresConfirmation,
     action: actionWithValidation,
-    nextEncounter: {
-      ...effectiveNextEncounter,
-      validationState: {
-        ...effectiveNextEncounter.validationState,
-        mode: currentEncounter.validationState.mode,
-        messages: validationResult.messages
-      }
-    },
+    nextEncounter: validatedEncounter,
     requiresConfirmation,
     validationResult
   };

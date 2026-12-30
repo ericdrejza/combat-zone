@@ -1,12 +1,15 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createEncounterState } from '@core/encounter/createEncounterState';
-import { createZone } from '@entities/zone/zoneMutations';
+import { createActor } from '@entities/actor/actorMutations';
+import { createEncounterActionRecord } from '@core/history/createEncounterActionRecord';
+import { prepareValidatedEncounterChangeForRuntime } from '@core/validation/runtimeEncounterChange';
+import { createZone, updateZonePolygon } from '@entities/zone/zoneMutations';
 import { translateSnappedZone, zoneSnappingValid } from '@core/movement/zoneVertexSnapping';
 import { gridToWorld } from '@core/movement/gridGeometry';
 import { resolveGridGeometry } from '@core/movement/gridScale';
 import { setActiveTool } from '@interaction/interactionState';
 import { store } from '@store/store';
-import { loadEncounterState, undoEncounterChange, redoEncounterChange } from '@store/encounterSlice';
+import { commitEncounterChange, loadEncounterState, undoEncounterChange, redoEncounterChange } from '@store/encounterSlice';
 import { getCanvas, mockCanvasBounds, renderApp } from '@tests/ui/renderApp';
 import { handleZoneMouseUp } from '@ui/canvas/handlers/zoneMouseUp';
 import type { MouseUpHandlerInput } from '@ui/canvas/handlers/mouseUpTypes';
@@ -14,10 +17,11 @@ import type { MouseUpHandlerInput } from '@ui/canvas/handlers/mouseUpTypes';
 it('commits one rigid snapped Zone movement and restores it through history', async () => {
   renderApp();
   let state = createEncounterState({ id: 'rigid', name: 'Rigid' });
-  state.movementRules.snapZoneVertices = true;
+  state.movementRules = { ...state.movementRules, snapToGrid: true, snapZoneVertices: true };
   state = createZone(state, { id: 'z', name: 'Snapped', shape: 'polygon', polygon: [
     { x: 64, y: 64 }, { x: 192, y: 64 }, { x: 192, y: 128 }, { x: 128, y: 192 }, { x: 64, y: 128 }
   ] });
+  state = createActor(state, { id: 'a', currentZoneId: 'z', size: 'small' });
   act(() => { store.dispatch(loadEncounterState(state)); store.dispatch(setActiveTool('zone')); });
   const canvas = getCanvas(); mockCanvasBounds(canvas);
   fireEvent.mouseDown(screen.getByLabelText('Snapped'), { button: 0, clientX: 96, clientY: 96 });
@@ -74,4 +78,26 @@ it('does not add history when a small snapped drag returns to the original latti
   await act(async () => {});
   expect(store.getState().encounter.present).toEqual(state);
   expect(store.getState().encounter.past).toHaveLength(0);
+});
+
+it('rejects a direct Zone move if it replaces a validated polygon with an unsnapped one', async () => {
+  renderApp();
+  let state = createEncounterState({ id: 'proof', name: 'Proof' });
+  state.movementRules = { ...state.movementRules, snapToGrid: true, snapZoneVertices: true };
+  state = createZone(state, { id: 'z', polygon: [
+    { x: 64, y: 64 }, { x: 256, y: 64 }, { x: 256, y: 256 }, { x: 64, y: 256 }
+  ] });
+  act(() => store.dispatch(loadEncounterState(state)));
+  const polygon = translateSnappedZone(state, state.zones.byId.z, { x: 64, y: 0 });
+  const prepared = await prepareValidatedEncounterChangeForRuntime({
+    currentEncounter: state, nextEncounter: updateZonePolygon(state, 'z', polygon),
+    action: createEncounterActionRecord('zone.move', { polygon, zoneId: 'z' })
+  });
+  expect(prepared.blocked).toBe(false);
+  const unsnapped = polygon.map(point => ({ ...point, x: point.x + 1 }));
+  const changed = updateZonePolygon(prepared.nextEncounter, 'z', unsnapped);
+  act(() => store.dispatch(commitEncounterChange({ nextEncounter: changed, action: prepared.action })));
+  expect(store.getState().encounter.present).toBe(state);
+  act(() => store.dispatch(commitEncounterChange({ nextEncounter: prepared.nextEncounter, action: prepared.action })));
+  expect(store.getState().encounter.present.zones.byId.z.polygon).toEqual(polygon);
 });

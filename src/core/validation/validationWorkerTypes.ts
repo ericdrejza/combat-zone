@@ -1,3 +1,4 @@
+import type { GridZonePackings } from '@core/movement/gridZonePackingCache';
 import type { ComputationResource } from '@core/computationResource';
 import type { EncounterState } from '@core/encounter/types';
 import type { EncounterActionRecord } from '@core/history/types';
@@ -21,6 +22,7 @@ export type PrepareChangeWorkerRequest = {
   nextEncounter: EncounterState;
   requestId: number;
   type: 'prepare-change';
+  previousGridPackings?: GridZonePackings;
 };
 
 export type ValidationWorkerMessage =
@@ -35,6 +37,7 @@ export type ValidationWorkerResponse = {
 
 export type PrepareChangeWorkerResponse = {
   prepared: PreparedValidatedEncounterChange;
+  gridPackings?: GridZonePackings;
   requestId: number;
   type: 'change-prepared';
 };

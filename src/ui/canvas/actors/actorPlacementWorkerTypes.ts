@@ -1,3 +1,4 @@
+import type { GridZonePackings } from '@core/movement/gridZonePackingCache';
 import type { EncounterState } from '@core/encounter/types';
 import type { ComputationResource } from '@core/computationResource';
 import type { LayoutComputationStrategy } from '@core/layout/types';
@@ -20,6 +21,7 @@ export type ActorPlacementWorkerResponse = {
   requestId: number;
   cacheKey: string;
   geometry: ActorPlacementGeometry[];
+  gridPackings?: GridZonePackings;
   proactivePlans: Record<string, ActorPlacementGeometry[]>;
   computationResource?: ComputationResource;
 };

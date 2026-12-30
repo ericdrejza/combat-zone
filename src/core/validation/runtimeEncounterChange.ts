@@ -5,6 +5,7 @@ import { clipCanvasToBackground } from '@core/encounter/clipCanvasToBackground';
 import { adjustedSpatialActorIds } from '@core/movement/spatialAdjustment';
 import { reconcileZoneVertices } from '@core/movement/zoneVertexSnapping';
 import { reconcileMembership } from '@core/movement/reconcileMembership';
+import { recordValidatedZoneMove } from './zoneMoveSpatialValidation';
 import { MVP_VALIDATORS } from './validators';
 import {
   prepareValidatedEncounterChange,
@@ -44,7 +45,14 @@ export function prepareValidatedEncounterChangeForRuntime(
       // before another gesture begins; visual settling is independent of history.
       return prepareValidatedEncounterChange({ ...resolved, validators: ZONE_MOVE_VALIDATORS });
     }
-    return typeof Worker === 'undefined' ? prepareValidatedEncounterChange(resolved) : prepareValidatedEncounterChangeAsync(resolved);
+    const result = typeof Worker === 'undefined' ? prepareValidatedEncounterChange(resolved) : prepareValidatedEncounterChangeAsync(resolved);
+    if (input.action.type !== 'zone.move' || !nextEncounter.movementRules.zoneLocked ||
+        !nextEncounter.movementRules.snapToGrid || input.validators) return result;
+    const record = (prepared: PreparedValidatedEncounterChange) => {
+      if (!prepared.blocked) recordValidatedZoneMove(input.currentEncounter, prepared.nextEncounter);
+      return prepared;
+    };
+    return result instanceof Promise ? result.then(record) : record(result);
   };
   return next instanceof Promise ? next.then(prepare) : prepare(next);
 }

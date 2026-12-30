@@ -1,3 +1,4 @@
+import { getGridZonePackings, storeGridZonePackings } from '@core/movement/gridZonePackingCache';
 import { rotatePoint } from '@entities/zone/zoneRotation';
 import type { LayoutPoint } from '@core/layout/types';
 import { POLYGON_LAYOUT_SETTINGS } from '@core/layout/polygonFlexLayout';
@@ -12,6 +13,8 @@ import { FLEX_ZONE_EDGE_GAP } from './actorFlexLayout';
 export type ActorPlacementTranslation = {
   offset: LayoutPoint;
   zoneId: string;
+  /** A released Zone can still preview a translation while its contents settle. */
+  direct?: boolean;
   origin?: LayoutPoint;
   scale?: LayoutPoint;
   fromRotation?: number;
@@ -40,16 +43,19 @@ export function cacheActorRenderPlacementsForZoneMove(
   zoneId: string,
   offset: LayoutPoint,
   sourceEncounter?: Parameters<typeof createActorPlacementCacheKey>[0]
-): void {
+): boolean {
   if (sourceEncounter) {
-    const source = getCachedActorPlacementGeometry(createActorPlacementCacheKey(sourceEncounter, POLYGON_LAYOUT_SETTINGS, FLEX_ZONE_EDGE_GAP));
+    const packings = getGridZonePackings(sourceEncounter);
+    const source = sourceEncounter.movementRules.snapToGrid
+      ? sourceEncounter.zones.allIds.flatMap(id => packings?.[id]?.placements ?? [])
+      : getCachedActorPlacementGeometry(createActorPlacementCacheKey(sourceEncounter, POLYGON_LAYOUT_SETTINGS, FLEX_ZONE_EDGE_GAP));
     // A just-accepted resize may still be awaiting new packing geometry. Never
     // bless its previous optimistic placements as the moved Zone's final cache.
     const byId = new Map(placements.map(placement => [placement.actor.id, placement]));
     if (!source || source.length !== placements.length || source.some(item => {
       const placement = byId.get(item.actorId);
       return !placement || placement.point.x !== item.point.x || placement.point.y !== item.point.y;
-    })) return;
+    })) return false;
   }
   const nextKey = createActorPlacementCacheKey(
     encounter,
@@ -93,5 +99,17 @@ export function cacheActorRenderPlacementsForZoneMove(
       : {})
   }));
 
-  cacheActorPlacementGeometry(nextKey, geometry);
+  if (encounter.movementRules.snapToGrid) {
+    const byZone = new Map<string, typeof geometry>();
+    for (const placement of geometry) {
+      const id = encounter.actors.byId[placement.actorId].currentZoneId;
+      const members = byZone.get(id) ?? [];
+      members.push(placement);
+      byZone.set(id, members);
+    }
+    storeGridZonePackings(encounter, Object.fromEntries(encounter.zones.allIds.map(id => [id, {
+      fits: true, placements: byZone.get(id) ?? []
+    }])));
+  } else cacheActorPlacementGeometry(nextKey, geometry);
+  return true;
 }

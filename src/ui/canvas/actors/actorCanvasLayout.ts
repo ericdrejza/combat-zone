@@ -1,3 +1,4 @@
+import { getGridZonePackings } from '@core/movement/gridZonePackingCache';
 import { packGridZone } from '@core/movement/gridZonePacking';
 import { isSpatial, spatialPlacements } from '@core/movement/movementStrategies';
 import type { Actor } from '@entities/actor/types';
@@ -60,15 +61,30 @@ export type ActorRenderPlacement = {
 
 export function getActorRenderPlacements(
   encounter: EncounterState,
-  computationStrategy: LayoutComputationStrategy = ACTOR_LAYOUT_COMPUTATION_STRATEGY
+  computationStrategy: LayoutComputationStrategy = ACTOR_LAYOUT_COMPUTATION_STRATEGY,
+  previousPlacements?: ActorRenderPlacement[]
 ): ActorRenderPlacement[] {
   if (isSpatial(encounter)) return spatialPlacements(encounter);
-  if (encounter.movementRules.snapToGrid) return encounter.zones.allIds.flatMap(id => packGridZone(encounter, id).placements).map(p => ({ ...p, actor: encounter.actors.byId[p.actorId] }));
-  const cacheKey = createActorPlacementCacheKey(
-    encounter,
-    POLYGON_LAYOUT_SETTINGS,
-    FLEX_ZONE_EDGE_GAP
-  );
+  if (encounter.movementRules.snapToGrid) {
+    const packings = getGridZonePackings(encounter);
+    const allowPending = previousPlacements !== undefined;
+    if (allowPending && hasActorPlacementWorker() && encounter.zones.allIds.some(id => !packings?.[id])) {
+      requestActorPlacementComputation(encounter, POLYGON_LAYOUT_SETTINGS, { isolateFallback: true });
+    }
+    return encounter.zones.allIds.flatMap(id => {
+      const packing = packings?.[id] ?? (!allowPending || !hasActorPlacementWorker() ? packGridZone(encounter, id) : undefined);
+      if (!packing) return (previousPlacements ?? []).flatMap(placement => {
+        const actor = encounter.actors.byId[placement.actor.id];
+        return actor?.currentZoneId === id && placement.actor.currentZoneId === id ? [{ ...placement, actor }] : [];
+      });
+      return packing.placements.map(placement => ({
+        ...placement,
+        actor: encounter.actors.byId[placement.actorId],
+        incomingPoint: getOptimisticActorPlacement(placement.actorId)
+      }));
+    });
+  }
+  const cacheKey = createActorPlacementCacheKey(encounter, POLYGON_LAYOUT_SETTINGS, FLEX_ZONE_EDGE_GAP);
   const geometry = getCachedActorPlacementGeometry(cacheKey);
 
   const renderGeometry =

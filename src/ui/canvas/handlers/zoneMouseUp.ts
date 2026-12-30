@@ -16,6 +16,7 @@ import {
 } from '../zones/zoneGeometry';
 import { updateZonePolygon } from '@entities/zone/zoneMutations';
 import type { MouseUpHandlerInput } from './mouseUpTypes';
+import { prepareSnappedZoneMove } from '@ui/canvas/actors/prepareSnappedZoneMove';
 import { resolveActorPlacements } from '@ui/canvas/actors/resolveActorPlacements';
 import type { ActorRenderPlacement } from '@ui/canvas/actors/actorCanvasLayout';
 import { setOptimisticActorPlacement } from '@ui/canvas/actors/actorPlacementOptimisticState';
@@ -72,8 +73,8 @@ function commitZoneMove(input: MouseUpHandlerInput): boolean {
       zoneDrag.zoneId,
       nextPolygon
     );
-    // Let presentation snap immediately; the encounter stays unchanged until
-    // validation accepts this candidate. Rejection restores the original target.
+    // Motion can settle toward the snap target while validation is pending.
+    // Rejection restores the original target without changing the encounter.
     input.setZoneDrag({ ...zoneDrag, phase: 'validating', previewPolygon: nextPolygon });
     const prepared = prepareValidatedEncounterChangeForRuntime({ currentEncounter: encounter, nextEncounter,
       action: createEncounterActionRecord('zone.move', { polygon: nextPolygon, zoneId: zoneDrag.zoneId }) });
@@ -87,10 +88,18 @@ function commitZoneMove(input: MouseUpHandlerInput): boolean {
       const offset = { x: nextPolygon[0].x - encounter.zones.byId[zoneDrag.zoneId].polygon[0].x,
         y: nextPolygon[0].y - encounter.zones.byId[zoneDrag.zoneId].polygon[0].y };
       if (encounter.movementRules.zoneLocked && !encounter.movementRules.snapToGrid) {
-        cacheActorRenderPlacementsForZoneMove(resolved.nextEncounter, sourcePlacements, zoneDrag.zoneId, offset, encounter);
-        for (const { actor, point } of input.actorRenderPlacements) {
-          if (actor.currentZoneId === zoneDrag.zoneId) {
-            setOptimisticActorPlacement(actor.id, { x: point.x + offset.x, y: point.y + offset.y });
+        const cached = cacheActorRenderPlacementsForZoneMove(resolved.nextEncounter, sourcePlacements, zoneDrag.zoneId, offset, encounter);
+        if (!cached) {
+          // A pending resize can still require fresh packing. Start that handoff
+          // at the visible release point instead of jumping to the snap target.
+          const source = encounter.zones.byId[zoneDrag.zoneId].polygon[0];
+          const origin = zoneDrag.originalPolygon[0];
+          const x = origin.x - source.x + zoneDrag.current.x - zoneDrag.start.x;
+          const y = origin.y - source.y + zoneDrag.current.y - zoneDrag.start.y;
+          for (const { actor, point } of input.actorRenderPlacements) {
+            if (actor.currentZoneId === zoneDrag.zoneId) {
+              setOptimisticActorPlacement(actor.id, { x: point.x + x, y: point.y + y });
+            }
           }
         }
       }
@@ -101,9 +110,17 @@ function commitZoneMove(input: MouseUpHandlerInput): boolean {
     const ready = placements instanceof Promise
       ? Promise.all([prepared, placements])
       : prepared instanceof Promise ? prepared.then(result => [result, placements] as const) : [prepared, placements] as const;
-    void consumeEncounterPreparation(ready, ([result, source]) => { apply(result, source); }, () => {
+    const clearFailedDrop = () => {
       if (input.zoneGestureRevisionRef.current === revision) input.setZoneDrag(null);
-    });
+    };
+    void consumeEncounterPreparation(ready, ([result, source]) => {
+      if (input.zoneGestureRevisionRef.current !== revision) return;
+      const packed = !result.blocked && encounter.movementRules.zoneLocked && encounter.movementRules.snapToGrid
+        ? prepareSnappedZoneMove(encounter, nextEncounter, result.nextEncounter, zoneDrag.zoneId, source)
+        : undefined;
+      if (packed) void consumeEncounterPreparation(packed, () => apply(result, source), clearFailedDrop);
+      else apply(result, source);
+    }, clearFailedDrop);
   }
 
   if (!zoneDrag.hasMoved) input.setZoneDrag(null);

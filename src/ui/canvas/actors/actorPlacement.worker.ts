@@ -1,3 +1,4 @@
+import { getGridZonePackings } from '@core/movement/gridZonePackingCache';
 import { actorFootprintShape } from '@entities/actor/actorFootprintShape';
 import { getActorRadius } from '@core/layout/actorFootprints';
 import type { ActorSize, ActorShape } from '@entities/actor/types';
@@ -212,6 +213,7 @@ workerScope.addEventListener('message', (event) => {
         request.authoritativeZoneIds
       )
     ],
+    gridPackings: getGridZonePackings(request.encounter),
     phase: 'geometry',
     computationResource: 'CPU',
     proactivePlans: {},

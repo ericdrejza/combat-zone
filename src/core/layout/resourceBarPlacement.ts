@@ -19,6 +19,7 @@ type ActorWithBars = EngagementPackedActor & { barCount: number };
 type GridConstraints = {
   candidates: (actor: EngagementPackedActor) => readonly LayoutPoint[];
   accepts: (actor: EngagementPackedActor, others: readonly EngagementPackedActor[]) => boolean;
+  acceptsLayout?: (before: Placement[], after: Placement[]) => boolean;
 };
 
 /** Counts actual bar bands covered by the circle or rectangle of another token. */
@@ -101,6 +102,10 @@ export function refineZoneResourceBarPlacement(
   const tokens = Object.values(tokenPoints).map(tokenFootprint);
   const routesFit = () => !groupIds.length ||
     engagementPackingHasCompleteConnectors(encounter, groupIds, actors, tokenPoints);
+  const snapshot = (): Placement[] => actors.map(actor => {
+    const token = tokenPoints[groupByActor.get(actor.actorId) ?? ''];
+    return { ...actor, ...(token ? { engagementTokenPoint: token } : {}) };
+  });
   const gap = ENGAGEMENT_MINIMUM_CLEARANCE;
   let changed = false;
 
@@ -125,9 +130,10 @@ export function refineZoneResourceBarPlacement(
           !tokens.every(token => engagementFootprintsAreSeparate(candidate, token, gap)) ||
           (grid && !grid.accepts(candidate, others))) continue;
 
+        const before = grid?.acceptsLayout ? snapshot() : undefined;
         const previous = actors[index];
         actors[index] = candidate;
-        if (!routesFit()) {
+        if ((before && !grid?.acceptsLayout?.(before, snapshot())) || !routesFit()) {
           actors[index] = previous;
           continue;
         }
@@ -154,9 +160,10 @@ export function refineZoneResourceBarPlacement(
         !footprintFitsPolygon(point, footprint.radius, tokenSections.get(id) ?? zone.polygon, gap) ||
         ![...actors, ...otherTokens].every(other => engagementFootprintsAreSeparate(footprint, other, gap))) continue;
 
+      const before = grid?.acceptsLayout ? snapshot() : undefined;
       const previous = tokenPoints[id];
       tokenPoints[id] = point;
-      if (!routesFit()) {
+      if ((before && !grid?.acceptsLayout?.(before, snapshot())) || !routesFit()) {
         tokenPoints[id] = previous;
         continue;
       }

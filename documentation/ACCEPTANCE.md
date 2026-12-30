@@ -54,6 +54,8 @@ truth.
 - [x] A zone can be assigned a layout strategy (FLEX / SEQUENTIAL /
       SPLIT_FLEX / SPLIT_SEQUENTIAL) via the Properties Panel, and actors inside
       re-flow immediately per the new strategy.
+- [x] A layout strategy or orientation rejected for lack of fit is disabled
+      for that Zone with an explanatory tooltip until its packing inputs change.
 - [x] Deleting a zone: contained actors become zoneless (verified via state
       inspection, not just visually), edges connected to it are removed,
       engagements parented to the deleted zone are removed to avoid dangling
@@ -322,8 +324,12 @@ truth.
       history entry. The same connector remains underneath the actor and
       follows its token throughout the return to its settled position.
       Token drag previews use MotionValues, connectors follow the token
-      endpoint, and a non-merge same-zone drop slides home without a history
-      entry.
+      endpoint, and a drop without an eligible target slides home without a
+      history entry.
+- [x] With Zone lock on, dragging an Engagement token over another Actor
+      previews the join with a crossed-swords badge above that Actor. Releasing
+      joins the Actor to the dragged Engagement in one undoable change.
+      Dropping directly on an Engagement token still merges the groups.
 - [x] After 500ms of actor engagement intent, a circular crossed-swords badge
       follows the dragged actor, centered above its token. It uses the same
       Lucide Swords icon as the Engagement token and Engage button and pulses
@@ -361,6 +367,50 @@ truth.
       the Zone by balancing neighboring gaps and the distance from Zone
       vertices to nearby Actor footprints. Move each Engagement as a unit
       and retain valid bounds, connectors, and grid reservations.
+- [x] In locked FLEX Zones with actor snapping, prefer the interior and use
+      fitting outer anchors when actors would otherwise be crowded together.
+      Preserve room for Engagement tokens and their spokes, with compact
+      packing available in dense Zones.
+- [x] In snapped FLEX, prefer fitting perimeter cells to corner contact
+      between unrelated actors and icons, and prefer corner contact to sharing a side.
+      Where higher-priority scores tie, increase clearance between whole
+      Engagements and loose actors, including by using fitting outer cells.
+      When a whole Engagement cannot shift, a participant can move into a
+      fitting outer cell to clear an unrelated side contact.
+- [x] Rank snapped FLEX contact, icon affiliation, actor-to-vertex and
+      neighbor balance, and participant cohesion in the documented order.
+- [x] In snapped FLEX, try one-cell moves to close isolated participant gaps
+      in larger Engagements and allow surrounding groups to settle around the
+      compact formation. Prefer better Engagement links over an interior start
+      when higher-priority spacing scores tie.
+- [x] FLEX spacing prefers direct Engagement spokes and links near their
+      preferred length. Prefer equal icon-to-participant distances before
+      comparing average link lengths, and penalize icons closer to unrelated
+      actors than to their participants. All accepted routes remain complete.
+- [x] In snapped FLEX, try surrounding the Engagement icon with its participants
+      and connecting them directly. Use fitting grid anchors for the T, cross,
+      and larger formations. Prefer link lengths at or above the ideal and
+      retain complete fallback routes in crowded Zones. A fitting perimeter
+      actor can replace a chained link with a direct spoke even if the new
+      formation adds a shared cell side with an unrelated actor.
+- [x] Center an Engagement icon in the empty middle cell of a partial or
+      complete snapped formation when routing and clearance allow. Favor
+      balanced links when no valid middle cell fits.
+- [x] When snapped FLEX participants share a side or corner, prefer
+      same-faction contact within the Engagement. Heroes and Allies count
+      as one faction.
+- [x] In snapped FLEX, prefer the cluster with the most reserved Actor cells
+      near the Zone center while preserving direct routes and avoiding shared
+      sides with unrelated Actors. Keep two-Actor Engagements compact in a
+      crowded 6×7 Zone. Center the Engagement icon itself when the
+      largest cluster is an Engagement.
+- [x] Small snapped FLEX membership edits keep unrelated Actors on their
+      anchors when possible. Joining Actors fill available surrounding cells,
+      the largest cluster can reposition to center its icon, and a membership
+      or disposition edit can regroup touching participants by faction. Prefer
+      fewer moves and shorter travel among similarly placed formations. Actors
+      and Engagement icons slide with their connectors, including on undo
+      and redo.
 - [x] All four Zone layout strategies try nearby valid placements to keep
       Actor resource bars clear of Actor footprints first and Engagement
       tokens second. The same preference applies to snapped Zone layouts and

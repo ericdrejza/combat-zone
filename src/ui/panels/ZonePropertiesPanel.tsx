@@ -18,6 +18,7 @@ export function ZonePropertiesPanel() {
   const [colorSectionOpen, setColorSectionOpen] = useState(true);
   const {
     activateZonePaintBrush,
+    blockedLayoutChoices,
     cancelZoneOpacityPreview,
     commitZoneDelete,
     commitZoneProperties,
@@ -44,6 +45,7 @@ export function ZonePropertiesPanel() {
         zone={selectedZone}
       />
       <ZoneLayoutSection
+        blockedLayoutChoices={blockedLayoutChoices}
         onCommitZoneProperties={commitZoneProperties}
         zone={selectedZone}
       />

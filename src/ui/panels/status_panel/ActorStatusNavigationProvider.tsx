@@ -17,7 +17,7 @@ export function ActorStatusNavigationProvider({ children }: PropsWithChildren) {
   const viewport = useOptionalCanvasViewport();
   const navigate = useCanvasEntityNavigation();
   const encounter = useSelector((state: RootState) => state.encounter.present);
-  const points = useMemo(() => new Map(viewport ? getActorRenderPlacements(encounter)
+  const points = useMemo(() => new Map(viewport ? getActorRenderPlacements(encounter, undefined, [])
     .map(({ actor, point }) => [actor.id, point] as const) : []), [encounter, Boolean(viewport), placementRevision]);
   const navigation = useMemo<ActorNavigation | null>(() => viewport ? {
     points,

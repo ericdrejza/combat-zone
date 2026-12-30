@@ -73,7 +73,7 @@ export const ActorLayerItem = memo(function ActorLayerItem({
   const isDirectManipulation = liveDrag || Boolean(
     (actorDrag?.phase === "dragging" &&
       actorDrag.actorIds.includes(actor.id)) ||
-      (zoneActorTranslation &&
+      (zoneActorTranslation && zoneActorTranslation.direct !== false &&
         actor.currentZoneId === zoneActorTranslation.zoneId)
   );
   const colors = ACTOR_LAYOUT_GROUP_COLORS[actor.layoutGroup];

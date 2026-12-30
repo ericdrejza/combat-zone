@@ -1,3 +1,4 @@
+import { actorFootprintShape } from '@entities/actor/actorFootprintShape';
 import type { EncounterState } from '@core/encounter/types';
 import { getActorEngagement } from '@core/encounter/inspectors';
 import { engagementFootprintsAreSeparate } from '@core/layout/engagementFootprintGeometry';
@@ -58,6 +59,28 @@ function getEngagementTokens(
       getEngagementTokenPoint(participants, sectionPolygon ?? zone?.polygon);
     return [{ id: engagementId, point: token }];
   });
+}
+
+/** Token-to-token merges take priority. Actor hits join the dragged token's group. */
+export function createEngagementTokenDragTargetLookup(
+  encounter: EncounterState, placements: readonly ActorRenderPlacement[]
+) {
+  const tokens = getEngagementTokens(encounter, placements);
+  const topFirst = [...placements].reverse();
+  return (sourceId: string, point: LayoutPoint): { engagementId?: string; actorId?: string } => {
+    const token = tokens.find(({ id, point: target }) => id !== sourceId && within(point, target, ENGAGEMENT_TOKEN_RADIUS + 4));
+    if (token) return { engagementId: token.id };
+
+    const source = encounter.engagements.byId[sourceId];
+    if (!source || !encounter.movementRules.zoneLocked) return {};
+    const target = topFirst.find(({ actor, point: center, radius }) => {
+      if (source.participantIds.includes(actor.id) || !encounter.zones.byId[actor.currentZoneId]) return false;
+      return actorFootprintShape(actor.shape) === 'rectangle'
+        ? Math.max(Math.abs(point.x - center.x), Math.abs(point.y - center.y)) <= radius
+        : within(point, center, radius);
+    });
+    return { actorId: target?.actor.id };
+  };
 }
 
 function actorFootprint({ actor, point, radius }: ActorRenderPlacement, drag: ActorDragState | null = null) {

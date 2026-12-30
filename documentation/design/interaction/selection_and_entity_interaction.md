@@ -27,6 +27,7 @@ interaction rules from §5.2–§5.5. Toolbar presentation is in
 | Actor → Engagement      | Join after intent |
 | Actor → empty zone      | Leave engagement  |
 | Engagement → Engagement | Merge engagements |
+| Engagement → Actor      | Add the actor to the dragged Engagement |
 | Actor → Zoneless        | Remove from zone  |
 
   - Dragging multiple selected actors moves all dragged actors. Cross-zone drops are allowed and preserve the established actor/group move semantics. While a proper subset of an Engagement is dragged, every connector branch touching a dragged participant retracts with the same 30px behavior as a single-actor drag, so no settled branch lingers behind. When every participant of an Engagement is dragged, its token and complete connector network instead translate by the same transient vector as the actors. This complete-group preview applies before drop even when the destination is another Zone. With the Zone tool active, movable Zones show an open hand on hover and a closed hand while dragging. Dragging a Zone translates its derived actor placements, Engagement tokens, and Engagement connectors by the same transient vector as the Zone polygon. The move does not repack Zone contents during the drag.
@@ -43,7 +44,7 @@ interaction rules from §5.2–§5.5. Toolbar presentation is in
   - Objects (Actors) can participate (not just combatants)
   - An Engagement token is draggable in the Actor and Select tools.
   - Clicking an Engagement token selects all of its participant actors.
-  - Token drag previews use MotionValues so pointer movement does not cause canvas-wide re-renders. If a token is not dropped onto another token to merge, it slides from its released point back to its derived settled position without a domain mutation; connector token endpoints follow the preview.
+  - With Zone lock on, dragging an Engagement token over an Actor outside its group immediately shows the crossed-swords badge above that Actor and activates the Engage preview. Leaving the Actor clears the badge. Releasing adds that Actor to the dragged Engagement through the existing join rules, including moving them into its Zone and leaving any previous Engagement. A drop directly over another Engagement token instead merges the groups. Token drag previews use MotionValues, and connector endpoints follow the dragged icon. A cancelled or blocked drop slides the token back to its settled position without a history entry.
   - Dragging an engaged actor keeps its connector visible until it has moved 30px from its settled position, then recoils it to the Engagement token center in approximately 150ms using Motion. If the actor returns within that same 30px tether distance before drop without a matured intent over another Engagement token, the actor remains in its Engagement and returns to its settled position without a domain mutation. The same connector stays beneath the actor and follows it throughout the return. The settled layout, rather than this drag transition, owns connector-routing guarantees.
 
 ## 5.5 Edge Interaction Toggle

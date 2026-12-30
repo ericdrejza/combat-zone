@@ -1,6 +1,6 @@
 import { useLiveSceneMotion } from '@ui/player_view/LiveSceneMotion';
 import { usePlayerAudience } from '@ui/player_view/PlayerSceneSource';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Swords } from 'lucide-react';
 import {
   animate,
@@ -17,6 +17,9 @@ import {
   type EngagementConnector
 } from './engagementGeometry';
 import { EngagementConnectorLine } from './EngagementConnectorLine';
+import { getCanvasTransition } from '@ui/canvas/canvasMotion';
+import { useActorDragCallbacks } from '@ui/canvas/actors/useActorDragCallbacks';
+import { useMotionPreference } from '@ui/motion_preferences/MotionPreferenceProvider';
 
 type EngagementVisualProps = {
   activeToolId: RootState['interaction']['activeToolId'];
@@ -25,10 +28,11 @@ type EngagementVisualProps = {
   drag: EngagementDragState | null;
   engagementId: string;
   followActorMotion?: boolean;
+  zoneMotion?: 'dragging' | 'settling';
   retractingActorIds?: ReadonlySet<string>;
   isDropTarget: boolean;
   onDrag: (point: LayoutPoint) => void;
-  onDragEnd: () => void;
+  onDragEnd: (point?: LayoutPoint) => void;
   onDragReturnComplete: () => void;
   onDragStart: (engagementId: string, point: LayoutPoint) => void;
   onSelect: (engagementId: string, toggle?: boolean) => void;
@@ -48,6 +52,7 @@ export function EngagementVisual({
   drag,
   engagementId,
   followActorMotion = false,
+  zoneMotion,
   retractingActorIds,
   isDropTarget,
   onDrag,
@@ -67,12 +72,22 @@ export function EngagementVisual({
   const tokenX = useLiveSceneMotion(`engagement-${engagementId}-x`, localX);
   const tokenY = useLiveSceneMotion(`engagement-${engagementId}-y`, localY);
 
-  useEffect(() => {
-    if (!player && !isActiveDrag) {
-      tokenX.set(token.x);
-      tokenY.set(token.y);
+  const { animationsDisabled } = useMotionPreference();
+  const previous = useRef({ token, isActiveDrag });
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { token, isActiveDrag };
+    if (player || isActiveDrag) return;
+    if (zoneMotion === 'dragging' || animationsDisabled) {
+      tokenX.jump(token.x);
+      tokenY.jump(token.y);
+    } else if (last.isActiveDrag || last.token.x !== token.x || last.token.y !== token.y) {
+      const transition = getCanvasTransition(false, animationsDisabled);
+      animate(tokenX, token.x, transition);
+      animate(tokenY, token.y, transition);
     }
-  }, [isActiveDrag, token.x, token.y, tokenX, tokenY, player]);
+  }, [animationsDisabled, isActiveDrag, player, token.x, token.y, tokenX, tokenY, zoneMotion]);
+  useEffect(() => () => { if (!player) { tokenX.stop(); tokenY.stop(); } }, [player, tokenX, tokenY]);
 
   useEffect(() => {
     if (player || !isActiveDrag || drag.phase !== 'returning') {
@@ -80,11 +95,11 @@ export function EngagementVisual({
     }
 
     const xAnimation = animate(tokenX, token.x, {
-      duration: 0.15,
+      duration: animationsDisabled ? 0 : 0.15,
       ease: 'easeOut'
     });
     const yAnimation = animate(tokenY, token.y, {
-      duration: 0.15,
+      duration: animationsDisabled ? 0 : 0.15,
       ease: 'easeOut'
     });
     void Promise.all([xAnimation, yAnimation]).then(() => {
@@ -96,6 +111,7 @@ export function EngagementVisual({
       yAnimation.stop();
     };
   }, [
+    animationsDisabled,
     player,
     drag?.phase,
     isActiveDrag,
@@ -107,6 +123,11 @@ export function EngagementVisual({
   ]);
 
   const canDrag = !player && (activeToolId === 'actor' || activeToolId === 'select');
+  const dragHandlers = useActorDragCallbacks(token, {
+    onDrag,
+    onDragStart: () => onDragStart(engagementId, token),
+    onDragEnd: event => onDragEnd(event.type === 'pointercancel' ? drag?.start ?? token : undefined)
+  });
 
   return (
     <g
@@ -133,9 +154,11 @@ export function EngagementVisual({
         dragElastic={0}
         dragMomentum={false}
         initial={false}
-        onDrag={() => onDrag({ x: tokenX.get(), y: tokenY.get() })}
-        onDragEnd={onDragEnd}
-        onDragStart={() => onDragStart(engagementId, token)}
+        {...dragHandlers}
+        onDragEnd={(event, info) => {
+          if (event.type !== 'pointercancel') dragHandlers.onDrag(event, info);
+          dragHandlers.onDragEnd(event);
+        }}
         onClick={(event) => {
           event.stopPropagation();
           onSelect(

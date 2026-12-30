@@ -19,6 +19,7 @@ export function useDragActionPreview(
   const engagementHoverActive =
     engagementDrag?.phase === 'dragging' &&
     Boolean(engagementDrag.hoverTargetEngagementId);
+  const tokenActorHoverActive = engagementDrag?.phase === 'dragging' && Boolean(engagementDrag.hoverTargetActorId);
   const actorEngagementHoverActive =
     actorDrag?.phase === 'dragging' &&
     Boolean(
@@ -30,7 +31,7 @@ export function useDragActionPreview(
     !isWithinEngagementTether(actorDrag.start, actorDrag.current) &&
     Boolean(findPartiallyDraggedEngagement(encounter, actorDrag.actorIds));
   const preview = !encounter.movementRules.zoneLocked ? null :
-    actorEngagementHoverActive
+    actorEngagementHoverActive || tokenActorHoverActive
       ? 'engage'
       : engagementHoverActive
         ? 'mergeEngagements'

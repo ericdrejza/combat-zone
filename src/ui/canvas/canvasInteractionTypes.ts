@@ -80,7 +80,8 @@ export type EngagementDragState = {
   engagementId: string;
   hasMoved: boolean;
   hoverTargetEngagementId?: string;
-  phase: 'dragging' | 'returning';
+  hoverTargetActorId?: string;
+  phase: 'dragging' | 'validating' | 'returning';
   start: LayoutPoint;
 };
 

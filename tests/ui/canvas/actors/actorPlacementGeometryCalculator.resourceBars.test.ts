@@ -47,14 +47,14 @@ function occlusions(placements: ReturnType<typeof calculateActorPlacementGeometr
 
 it.each([
   ['FLEX', false, 152, 284, 8],
-  ['FLEX', true, 216, 270, 4],
+  ['FLEX', true, 216, 270, 5],
   ['SEQUENTIAL', false, 152, 220, 4],
   ['SEQUENTIAL', true, 152, 270, 4],
   ['SPLIT_FLEX', false, 152, 320, 4],
   ['SPLIT_FLEX', true, 216, 360, 9],
   ['SPLIT_SEQUENTIAL', false, 152, 320, 4],
   ['SPLIT_SEQUENTIAL', true, 280, 270, 6]
-] as const)('reduces covered bars with %s and grid snap %s', (strategy, snap, width, height, count) => {
+] as const)('keeps resource bars clear where possible with %s and grid snap %s', (strategy, snap, width, height, count) => {
   const baseline = fixture(strategy, width, height, count, snap);
   const before = calculateActorPlacementGeometry(baseline);
   const encounter = {
@@ -65,7 +65,11 @@ it.each([
 
   expect(after.map(placement => placement.actorId)).toEqual(before.map(placement => placement.actorId));
   expect(after).toHaveLength(count);
-  expect(occlusions(after)).toBeLessThan(occlusions(before));
+  if (strategy === 'FLEX' && snap) {
+    expect(occlusions(after)).toBe(0);
+  } else {
+    expect(occlusions(after)).toBeLessThan(occlusions(before));
+  }
   if (strategy.startsWith('SPLIT')) {
     after.forEach((placement, index) => {
       expect(placement.sectionPolygon).toBeDefined();

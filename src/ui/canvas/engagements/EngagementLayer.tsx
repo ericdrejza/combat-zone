@@ -29,7 +29,7 @@ type EngagementLayerProps = {
   engagementDrag: EngagementDragState | null;
   zoneActorTranslation?: ActorPlacementTranslation | null;
   onEngagementDrag: (point: LayoutPoint) => void;
-  onEngagementDragEnd: () => void;
+  onEngagementDragEnd: (point?: LayoutPoint) => void;
   onEngagementDragReturnComplete: () => void;
   onEngagementDragStart: (engagementId: string, point: LayoutPoint) => void;
   onEngagementSelect: (engagementId: string, toggle?: boolean) => void;
@@ -158,6 +158,9 @@ export function EngagementLayer({
         const settledConnectors =
           connectorsByEngagementId[model.engagementId] ?? [];
         const engagement = encounter.engagements.byId[model.engagementId];
+        const zoneMotion = zoneActorTranslation && zoneActorTranslation.zoneId === engagement?.parentZoneId
+          ? zoneActorTranslation.direct === false ? 'settling' : 'dragging'
+          : undefined;
         const draggedParticipantIds = new Set(
           engagement?.participantIds.filter((actorId) =>
             actorDrag?.phase !== 'returning' && actorDrag?.hasMoved &&
@@ -204,7 +207,8 @@ export function EngagementLayer({
                 : null
             }
             engagementId={model.engagementId}
-            followActorMotion={!movesCompleteEngagement && !zoneActorTranslation}
+            followActorMotion={!movesCompleteEngagement && zoneMotion !== 'dragging'}
+            zoneMotion={movesCompleteEngagement ? 'dragging' : zoneMotion}
             retractingActorIds={
               !movesCompleteEngagement && dragBeyondTether ? draggedParticipantIds : undefined
             }

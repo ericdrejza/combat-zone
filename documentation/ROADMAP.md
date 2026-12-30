@@ -115,6 +115,27 @@ After completing a numbered section (## X.), move the completed section to the e
 
 - [x] Distribute whole Engagements and loose actors across spare FLEX Zone
       space using Zone vertices and neighboring clearances.
+- [x] Use size-aware FLEX targets and fitting perimeter cells to improve
+      spacing for snapped loose actors and Engagements in locked Zones.
+      Let individual participants move to fitting outer cells to separate
+      clusters when whole-group movement is blocked.
+- [x] Rank side and corner contacts, icon affiliation, vertex balance, and
+      participant cohesion when spacing snapped Actors and Engagement icons.
+- [x] Close gaps within larger snapped FLEX Engagements and use fitting
+      perimeter anchors when they offer better Engagement links.
+- [x] Center snapped FLEX Engagement icons among their participants when the
+      grid and Zone have room. Favor direct spokes and links no shorter than
+      the ideal across Engagement sizes. Use fitting perimeter anchors to
+      replace chained links with direct spokes when the formation permits it.
+- [x] Center Engagement icons in the empty middle cell of partial and complete
+      snapped formations when clearance and routing allow.
+- [x] Prefer same-faction side and corner contact within snapped FLEX
+      Engagements, grouping Heroes and Allies together.
+- [x] Give the largest snapped FLEX cluster the center when space permits.
+      Center its icon when it is an Engagement and shorten excessively
+      stretched two-Actor Engagements.
+- [x] Reuse and locally repair snapped FLEX placements on membership edits.
+      Share validated placements with the canvas and animate their changes.
 
 - [x] Prefer keeping Actor resource bars clear of other Actors and then
       Engagement tokens in every automatic Zone strategy, including grid snapping.
@@ -230,6 +251,8 @@ After completing a numbered section (## X.), move the completed section to the e
       the token and resolve the same target on drop.
 - [x] Apply the Disengage preview when an actor is released beyond its
       tether over its own Engagement, with exact undo and redo.
+- [x] Join an Actor by dropping an Engagement token onto them, with a
+      crossed-swords preview above the target and undoable membership.
 - [x] Pulse the broken-link badge in sync with the Disengage button when a
       departing actor still overlaps a remaining member or the original
       Engagement token in its Zone.
@@ -370,6 +393,7 @@ Implementation plan: [Isometric grids](plans/isometric_grid.md).
 
 ## Zone Properties conversion and color controls (#85, #39)
 
+- [x] Disable rejected Zone layout choices until the layout inputs change.
 - [x] Add manual shape conversion using current bounds, validated reshaping,
       first-selected-Zone semantics, and atomic shape/outline undo/redo.
 - [x] Apply colors immediately to selected Zones when activating the paintbrush,

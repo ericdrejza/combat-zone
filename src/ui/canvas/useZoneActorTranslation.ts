@@ -57,7 +57,7 @@ export function useZoneActorTranslation(
     const width = original.maxX - original.minX, height = original.maxY - original.minY;
     const scale = { x: width > 1e-8 ? (next.maxX - next.minX) / width : 1,
       y: height > 1e-8 ? (next.maxY - next.minY) / height : 1 };
-    return { zoneId: zone.id, offset, fromRotation, toRotation, ...(Math.abs(scale.x - 1) > 1e-8 || Math.abs(scale.y - 1) > 1e-8
+    return { zoneId: zone.id, direct: dragging, offset, fromRotation, toRotation, ...(Math.abs(scale.x - 1) > 1e-8 || Math.abs(scale.y - 1) > 1e-8
       ? { scale, origin: { x: original.minX, y: original.minY } } : {}) };
 
   }, [encounter, zoneDrag, vertexDrag]);

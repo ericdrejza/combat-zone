@@ -2,16 +2,101 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 import { createEncounterState } from '@core/encounter/createEncounterState';
 import { createZone } from '@entities/zone/zoneMutations';
+import { createActor } from '@entities/actor/actorMutations';
+import { createEngagement } from '@entities/engagement/engagementMutations';
 import { setActiveTool } from '@interaction/interactionState';
 import { loadEncounterState } from '@store/encounterSlice';
 import { store } from '@store/store';
 import { getCanvas, mockCanvasBounds, renderApp } from '@tests/ui/renderApp';
 import * as canvasMotion from '@ui/canvas/canvasMotion';
 import * as motionPreference from '@ui/motion_preferences/MotionPreferenceProvider';
+import * as gridPacking from '@core/movement/gridZonePacking';
 import * as runtimeValidation from '@core/validation/runtimeEncounterChange';
 import type { PreparedValidatedEncounterChange } from '@core/validation/validatedEncounterChange';
 import { handleZoneMouseUp } from '@ui/canvas/handlers/zoneMouseUp';
 import type { MouseUpHandlerInput } from '@ui/canvas/handlers/mouseUpTypes';
+
+vi.unmock('motion/react');
+
+it.each([
+  { snapToGrid: false, delayValidation: false, crowded: false },
+  { snapToGrid: true, delayValidation: false, crowded: false },
+  { snapToGrid: true, delayValidation: true, crowded: false },
+  { snapToGrid: true, delayValidation: true, crowded: true }
+])('slides the Zone and contents from the release position (actor snapping: $snapToGrid, delayed validation: $delayValidation, crowded: $crowded)', async ({ snapToGrid, delayValidation, crowded }) => {
+  renderApp();
+  let state = createEncounterState({ id: 'slide-drop', name: 'Slide' });
+  state.movementRules = { ...state.movementRules, snapToGrid, snapZoneVertices: true };
+  state = createZone(state, { id: 'z', name: 'Sliding Zone', polygon: [
+    { x: 64, y: 64 }, { x: 448, y: 64 }, { x: 448, y: 512 }, { x: 64, y: 512 }
+  ] });
+  state = createActor(state, { id: 'a', name: 'Alpha', currentZoneId: 'z' });
+  state = createActor(state, { id: 'b', name: 'Bravo', currentZoneId: 'z' });
+  if (crowded) {
+    const groups = [['a', 'b', 'c', 'd'], ['e', 'f', 'g', 'h'], ['i', 'j', 'k']];
+    for (const id of groups.flat().slice(2)) state = createActor(state, { id, currentZoneId: 'z' });
+    for (const [index, participantIds] of groups.entries()) {
+      state = createEngagement(state, { id: String(index), parentZoneId: 'z', participantIds });
+    }
+  } else {
+    state = createEngagement(state, { id: 'g', parentZoneId: 'z', participantIds: ['a', 'b'] });
+  }
+  act(() => { store.dispatch(loadEncounterState(state)); store.dispatch(setActiveTool('zone')); });
+  const canvas = getCanvas();
+  mockCanvasBounds(canvas);
+  const zone = screen.getByLabelText('Sliding Zone');
+  const actor = canvas.querySelector<SVGElement>('[data-entity-type="actor"][data-entity-id="a"]')!;
+  const icon = screen.getAllByLabelText('Crossed swords')[0].parentNode as SVGGElement;
+  const line = canvas.querySelector('[data-engagement-connector]')!;
+  const pointX = (element: Element) => Number(element.getAttribute('points')?.split(',')[0]);
+  const transformX = (element: SVGElement) => Number(element.style.transform.match(/translateX\(([-.\d]+)px\)/)?.[1] ?? 0);
+  const readPositions = () => [pointX(zone), transformX(actor), transformX(icon), Number(line.getAttribute('x1')), Number(line.getAttribute('x2'))];
+  const origins = readPositions();
+  expect(origins.every(x => x > 0)).toBe(true);
+
+  fireEvent.mouseDown(zone, { button: 0, clientX: 96, clientY: 96 });
+  fireEvent.mouseMove(canvas, { clientX: 146, clientY: 96 });
+  await waitFor(() => {
+    expect(pointX(zone) - origins[0]).toBeCloseTo(50);
+    expect(transformX(actor) - origins[1]).toBeCloseTo(50);
+    expect(transformX(icon) - origins[2]).toBeCloseTo(50);
+  });
+
+  let releaseValidation: (() => void) | undefined;
+  const pack = delayValidation ? vi.spyOn(gridPacking, 'packGridZone') : undefined;
+  if (delayValidation) {
+    const prepare = runtimeValidation.prepareValidatedEncounterChangeForRuntime;
+    const gate = new Promise<void>(resolve => { releaseValidation = resolve; });
+    vi.spyOn(runtimeValidation, 'prepareValidatedEncounterChangeForRuntime').mockImplementation(async input => {
+      // Browser validation runs in a worker. Exclude its synchronous Vitest fallback.
+      const prepared = prepare(input);
+      pack?.mockClear();
+      await gate;
+      return prepared;
+    });
+  }
+  const readDeltas = () => readPositions().map((x, index) => x - origins[index]);
+  const frames: number[][] = [];
+  const observer = new MutationObserver(() => frames.push(readDeltas()));
+  observer.observe(canvas, { attributes: true, subtree: true, attributeFilter: ['points', 'style', 'x1', 'x2'] });
+  try {
+    fireEvent.mouseUp(canvas);
+    await waitFor(() => readDeltas().forEach(delta => expect(delta).toBeCloseTo(64)), { timeout: 2000 });
+    ['zone', 'actor', 'engagement', 'token endpoint', 'actor endpoint'].forEach((part, index) => {
+      expect(frames.some(frame => frame[index] > 50.5 && frame[index] < 63.5), `${part} passed through an intermediate position`).toBe(true);
+    });
+    if (releaseValidation) {
+      expect(store.getState().encounter.past).toHaveLength(0);
+      await act(async () => releaseValidation?.());
+    }
+    await waitFor(() => expect(store.getState().encounter.past).toHaveLength(1));
+    readDeltas().forEach(delta => expect(delta).toBeCloseTo(64));
+    if (pack) expect(pack).not.toHaveBeenCalled();
+  } finally {
+    if (releaseValidation) await act(async () => releaseValidation?.());
+    observer.disconnect();
+  }
+});
 
 it.each([false, true])('releases Zone drop movement to the actor transition (reduced motion: %s)', async animationsDisabled => {
   vi.spyOn(motionPreference, 'useMotionPreference').mockReturnValue({

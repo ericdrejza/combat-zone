@@ -1,3 +1,4 @@
+import { getGridZonePackings, storeGridZonePackings } from '@core/movement/gridZonePackingCache';
 import type { ComputationResource } from '@core/computationResource';
 import { copyWithStructuralSharing } from '@reduxjs/toolkit/query';
 import type { EncounterState } from '@core/encounter/types';
@@ -39,7 +40,7 @@ const pendingChanges = new Map<
   number,
   {
     reject: (reason?: unknown) => void;
-    resolve: (prepared: PreparedValidatedEncounterChange) => void;
+    resolve: (response: Extract<ValidationWorkerMessageResponse, { type: 'change-prepared' }>) => void;
   }
 >();
 
@@ -66,7 +67,7 @@ function getWorker(): Worker | undefined {
 
         if (changeRequest) {
           pendingChanges.delete(event.data.requestId);
-          changeRequest.resolve(event.data.prepared);
+          changeRequest.resolve(event.data);
         }
         return;
       }
@@ -117,16 +118,18 @@ export function prepareEncounterChangeInWorker({
     currentEncounter,
     nextEncounter,
     requestId,
-    type: 'prepare-change'
+    type: 'prepare-change',
+    previousGridPackings: getGridZonePackings(currentEncounter)
   };
 
   return new Promise((resolve, reject) => {
-    pendingChanges.set(requestId, { reject, resolve: prepared => resolve({
-      ...prepared,
+    pendingChanges.set(requestId, { reject, resolve: ({ prepared, gridPackings }) => {
       // Worker messages clone every entity. Restore unchanged references so a
       // one-Zone edit does not invalidate all geometry caches and React visuals.
-      nextEncounter: copyWithStructuralSharing(nextEncounter, prepared.nextEncounter)
-    }) });
+      const restored = copyWithStructuralSharing(nextEncounter, prepared.nextEncounter);
+      if (gridPackings) storeGridZonePackings(restored, gridPackings);
+      resolve({ ...prepared, nextEncounter: restored });
+    } });
     validationWorker.postMessage(request);
   });
 }

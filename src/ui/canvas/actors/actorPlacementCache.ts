@@ -94,12 +94,15 @@ export function createActorPlacementCacheKey(
       (actorId) => encounter.actors.byId[actorId]!.currentZoneId
     )
   );
-  const positionedZoneIds = encounter.zones.allIds.filter((zoneId) =>
-    positionedZoneIdSet.has(zoneId)
-  );
+  const positionedZoneIds = encounter.movementRules.snapToGrid ? encounter.zones.allIds :
+    encounter.zones.allIds.filter(zoneId => positionedZoneIdSet.has(zoneId));
 
+  const { grid, canvasSize } = encounter;
   return JSON.stringify([
     flexZoneEdgeGap,
+    encounter.movementRules.snapToGrid && [
+      encounter.id, encounter.movementRules.zoneLocked, grid.type, grid.origin, grid.rotation, grid.isometricAngle, grid.warp, canvasSize.width, canvasSize.height
+    ],
     nestingSettings,
     positionedZoneIds.map((zoneId) =>
       getZoneCacheValue(encounter, zoneId)
@@ -119,7 +122,8 @@ export function createActorPlacementCacheKey(
 
 export function getCachedActorPlacementGeometry(
   key: string,
-  calculate?: () => ActorPlacementGeometry[]
+  calculate?: () => ActorPlacementGeometry[],
+  makeLatest = true
 ): ActorPlacementGeometry[] | undefined {
   const cached = placementCache.get(key);
 
@@ -132,17 +136,7 @@ export function getCachedActorPlacementGeometry(
   }
 
   const geometry = calculate();
-
-  if (placementCache.size >= MAX_CACHE_ENTRIES) {
-    const oldestKey = placementCache.keys().next().value;
-
-    if (oldestKey) {
-      placementCache.delete(oldestKey);
-    }
-  }
-
-  placementCache.set(key, geometry);
-  latestPlacementGeometry = geometry;
+  cacheActorPlacementGeometry(key, geometry, makeLatest);
   return geometry;
 }
 

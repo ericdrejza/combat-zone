@@ -57,10 +57,10 @@ export function nearestGridVertex(state: EncounterState, point: LayoutPoint): La
   return nearest;
 }
 
-/** Shared actor cell neighborhoods for membership and purely visual Trim. */
-export function actorAnchorCells(state: EncounterState, point: LayoutPoint, size: ActorSize) {
-  const grid = resolveGridGeometry(state.grid), local = worldToGrid(grid, point);
-  const centers = nearbyAnchors(grid, point, 'medium', 2).filter(center => {
+/** Centers of the complete cell reservation for an actor anchor. */
+export function actorAnchorCellCenters(grid: GridGeometry, point: LayoutPoint, size: ActorSize): LayoutPoint[] {
+  const local = worldToGrid(grid, point);
+  return nearbyAnchors(grid, point, 'medium', 2).filter(center => {
     if (size === 'large') return cellVertices(grid, center).some(vertex => pointDistance(vertex, point) < 1e-5);
     const other = worldToGrid(grid, center);
     if (size === 'xLarge') return isSquareTopology(grid.type)
@@ -68,5 +68,10 @@ export function actorAnchorCells(state: EncounterState, point: LayoutPoint, size
       : pointDistance(other, local) <= grid.cellSize + 1e-5;
     return pointDistance(other, local) < 1e-5;
   });
-  return centers.map(center => ({ center, polygon: cellPolygon(grid, center) }));
+}
+
+/** Shared actor cell neighborhoods for membership and purely visual Trim. */
+export function actorAnchorCells(state: EncounterState, point: LayoutPoint, size: ActorSize) {
+  const grid = resolveGridGeometry(state.grid);
+  return actorAnchorCellCenters(grid, point, size).map(center => ({ center, polygon: cellPolygon(grid, center) }));
 }

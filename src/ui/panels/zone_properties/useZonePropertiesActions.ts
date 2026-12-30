@@ -1,6 +1,7 @@
 import { getPaintableZoneProperties } from "@ui/canvas/zones/zonePropertyTransfers";
 import { isPersistenceWritable } from "@store/persistenceWriteGuardMiddleware";
 import { consumeEncounterChange } from "@store/consumeEncounterChange";
+import { hasZoneLayoutFitError, zoneLayoutInputs } from "@interaction/zoneLayoutBlocks";
 import { useDispatch, useSelector } from "react-redux";
 
 import { createEncounterActionRecord } from "@core/history/createEncounterActionRecord";
@@ -15,6 +16,7 @@ import {
   clearZoneOpacityPreview,
   clearZoneColorPreview,
   clearSelection,
+  recordBlockedZoneLayout,
   setZoneOpacityPreview,
   toggleZonePaintBrush
 } from "@interaction/interactionState";
@@ -79,6 +81,7 @@ export function useZonePropertiesActions() {
   const selectedZoneIds =
     selection.selectedEntityType === "zone" ? selection.selectedIds : [];
   const selectedZone = encounter.zones.byId[selectedZoneIds[0]];
+  const blockedLayoutChoices = useSelector((state: RootState) => state.interaction.blockedZoneLayouts[selectedZoneIds[0]]?.choices);
 
   function commitZoneProperties(properties: Partial<Zone>) {
     if (!selectedZone) {
@@ -90,6 +93,8 @@ export function useZonePropertiesActions() {
       if (typeof color === "string") dispatch(clearZoneColorPreview({ zoneId: selectedZone.id, color }));
     };
     const zonePatch = toZonePropertiesInput(properties);
+    const layoutChoice = zonePatch.layoutStrategy ?? zonePatch.layoutOrientation;
+    if (layoutChoice && blockedLayoutChoices?.includes(layoutChoice)) return;
     const nextEncounter = updateZoneProperties(
       encounter,
       selectedZone.id,
@@ -112,6 +117,9 @@ export function useZonePropertiesActions() {
     const commitPrepared = (resolved: Awaited<typeof prepared>) => {
       if (resolved.blocked) {
         logEncounterValidationBlock(dispatch, resolved);
+        if (layoutChoice && resolved.validationResult.blocked && hasZoneLayoutFitError(resolved.validationResult.messages, selectedZone.id)) {
+          dispatch(recordBlockedZoneLayout({ zoneId: selectedZone.id, inputs: zoneLayoutInputs(encounter, selectedZone), choice: layoutChoice }));
+        }
         if (properties.opacity !== undefined) {
           dispatch(clearZoneOpacityPreview());
         }
@@ -251,6 +259,7 @@ export function useZonePropertiesActions() {
 
   return {
     activateZonePaintBrush,
+    blockedLayoutChoices,
     cancelZoneOpacityPreview,
     commitZoneDelete,
     commitZoneProperties,

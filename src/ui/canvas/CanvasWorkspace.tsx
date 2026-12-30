@@ -33,6 +33,7 @@ import { EntityLocateOverlay } from "./locator/EntityLocateOverlay";
 import { CanvasBackgroundLayer } from "./background/CanvasBackgroundLayer";
 import { CanvasOverlays } from "./CanvasOverlays";
 import { ZoneLayer } from "./zones/ZoneLayer";
+import { EngagementTokenActorPreview } from './engagements/EngagementTokenActorPreview';
 import { EngagementLayer } from './engagements/EngagementLayer';
 import { EdgeLayer } from "./edges/EdgeLayer";
 import { createCanvasMotionPointTransform } from "./canvasCoordinates";
@@ -273,14 +274,17 @@ export function CanvasWorkspace({
               </g>
             ) : null}
             {layer.id === "uiOverlays" ? (
-              <EditorSceneOnly><CanvasOverlays
-                boxSelection={targeting.active ? targeting.box : boxSelection}
-                boxSelectionLabel={targeting.active ? "Rollable target box" : undefined}
-                polygonDraftColor={polygonDraftColor}
-                shapeDraft={shapeDraft}
-                zoneDraftPoints={zoneDraftPoints}
-                zoneShapeMode={zoneShapeMode}
-              /></EditorSceneOnly>
+              <EditorSceneOnly>
+                <CanvasOverlays
+                  boxSelection={targeting.active ? targeting.box : boxSelection}
+                  boxSelectionLabel={targeting.active ? "Rollable target box" : undefined}
+                  polygonDraftColor={polygonDraftColor}
+                  shapeDraft={shapeDraft}
+                  zoneDraftPoints={zoneDraftPoints}
+                  zoneShapeMode={zoneShapeMode}
+                />
+                <EngagementTokenActorPreview drag={engagementDrag} encounter={appearanceEncounter} placements={actorRenderPlacements} />
+              </EditorSceneOnly>
             ) : null}
           </g>
         ))}<ActorMovementOverlay encounter={encounter} drag={actorDrag} /></ActorSurfaceProvider></CanvasCropLayer>} />

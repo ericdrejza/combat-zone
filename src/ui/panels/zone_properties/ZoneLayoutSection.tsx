@@ -1,6 +1,7 @@
-import type { LayoutOrientation } from "@core/layout/types";
+import type { ZoneLayoutChoice } from "@interaction/zoneLayoutBlocks";
 import type { Zone } from "@entities/zone/types";
-import { Eye, EyeOff, Zap, ZapOff } from "lucide-react";
+import { Eye, EyeOff, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { TouchTooltip } from "@ui/toolbar/TouchTooltip";
 import {
   isSplitLayoutStrategy,
   zoneLayoutOrientations,
@@ -9,11 +10,45 @@ import {
 import type { CommitZoneProperties } from "./types";
 
 type ZoneLayoutSectionProps = {
+  blockedLayoutChoices?: readonly ZoneLayoutChoice[];
   onCommitZoneProperties: CommitZoneProperties;
   zone: Zone;
 };
 
+const BLOCKED_LAYOUT_REASON = 'This layout is not currently supported with the current contents of this zone.';
+
+function LayoutOption({ icon: Icon, label, selected, blocked, onClick }: {
+  icon: LucideIcon;
+  label: string;
+  selected: boolean;
+  blocked: boolean;
+  onClick: () => void;
+}) {
+  const tooltip = blocked ? BLOCKED_LAYOUT_REASON : label;
+  return (
+    <TouchTooltip label={tooltip} title={blocked ? tooltip : undefined} tone="panel">
+      <button
+        aria-checked={selected}
+        aria-description={blocked ? tooltip : undefined}
+        aria-label={label}
+        className={`flex min-h-10 w-full items-center justify-center p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-canvas-ink disabled:pointer-events-none disabled:opacity-40 ${
+          selected ? 'bg-canvas-ink text-canvas-on-ink enabled:hover:bg-canvas-ink/80 focus-visible:ring-canvas-on-ink'
+            : 'text-canvas-muted enabled:hover:bg-canvas-subtle'
+        }`}
+        disabled={blocked}
+        onClick={onClick}
+        role="radio"
+        title={tooltip}
+        type="button"
+      >
+        <Icon aria-hidden="true" className="h-5 w-5" />
+      </button>
+    </TouchTooltip>
+  );
+}
+
 export function ZoneLayoutSection({
+  blockedLayoutChoices = [],
   onCommitZoneProperties,
   zone
 }: ZoneLayoutSectionProps) {
@@ -53,31 +88,13 @@ export function ZoneLayoutSection({
       <div className="space-y-2">
         <div
           aria-label="Layout strategy"
-          className="grid grid-cols-4 overflow-hidden rounded-xl border border-canvas-line"
+          className="grid grid-cols-4 divide-x divide-canvas-line overflow-hidden rounded-xl border border-canvas-line"
           role="radiogroup"
         >
-          {zoneLayoutStrategies.map(({ icon: Icon, id, label }) => {
-            const selected = zone.layoutStrategy === id;
-
-            return (
-              <button
-                key={id}
-                aria-checked={selected}
-                aria-label={label}
-                className={`flex min-h-10 items-center justify-center border-canvas-line p-2 last:border-r-0 [&:not(:last-child)]:border-r ${
-                  selected
-                    ? "bg-canvas-ink text-canvas-on-ink"
-                    : "text-canvas-muted hover:bg-canvas-subtle"
-                }`}
-                onClick={() => onCommitZoneProperties({ layoutStrategy: id })}
-                role="radio"
-                title={label}
-                type="button"
-              >
-                <Icon aria-hidden="true" className="h-5 w-5" />
-              </button>
-            );
-          })}
+          {zoneLayoutStrategies.map(({ icon, id, label }) => (
+            <LayoutOption key={id} icon={icon} label={label} selected={zone.layoutStrategy === id}
+              blocked={blockedLayoutChoices.includes(id)} onClick={() => onCommitZoneProperties({ layoutStrategy: id })} />
+          ))}
         </div>
       </div>
       {isSplitLayoutStrategy(zone.layoutStrategy) ? (
@@ -117,35 +134,13 @@ export function ZoneLayoutSection({
           </div>
           <div
             aria-label="Layout orientation"
-            className="grid grid-cols-2 overflow-hidden rounded-xl border border-canvas-line"
+            className="grid grid-cols-2 divide-x divide-canvas-line overflow-hidden rounded-xl border border-canvas-line"
             role="radiogroup"
           >
-            {zoneLayoutOrientations.map(({ icon: Icon, id, label }) => {
-              const selected = zone.layoutOrientation === id;
-
-              return (
-                <button
-                  key={id}
-                  aria-checked={selected}
-                  aria-label={label}
-                  className={`flex min-h-10 items-center justify-center border-canvas-line p-2 first:border-r ${
-                    selected
-                      ? "bg-canvas-ink text-canvas-on-ink"
-                      : "text-canvas-muted hover:bg-canvas-subtle"
-                  }`}
-                  onClick={() =>
-                    onCommitZoneProperties({
-                      layoutOrientation: id as LayoutOrientation
-                    })
-                  }
-                  role="radio"
-                  title={label}
-                  type="button"
-                >
-                  <Icon aria-hidden="true" className="h-5 w-5" />
-                </button>
-              );
-            })}
+            {zoneLayoutOrientations.map(({ icon, id, label }) => (
+              <LayoutOption key={id} icon={icon} label={label} selected={zone.layoutOrientation === id}
+                blocked={blockedLayoutChoices.includes(id)} onClick={() => onCommitZoneProperties({ layoutOrientation: id })} />
+            ))}
           </div>
         </div>
       ) : null}

@@ -9,17 +9,13 @@ import {
 } from '@entities/actor/resourceBarGeometry';
 import { ENGAGEMENT_MINIMUM_CLEARANCE, ENGAGEMENT_TOKEN_RADIUS } from './engagementGeometryConstants';
 import { footprintFitsPolygon } from './engagementPackingCandidates';
-import type { EngagementPackedActor } from './engagementPackingTypes';
+import { engagementAffiliationCost, flexEngagementLinkCost, FLEX_LINK_COST_WEIGHT, FLEX_AFFILIATION_COST_WEIGHT, type FlexZonePlacement } from './flexEngagementSpacingCost';
 import { GEOMETRY_EPSILON, getPolygonBounds } from './polygonGeometry';
 import type { LayoutPoint } from './types';
 
-export type FlexZonePlacement = EngagementPackedActor & { engagementTokenPoint?: LayoutPoint };
+export type { FlexZonePlacement } from './flexEngagementSpacingCost';
 type Bounds = ReturnType<typeof getPolygonBounds>;
 type Item = { actors: readonly FlexZonePlacement[]; bounds: Bounds; offset: LayoutPoint };
-type GridConstraints = {
-  snap: (actor: FlexZonePlacement, point: LayoutPoint) => LayoutPoint;
-  accepts: (actors: readonly FlexZonePlacement[], others: readonly FlexZonePlacement[]) => boolean;
-};
 
 function translate(point: LayoutPoint, offset: LayoutPoint): LayoutPoint {
   return { x: point.x + offset.x, y: point.y + offset.y };
@@ -116,8 +112,7 @@ function moveActors(item: Item, offset = item.offset): FlexZonePlacement[] {
 export function spreadFlexZoneItems(
   encounter: EncounterState,
   zoneId: string,
-  placements: FlexZonePlacement[],
-  grid?: GridConstraints
+  placements: FlexZonePlacement[]
 ): FlexZonePlacement[] {
   const zone = encounter.zones.byId[zoneId];
   if (zone?.layoutStrategy !== 'FLEX' || placements.some(actor => actor.sectionPolygon)) return placements;
@@ -138,10 +133,11 @@ export function spreadFlexZoneItems(
     if (!groupedIds.has(actor.actorId)) items.push(getItem(encounter, [actor]));
   });
   if (items.length < 2) return placements;
-
   const zoneBounds = getPolygonBounds(zone.polygon);
   const vertexWeight = 2 / Math.max(32, Math.min(zoneBounds.maxX - zoneBounds.minX, zoneBounds.maxY - zoneBounds.minY));
   const minimum = ENGAGEMENT_MINIMUM_CLEARANCE;
+  const linkWeight = FLEX_LINK_COST_WEIGHT;
+  let linkCost = flexEngagementLinkCost(encounter, placements);
   let changed = false;
   // Revisit earlier moves once their neighbors have found a place.
   for (let pass = 0; pass < 3; pass++) {
@@ -149,48 +145,66 @@ export function spreadFlexZoneItems(
     for (const item of items) {
       const others = items.filter(other => other !== item);
       const neighbors = others.map(other => translatedBounds(other.bounds, other.offset));
-      const occupied = grid ? others.flatMap(other => moveActors(other)) : [];
+      const neighborActors = others.map(other => moveActors(other));
+      const occupied = neighborActors.flat();
+      const affiliationCost = (offset: LayoutPoint) => {
+        const groups = [moveActors(item, offset), ...neighborActors];
+        return groups.reduce((cost, actors) => {
+          const token = actors[0].engagementTokenPoint;
+          return token ? cost + engagementAffiliationCost(token, actors, groups.filter(group => group !== actors).flat()) : cost;
+        }, 0);
+      };
       const vertexDistances = zone.polygon.map(vertex => others.reduce((closest, other) =>
         Math.min(closest, nearestActorEdge(vertex, other.actors, other.offset)), Number.POSITIVE_INFINITY
       ));
-      const score = (bounds: Bounds, offset: LayoutPoint, neighborGaps: number[]) => {
-        return spaceCost(bounds, zoneBounds, neighborGaps) + vertexWeight * vertexBalanceCost(
+      const currentBounds = translatedBounds(item.bounds, item.offset);
+      const currentGaps = neighbors.map(other => clearance(other, currentBounds));
+      const currentAffiliation = affiliationCost(item.offset);
+      const score = (bounds: Bounds, offset: LayoutPoint, neighborGaps: number[], affiliation: number) => {
+        return FLEX_AFFILIATION_COST_WEIGHT * affiliation + spaceCost(bounds, zoneBounds, neighborGaps) + vertexWeight * vertexBalanceCost(
           zone.polygon, vertexDistances, item.actors, offset, Math.min(...neighborGaps)
         );
       };
       const { minX, minY, maxX, maxY } = item.bounds;
-      const anchor = item.actors[0];
       const xs = axisCandidates(zoneBounds.minX - minX, zoneBounds.maxX - maxX, item.offset.x);
       const ys = axisCandidates(zoneBounds.minY - minY, zoneBounds.maxY - maxY, item.offset.y);
-      const currentBounds = translatedBounds(item.bounds, item.offset);
-      const originalCost = score(currentBounds, item.offset, neighbors.map(other => clearance(other, currentBounds)));
-      const examined = new Set<string>();
+      const originalCost = score(currentBounds, item.offset, currentGaps, currentAffiliation);
       const candidates = xs.flatMap(x => ys.flatMap(y => {
-        const position = translate(anchor.point, { x, y });
-        const point = grid?.snap(anchor, position) ?? position;
-        const key = `${point.x}:${point.y}`;
-        if (examined.has(key)) return [];
-        examined.add(key);
-        const offset = { x: point.x - anchor.point.x, y: point.y - anchor.point.y };
+        const offset = { x, y };
+        if (Math.hypot(x - item.offset.x, y - item.offset.y) <= GEOMETRY_EPSILON) return [];
         const bounds = translatedBounds(item.bounds, offset);
         if (bounds.minX < zoneBounds.minX || bounds.maxX > zoneBounds.maxX ||
             bounds.minY < zoneBounds.minY || bounds.maxY > zoneBounds.maxY) return [];
         const gaps = neighbors.map(other => clearance(other, bounds));
         if (gaps.some(gap => gap < minimum)) return [];
-        const cost = score(bounds, offset, gaps);
-        return cost + GEOMETRY_EPSILON < originalCost ? [{ offset, cost }] : [];
+        const cost = score(bounds, offset, gaps, affiliationCost(offset));
+        return cost + GEOMETRY_EPSILON < originalCost + linkWeight * linkCost ? [{ offset, cost }] : [];
       })).sort((a, b) => a.cost - b.cost);
 
-      const accepted = candidates.find(({ offset }) => {
+      let accepted: LayoutPoint | undefined;
+      let bestCost = originalCost + linkWeight * linkCost;
+      let bestLinkCost = linkCost;
+      let routesChecked = 0;
+      for (const { offset, cost } of candidates) {
+        if (cost + GEOMETRY_EPSILON >= bestCost) break;
         const actors = moveActors(item, offset);
         const token = actors[0].engagementTokenPoint;
-        return actors.every(actor => footprintFitsPolygon(
+        if (!actors.every(actor => footprintFitsPolygon(
           actor.point, actor.radius, zone.polygon, minimum, encounter.actors.byId[actor.actorId].shape
-        )) && (!token || footprintFitsPolygon(token, ENGAGEMENT_TOKEN_RADIUS, zone.polygon, minimum)) &&
-          (!grid || grid.accepts(actors, occupied));
-      });
+        )) || (token && !footprintFitsPolygon(token, ENGAGEMENT_TOKEN_RADIUS, zone.polygon, minimum))) continue;
+        const nextLinks = flexEngagementLinkCost(encounter, [...actors, ...occupied]);
+        const total = cost + linkWeight * nextLinks;
+        if (total + GEOMETRY_EPSILON < bestCost) {
+          accepted = offset;
+          bestCost = total;
+          bestLinkCost = nextLinks;
+        }
+        // Find the first valid route even when earlier candidates cannot route.
+        if (++routesChecked >= 8 && accepted) break;
+      }
       if (!accepted) continue;
-      item.offset = accepted.offset;
+      item.offset = accepted;
+      linkCost = bestLinkCost;
       moved = true;
     }
     if (!moved) break;

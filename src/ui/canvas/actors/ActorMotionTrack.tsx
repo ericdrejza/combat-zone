@@ -25,6 +25,7 @@ type ActorMotionTrackProps = {
 
 type TrackState = {
   pathStart?: LayoutPoint;
+  retargetFromLivePoint?: boolean;
   revision: number;
   target: LayoutPoint;
 };
@@ -103,6 +104,7 @@ export function ActorMotionTrack({
         ? current
         : {
             pathStart: current.target,
+            retargetFromLivePoint: Boolean(current.pathStart),
             revision: current.revision + 1,
             target
           }
@@ -125,8 +127,8 @@ export function ActorMotionTrack({
         ? { x: [null, target.x], y: [null, target.y] }
       : track.pathStart
         ? {
-            x: [track.pathStart.x, track.target.x],
-            y: [track.pathStart.y, track.target.y]
+            x: [track.retargetFromLivePoint ? null : track.pathStart.x, track.target.x],
+            y: [track.retargetFromLivePoint ? null : track.pathStart.y, track.target.y]
           }
         : track.target;
 
